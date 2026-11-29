@@ -153,7 +153,8 @@ builder.Services.AddScoped<AvatarService>();
 var app = builder.Build();
 
 // Development only: create the database if needed, then patch it with idempotent SQL and load demo data.
-// Production has no automatic step; it needs the equivalent SQL run by hand. Do not change the SQL text below.
+// There is no production step yet (production SQL is not wanted for now). Do not change the SQL text below.
+// The patches only add what is missing (tables, columns, indexes); they do not convert old data. An old development database that no longer fits is reset by hand.
 if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -172,18 +173,12 @@ if (app.Environment.IsDevelopment())
             CREATE UNIQUE INDEX [IX_PositionAssignmentHistories_PositionId] ON [dbo].[PositionAssignmentHistories] ([PositionId]) WHERE [EndedAt] IS NULL;
         END;
         """);
-    // Patch 2: copy existing position assignments into the history table, skipping ones already copied.
-    await db.Database.ExecuteSqlRawAsync("""
-        INSERT INTO [dbo].[PositionAssignmentHistories] ([Id], [EmployeeId], [PositionId], [StartedAt], [EndedAt])
-        SELECT NEWID(), ep.[EmployeeId], ep.[PositionId], NULL, ep.[EndedAt] FROM [dbo].[EmployeePositions] ep
-        WHERE NOT EXISTS (SELECT 1 FROM [dbo].[PositionAssignmentHistories] h WHERE h.[EmployeeId] = ep.[EmployeeId] AND h.[PositionId] = ep.[PositionId] AND ((h.[EndedAt] IS NULL AND ep.[EndedAt] IS NULL) OR (h.[EndedAt] = ep.[EndedAt])));
-        """);
-    // Patch 3: a position can have only one active occupant at a time (unique index on open assignments).
+    // Patch 2: a position can have only one active occupant at a time (unique index on open assignments).
     await db.Database.ExecuteSqlRawAsync("""
         IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.EmployeePositions') AND name = N'IX_EmployeePositions_PositionId') DROP INDEX [IX_EmployeePositions_PositionId] ON [dbo].[EmployeePositions];
         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.EmployeePositions') AND name = N'IX_EmployeePositions_PositionId') CREATE UNIQUE INDEX [IX_EmployeePositions_PositionId] ON [dbo].[EmployeePositions] ([PositionId]) WHERE [EndedAt] IS NULL;
         """);
-    // Patch 4: adds newer columns and tables to older databases: avatars, requests created for others, notification
+    // Patch 3: adds newer columns and tables to older databases: avatars, requests created for others, notification
     // batches and recipient groups, and the password policy table. Each step only runs if it is still missing.
     await db.Database.ExecuteSqlRawAsync("""
         IF COL_LENGTH(N'dbo.Employees', N'AvatarKey') IS NULL ALTER TABLE [dbo].[Employees] ADD [AvatarKey] nvarchar(40) NULL;
@@ -196,12 +191,10 @@ if (app.Environment.IsDevelopment())
         IF COL_LENGTH(N'dbo.WorkflowStepDefinitions', N'FillsPart') IS NULL
         BEGIN
             ALTER TABLE [dbo].[WorkflowStepDefinitions] ADD [FillsPart] int NULL;
-            EXEC(N'UPDATE [dbo].[WorkflowStepDefinitions] SET [FillsPart] = [Order] + 1 WHERE [WorkflowType] = N''VehicleRequest'' AND [Order] IN (1, 2)');
         END;
         IF COL_LENGTH(N'dbo.WorkflowRequestSteps', N'FillsPart') IS NULL
         BEGIN
             ALTER TABLE [dbo].[WorkflowRequestSteps] ADD [FillsPart] int NULL;
-            EXEC(N'UPDATE s SET s.[FillsPart] = s.[Order] + 1 FROM [dbo].[WorkflowRequestSteps] s INNER JOIN [dbo].[WorkflowRequests] r ON r.[Id] = s.[RequestId] WHERE r.[WorkflowType] = N''VehicleRequest'' AND s.[Order] IN (1, 2)');
         END;
         IF COL_LENGTH(N'dbo.Notifications', N'SenderEmployeeId') IS NULL
         BEGIN
@@ -233,7 +226,7 @@ if (app.Environment.IsDevelopment())
         IF OBJECT_ID(N'dbo.PasswordPolicies', N'U') IS NULL
             CREATE TABLE [dbo].[PasswordPolicies] ([Id] int NOT NULL, [MinLength] int NOT NULL, [MaxLength] int NOT NULL, [RequireUppercase] bit NOT NULL, [RequireLowercase] bit NOT NULL, [RequireDigit] bit NOT NULL, [RequireSymbol] bit NOT NULL, [DisallowUsername] bit NOT NULL, [DisallowCommonPasswords] bit NOT NULL, [DisallowReuseOfCurrent] bit NOT NULL, [UpdatedAtUtc] datetime2 NOT NULL, CONSTRAINT [PK_PasswordPolicies] PRIMARY KEY ([Id]));
         """);
-    // Patch 5: audit archive columns and settings, home slides, portal links, phone book, waiting reminders, request
+    // Patch 4: audit archive columns and settings, home slides, portal links, phone book, waiting reminders, request
     // attachments, the store (items, stock, orders, lottery) and user guides, each created only if missing.
     await db.Database.ExecuteSqlRawAsync("""
         IF COL_LENGTH(N'dbo.AuditEntries', N'ArchivedAtUtc') IS NULL ALTER TABLE [dbo].[AuditEntries] ADD [ArchivedAtUtc] datetime2 NULL;
@@ -251,7 +244,6 @@ if (app.Environment.IsDevelopment())
             CREATE TABLE [dbo].[PortalLinks] ([Id] uniqueidentifier NOT NULL, [Title] nvarchar(150) NOT NULL, [Url] nvarchar(500) NOT NULL, [Description] nvarchar(300) NULL, [GroupId] uniqueidentifier NULL, [SortOrder] int NOT NULL, [IsActive] bit NOT NULL, [IsQuickAccess] bit NOT NULL, [QuickOrder] int NOT NULL, CONSTRAINT [PK_PortalLinks] PRIMARY KEY ([Id]), CONSTRAINT [FK_PortalLinks_LinkGroups_GroupId] FOREIGN KEY ([GroupId]) REFERENCES [dbo].[LinkGroups] ([Id]));
         IF COL_LENGTH(N'dbo.WorkflowRequests', N'PriorityRank') IS NULL
             ALTER TABLE [dbo].[WorkflowRequests] ADD [PriorityRank] int NULL;
-        EXEC(N'UPDATE [dbo].[WorkflowRequests] SET [PriorityRank] = CASE JSON_VALUE([FieldValuesJson], ''$.priority'') WHEN N''کم'' THEN 1 WHEN N''متوسط'' THEN 2 WHEN N''زیاد'' THEN 3 WHEN N''بحرانی'' THEN 4 END WHERE [PriorityRank] IS NULL AND ISJSON([FieldValuesJson]) = 1 AND JSON_VALUE([FieldValuesJson], ''$.priority'') IS NOT NULL');
         IF OBJECT_ID(N'dbo.WaitingReminderSettings', N'U') IS NULL
             CREATE TABLE [dbo].[WaitingReminderSettings] ([EmployeeId] uniqueidentifier NOT NULL, [AfterHours] int NOT NULL, [UpdatedAtUtc] datetime2 NOT NULL, [Repeat] bit NOT NULL DEFAULT 0, [RepeatEveryHours] int NULL, CONSTRAINT [PK_WaitingReminderSettings] PRIMARY KEY ([EmployeeId]), CONSTRAINT [FK_WaitingReminderSettings_Employees_EmployeeId] FOREIGN KEY ([EmployeeId]) REFERENCES [dbo].[Employees] ([Id]) ON DELETE CASCADE);
         IF COL_LENGTH(N'dbo.WaitingReminderSettings', N'Repeat') IS NULL
@@ -263,7 +255,6 @@ if (app.Environment.IsDevelopment())
             CREATE TABLE [dbo].[WorkflowRequestAttachments] ([Id] uniqueidentifier NOT NULL, [RequestId] uniqueidentifier NOT NULL, [UploadedByEmployeeId] uniqueidentifier NOT NULL, [FileName] nvarchar(200) NOT NULL, [ContentType] nvarchar(150) NOT NULL, [SizeBytes] bigint NOT NULL, [Content] varbinary(max) NOT NULL, [UploadedAtUtc] datetime2 NOT NULL, CONSTRAINT [PK_WorkflowRequestAttachments] PRIMARY KEY ([Id]), CONSTRAINT [FK_WorkflowRequestAttachments_WorkflowRequests_RequestId] FOREIGN KEY ([RequestId]) REFERENCES [dbo].[WorkflowRequests] ([Id]) ON DELETE CASCADE, CONSTRAINT [FK_WorkflowRequestAttachments_Employees_UploadedByEmployeeId] FOREIGN KEY ([UploadedByEmployeeId]) REFERENCES [dbo].[Employees] ([Id]));
             CREATE INDEX [IX_WorkflowRequestAttachments_RequestId] ON [dbo].[WorkflowRequestAttachments] ([RequestId]);
         END;
-        EXEC(N'IF NOT EXISTS (SELECT 1 FROM [dbo].[WorkflowStepDefinitions] WHERE [WorkflowType] = N''Helpdesk'' AND [FillsPart] = 2) UPDATE d SET d.[FillsPart] = 2 FROM [dbo].[WorkflowStepDefinitions] d WHERE d.[WorkflowType] = N''Helpdesk'' AND d.[Order] = (SELECT MAX(x.[Order]) FROM [dbo].[WorkflowStepDefinitions] x WHERE x.[WorkflowType] = N''Helpdesk'') AND (SELECT COUNT(*) FROM [dbo].[WorkflowStepDefinitions] y WHERE y.[WorkflowType] = N''Helpdesk'' AND y.[Order] = d.[Order]) = 1');
         IF OBJECT_ID(N'dbo.ContactGroups', N'U') IS NULL
             CREATE TABLE [dbo].[ContactGroups] ([Id] uniqueidentifier NOT NULL, [Name] nvarchar(100) NOT NULL, [SortOrder] int NOT NULL, [IsActive] bit NOT NULL, CONSTRAINT [PK_ContactGroups] PRIMARY KEY ([Id]));
         IF OBJECT_ID(N'dbo.Contacts', N'U') IS NULL
@@ -284,19 +275,10 @@ if (app.Environment.IsDevelopment())
             EXEC(N'CREATE UNIQUE INDEX [IX_StoreItems_Code] ON [dbo].[StoreItems] ([Code])');
         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.StoreItems') AND name = N'IX_StoreItems_CategoryId')
             EXEC(N'CREATE INDEX [IX_StoreItems_CategoryId] ON [dbo].[StoreItems] ([CategoryId])');
-        IF COL_LENGTH(N'dbo.StoreItems', N'MinStock') IS NOT NULL ALTER TABLE [dbo].[StoreItems] DROP COLUMN [MinStock];
         IF COL_LENGTH(N'dbo.StoreItems', N'MaxPerRequest') IS NULL ALTER TABLE [dbo].[StoreItems] ADD [MaxPerRequest] decimal(18,3) NOT NULL CONSTRAINT [DF_StoreItems_MaxPerRequest] DEFAULT 0;
         IF COL_LENGTH(N'dbo.StoreItems', N'Price') IS NULL ALTER TABLE [dbo].[StoreItems] ADD [Price] decimal(18,2) NULL;
         IF COL_LENGTH(N'dbo.StoreItems', N'RequestOpensOn') IS NULL ALTER TABLE [dbo].[StoreItems] ADD [RequestOpensOn] datetime2(0) NULL;
         IF COL_LENGTH(N'dbo.StoreItems', N'RequestClosesOn') IS NULL ALTER TABLE [dbo].[StoreItems] ADD [RequestClosesOn] datetime2(0) NULL;
-        IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.StoreItems') AND name = N'RequestOpensOn' AND system_type_id = TYPE_ID(N'date'))
-            ALTER TABLE [dbo].[StoreItems] ALTER COLUMN [RequestOpensOn] datetime2(0) NULL;
-        IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.StoreItems') AND name = N'RequestClosesOn' AND system_type_id = TYPE_ID(N'date'))
-        BEGIN
-            ALTER TABLE [dbo].[StoreItems] ALTER COLUMN [RequestClosesOn] datetime2(0) NULL;
-            -- an end date used to mean the whole day: keep it open until the end of that day
-            EXEC(N'UPDATE [dbo].[StoreItems] SET [RequestClosesOn] = DATEADD(MINUTE, 1439, [RequestClosesOn]) WHERE [RequestClosesOn] IS NOT NULL');
-        END
         IF COL_LENGTH(N'dbo.StoreItems', N'IsLottery') IS NULL ALTER TABLE [dbo].[StoreItems] ADD [IsLottery] bit NOT NULL CONSTRAINT [DF_StoreItems_IsLottery] DEFAULT 0;
         IF COL_LENGTH(N'dbo.StoreItems', N'IsVisible') IS NULL ALTER TABLE [dbo].[StoreItems] ADD [IsVisible] bit NOT NULL CONSTRAINT [DF_StoreItems_IsVisible] DEFAULT 1;
         IF OBJECT_ID(N'dbo.StoreStockMovements', N'U') IS NULL
@@ -326,11 +308,8 @@ if (app.Environment.IsDevelopment())
         IF COL_LENGTH(N'dbo.StoreOrders', N'SalaryDeductionAcceptedAmount') IS NULL ALTER TABLE [dbo].[StoreOrders] ADD [SalaryDeductionAcceptedAmount] decimal(18,2) NULL;
         IF COL_LENGTH(N'dbo.StoreLotteryEntries', N'UnitPrice') IS NULL ALTER TABLE [dbo].[StoreLotteryEntries] ADD [UnitPrice] decimal(18,2) NULL;
         IF COL_LENGTH(N'dbo.StoreLotteryEntries', N'DeductionAcceptedAtUtc') IS NULL ALTER TABLE [dbo].[StoreLotteryEntries] ADD [DeductionAcceptedAtUtc] datetime2 NULL;
-        IF OBJECT_ID(N'dbo.GuideBlocks', N'U') IS NOT NULL DROP TABLE [dbo].[GuideBlocks];
         IF OBJECT_ID(N'dbo.UserGuides', N'U') IS NULL
             CREATE TABLE [dbo].[UserGuides] ([Id] uniqueidentifier NOT NULL, [Title] nvarchar(200) NOT NULL, [Summary] nvarchar(300) NULL, [ContentHtml] nvarchar(max) NOT NULL, [Visibility] int NOT NULL, [SortOrder] int NOT NULL, [IsActive] bit NOT NULL, [CreatedAtUtc] datetime2 NOT NULL, [UpdatedAtUtc] datetime2 NOT NULL, [CreatedByEmployeeId] uniqueidentifier NULL, CONSTRAINT [PK_UserGuides] PRIMARY KEY ([Id]));
-        IF COL_LENGTH(N'dbo.UserGuides', N'Direction') IS NOT NULL ALTER TABLE [dbo].[UserGuides] DROP COLUMN [Direction];
-        IF COL_LENGTH(N'dbo.UserGuides', N'RelatedPermissionCode') IS NOT NULL ALTER TABLE [dbo].[UserGuides] DROP COLUMN [RelatedPermissionCode];
         IF COL_LENGTH(N'dbo.UserGuides', N'ContentHtml') IS NULL ALTER TABLE [dbo].[UserGuides] ADD [ContentHtml] nvarchar(max) NOT NULL CONSTRAINT [DF_UserGuides_ContentHtml] DEFAULT N'';
         IF COL_LENGTH(N'dbo.UserGuides', N'Visibility') IS NULL ALTER TABLE [dbo].[UserGuides] ADD [Visibility] int NOT NULL CONSTRAINT [DF_UserGuides_Visibility] DEFAULT 1;
         IF COL_LENGTH(N'dbo.UserGuides', N'CreatedByEmployeeId') IS NULL ALTER TABLE [dbo].[UserGuides] ADD [CreatedByEmployeeId] uniqueidentifier NULL;
@@ -342,17 +321,6 @@ if (app.Environment.IsDevelopment())
         IF COL_LENGTH(N'dbo.UserGuides', N'GroupId') IS NULL ALTER TABLE [dbo].[UserGuides] ADD [GroupId] uniqueidentifier NULL;
         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.UserGuides') AND name = N'IX_UserGuides_GroupId')
             EXEC(N'CREATE INDEX [IX_UserGuides_GroupId] ON [dbo].[UserGuides] ([GroupId])');
-        -- Old databases kept the group as a typed name on each guide (column GroupName). Turn each distinct name into a real group
-        -- (ordered by the first guide that used it, like the guides page did before), point the guides to it and empty the old column.
-        -- Names are cleaned first like the app does (extra spaces removed, Arabic ي and ك made Persian), so typing differences do not make two groups.
-        -- It only runs while the old column exists, and the column is emptied afterwards, so running it again changes nothing.
-        IF COL_LENGTH(N'dbo.UserGuides', N'GroupName') IS NOT NULL
-        BEGIN
-            EXEC(N'INSERT INTO [dbo].[UserGuideGroups] ([Id], [Name], [SortOrder], [IsActive]) SELECT NEWID(), n.[Clean], ROW_NUMBER() OVER (ORDER BY n.[FirstOrder], n.[Clean]), 1 FROM (SELECT LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE([GroupName], NCHAR(1610), NCHAR(1740)), NCHAR(1603), NCHAR(1705)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)))) AS [Clean], MIN([SortOrder]) AS [FirstOrder] FROM [dbo].[UserGuides] WHERE [GroupName] IS NOT NULL AND LEN(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE([GroupName], NCHAR(1610), NCHAR(1740)), NCHAR(1603), NCHAR(1705)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32))))) > 0 GROUP BY LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE([GroupName], NCHAR(1610), NCHAR(1740)), NCHAR(1603), NCHAR(1705)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32))))) n WHERE NOT EXISTS (SELECT 1 FROM [dbo].[UserGuideGroups] g WHERE g.[Name] = n.[Clean])');
-            EXEC(N'UPDATE u SET u.[GroupId] = g.[Id], u.[GroupName] = NULL FROM [dbo].[UserGuides] u JOIN [dbo].[UserGuideGroups] g ON g.[Name] = LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(u.[GroupName], NCHAR(1610), NCHAR(1740)), NCHAR(1603), NCHAR(1705)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)), NCHAR(32)+NCHAR(32), NCHAR(32)))) WHERE u.[GroupName] IS NOT NULL');
-            -- any left over (an empty name) just loses the old text
-            EXEC(N'UPDATE [dbo].[UserGuides] SET [GroupName] = NULL WHERE [GroupName] IS NOT NULL');
-        END
         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.UserGuides') AND name = N'IX_UserGuides_IsActive_SortOrder')
             EXEC(N'CREATE INDEX [IX_UserGuides_IsActive_SortOrder] ON [dbo].[UserGuides] ([IsActive], [SortOrder])');
         -- the (at most four) tiles of the last section of the home page
