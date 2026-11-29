@@ -23,7 +23,9 @@ public sealed class WorkflowDecideTests
         .Options;
 
     private readonly Guid _approverPosition = Guid.NewGuid();
-    private readonly Guid _approver = Guid.NewGuid();
+    // The approver is a real, active employee, because the database refuses a position assignment for an unknown one.
+    private readonly Employee _employee = new("EMP-1", "approver", "تاییدکننده", Guid.NewGuid());
+    private Guid _approver => _employee.Id;
 
     public WorkflowDecideTests()
     {
@@ -39,8 +41,11 @@ public sealed class WorkflowDecideTests
             new[] { new WorkflowResolvedStep(Guid.NewGuid(), 1, "تایید", _approverPosition, FillsPart: fillsPart) });
         await using var db = new ApplicationDbContext(_options);
         db.WorkflowRequests.Add(request);
-        if (!await db.EmployeePositions.AnyAsync(x => x.EmployeeId == _approver))
+        if (!await db.Employees.AnyAsync(x => x.Id == _approver))
+        {
+            db.Employees.Add(_employee);
             db.EmployeePositions.Add(new EmployeePosition(_approver, _approverPosition));
+        }
         await db.SaveChangesAsync();
         return request.Id;
     }
