@@ -1,18 +1,41 @@
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Delegations;
+using YasPortal.Domain.Notifications;
 using YasPortal.Domain.Organization;
 using YasPortal.Domain.Workflows;
+using YasPortal.Infrastructure.Notifications;
 using YasPortal.Infrastructure.Persistence;
 
 namespace YasPortal.Infrastructure.Workflows;
 
+// The five things an approver can do with a request.
+public enum WorkflowAction { Approve, Reject, ReturnToRequester, ReturnToPreviousStep, ReturnToSpecificStep }
+
+// How a decision ended. Only Saved means something was written; the page shows its own wording for each of the others.
+public enum DecisionOutcome
+{
+    Saved,
+    NoLongerPending,   // the request is not waiting for a decision any more
+    NotYourStep,       // no waiting step belongs to this person (or their delegation) any more
+    NeedsFormPart,     // approving this step needs a form part filled in, and none was given
+    FormPartInvalid,   // the form part was given but has mistakes (the text is in the result)
+    NotDecidable,      // the request's rules refused the action
+    ChangedMeanwhile,  // somebody else saved a change at the same moment, so nothing was written
+}
+
+public sealed record DecisionResult(DecisionOutcome Outcome, string? Message = null)
+{
+    public bool Saved => Outcome == DecisionOutcome.Saved;
+}
+
 // Workflow service: works out WHO has to approve a new request (turning the configured steps into real positions),
 // and decides who may act on a step now, either as the position holder or through a delegation.
 // It also answers the "how many items are waiting" questions behind the badges, and the team-history lookups.
+// And it saves an approver's decision (approve, reject, return) in one place, for the inbox page and for bulk decisions.
 // Remember: authority belongs to positions, and a position may be covered by a delegate while its holder is away.
 // Service = the class that holds the logic for one area.
 /// <summary>Resolves a workflow request's approval path and applies approver actions to it.</summary>
-public sealed class WorkflowService(IDbContextFactory<ApplicationDbContext> dbFactory)
+public sealed class WorkflowService(IDbContextFactory<ApplicationDbContext> dbFactory, NotificationService notifications)
 {
     public sealed record ResolvedStep(Guid StepDefinitionId, int Order, string Name, Guid ApproverPositionId, ParallelApprovalMode Mode = ParallelApprovalMode.All, ParallelRejectPolicy RejectPolicy = ParallelRejectPolicy.Immediate, int? FillsPart = null)
     {
@@ -282,5 +305,84 @@ public sealed class WorkflowService(IDbContextFactory<ApplicationDbContext> dbFa
             return 0;
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.WorkflowRequests.AsNoTracking().CountAsync(x => x.RequesterEmployeeId == id && !x.RequesterHasSeenLatestUpdate, ct);
+    }
+
+    /// <summary>
+    /// Applies one approver decision to a request and saves it together with its notifications.
+    /// It re-checks everything fresh from the database: the request is still waiting, the person still holds a waiting step
+    /// (their own position or a delegation), and an approval of a step with a form part has valid values.
+    /// It does not check permissions or the person's active position; the caller does that first.
+    /// </summary>
+    // partValues = the form part typed by the approver (null when none was given, as in a bulk decision).
+    // returnTargetOrder = the step to go back to, only used by ReturnToSpecificStep.
+    public async Task<DecisionResult> DecideAsync(Guid requestId, WorkflowAction action, Guid employeeId, Guid positionId, string? comment,
+        IReadOnlyDictionary<string, string?>? partValues = null, int returnTargetOrder = 0, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var request = await db.WorkflowRequests.Include(x => x.Steps).SingleOrDefaultAsync(x => x.Id == requestId, ct);
+        if (request is null || request.Status != WorkflowRequestStatus.PendingApproval)
+            return new DecisionResult(DecisionOutcome.NoLongerPending);
+
+        // A parallel group has several waiting steps; the person decides only the one that is theirs.
+        var stepOrderBefore = request.CurrentStepOrder;
+        WorkflowRequestStep? currentStep = null;
+        var acting = ActingResult.Denied;
+        foreach (var candidate in request.CurrentSteps.Where(x => x.Status == WorkflowStepStatus.Pending))
+        {
+            var result = await ResolveActingAsync(employeeId, positionId, candidate, DateTime.Now, ct);
+            if (!result.Allowed)
+                continue;
+            currentStep = candidate;
+            acting = result;
+            break;
+        }
+        if (currentStep is null)
+            return new DecisionResult(DecisionOutcome.NotYourStep);
+
+        // Approving a step that owns a form part needs that part filled in and valid. Reject and the return actions do not.
+        if (action == WorkflowAction.Approve && WorkflowFieldCatalog.GetStepPart(request.WorkflowType, currentStep.FillsPart) is { } ownedPart)
+        {
+            if (partValues is null)
+                return new DecisionResult(DecisionOutcome.NeedsFormPart);
+            var partErrors = WorkflowFieldCatalog.ValidatePartValues(request.WorkflowType, ownedPart.Part, partValues);
+            if (partErrors.Count > 0)
+                return new DecisionResult(DecisionOutcome.FormPartInvalid, string.Join(" ", partErrors.Select(e => $"{e.Label}: {e.Message}")));
+        }
+
+        try
+        {
+            switch (action)
+            {
+                case WorkflowAction.Approve: request.Approve(currentStep.Id, employeeId, comment, acting.Authority, partValues); break;
+                case WorkflowAction.Reject: request.Reject(currentStep.Id, employeeId, comment, acting.Authority); break;
+                case WorkflowAction.ReturnToRequester: request.ReturnToRequester(currentStep.Id, employeeId, comment, acting.Authority); break;
+                case WorkflowAction.ReturnToPreviousStep: request.ReturnToPreviousStep(currentStep.Id, employeeId, comment, acting.Authority); break;
+                case WorkflowAction.ReturnToSpecificStep: request.ReturnToSpecificStep(currentStep.Id, employeeId, returnTargetOrder, comment, acting.Authority); break;
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The request's rules are in English and internal; the page shows its own Persian message.
+            return new DecisionResult(DecisionOutcome.NotDecidable);
+        }
+
+        // The notifications are added to the same save, so either both are written or neither.
+        await notifications.StageAsync(db, request, action switch
+        {
+            WorkflowAction.Approve => WorkflowNotificationEvent.StepApproved,
+            WorkflowAction.Reject => WorkflowNotificationEvent.Rejected,
+            WorkflowAction.ReturnToRequester => WorkflowNotificationEvent.ReturnedToRequester,
+            _ => WorkflowNotificationEvent.ReturnedToPreviousStep,
+        }, stepOrderBefore, ct);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new DecisionResult(DecisionOutcome.ChangedMeanwhile);
+        }
+        return new DecisionResult(DecisionOutcome.Saved);
     }
 }
