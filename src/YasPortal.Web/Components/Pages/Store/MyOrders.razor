@@ -10,10 +10,12 @@
 @attribute [Authorize(Policy = "NonAdmin")]
 @inject StoreOrderService Orders
 @inject StoreLotteryService Lottery
+@inject ExportFilesService Files
+@inject AppState AppState
 @inject AuthenticationStateProvider AuthState
 @* The person's own store orders. Listed by employee, so an order sent while acting in one position is still here under another. *@
 
-@* 'My store orders' page (address /store/orders): the signed-in person's own orders and lottery registrations. *@
+@* 'My store orders' page (address /store/orders): the signed-in person's own orders and lottery registrations. The ⋯ menu exports the orders (CSV or PDF). *@
 @* Administrators cannot open it, and the person needs the permission to create store orders. *@
 <PageTitle>سفارش‌های من در فروشگاه - یاس پورتال</PageTitle>
 
@@ -38,7 +40,9 @@
     </div>
 
     @* Search form (item name, status, date range); it applies only when the search button is pressed. *@
-    <ListFilterBar Busy="_loading" ActiveCount="FilterCount" CanClear="@(FilterCount > 0 || HasDraft)" OnSearch="ApplyFiltersAsync" OnClear="ClearFiltersAsync">
+    @* The ⋯ menu (CSV and PDF of the person's orders) is offered on the orders tab only. *@
+    <ListFilterBar Busy="_loading" ActiveCount="FilterCount" CanClear="@(FilterCount > 0 || HasDraft)" OnSearch="ApplyFiltersAsync" OnClear="ClearFiltersAsync"
+                   OnExport="@(_tab == "orders" ? EventCallback.Factory.Create(this, ExportAsync) : default)" ExportPermission="@Perm.StoreOrdersCreate" Exporting="_exporting">
         <div class="admin-filter"><label class="form-label">جستجوی کالا</label>
             <input class="form-control" placeholder="نام یا کد کالا..." @bind="_dSearch" @bind:event="oninput" /></div>
         <div class="admin-filter"><label class="form-label">وضعیت</label>
@@ -124,7 +128,7 @@
 
 @code {
     // State of the page: the signed-in person, the current page of orders, their lottery entries and the sort order.
-    private bool _loading = true;
+    private bool _loading = true, _exporting;
     private Guid? _employeeId;
     private int _pageNo = 1, _pageSize = 20, _total;
     private IReadOnlyList<StoreOrderRow> _rows = [];
@@ -208,6 +212,23 @@
             _lottery = await Lottery.ListMineAsync(id);
         }
         _loading = false;
+    }
+
+    // Export: build a file of every order of this person that the filter finds (up to the export limit) and let the browser download it.
+    // It is a CSV, or a PDF of the same rows when «خروجی PDF» was chosen in the ⋯ menu.
+    private async Task ExportAsync()
+    {
+        if (_employeeId is not Guid id) return;
+        _exporting = true;
+        try
+        {
+            var (all, total) = await Orders.ListMineAsync(id, 1, ExportFilesService.CsvMaxRows, _sortBy, _sortDesc, _search, _status, _from?.Date.ToUniversalTime(), _to?.Date.AddDays(1).ToUniversalTime());
+            var rows = all.Select(o => (IReadOnlyList<string>)[o.Id.ToString("N")[..8].ToUpperInvariant(), WorkflowDisplay.ToPersianDateTime(o.CreatedAtUtc), o.Summary,
+                    o.Total > 0 ? StoreMoney.Plain(o.Total) : "", StoreOrderService.StatusText(o.Status, o.IssuedAtUtc is not null)]).ToList();
+            await Files.SaveAsync("سفارش‌های من", "my-store-orders", ["شماره", "تاریخ ثبت", "اقلام", "مبلغ نهایی (تومان)", "وضعیت"], rows);
+            if (total > all.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
+        }
+        finally { _exporting = false; }
     }
 
     // Colour of the status label: green once handed over, blue while approved but not yet handed over,
