@@ -81,6 +81,8 @@
                 <div class="admin-row-grid" style="margin-top:12px">
                     <div class="form-field is-grow"><label class="form-label">فایل پیوست (اختیاری، حداکثر @(UploadRules.MaxBytes / (1024 * 1024)) مگابایت)</label>
                         <InputFile @key="_formKey" class="form-control" accept="@_accept" OnChange="FilePicked" />
+                        @* Percent and cancel while the file is being sent (when the slide is saved). *@
+                        <UploadProgress @ref="_progress" />
                         @* When editing a slide that already has a file, show it and offer to remove it. *@
                         @if (_editingId is Guid editId && _files.TryGetValue(editId, out var current))
                         {
@@ -254,6 +256,8 @@
     private DateTime? _startsOn, _expiresOn;
     private int _formKey;
     private IBrowserFile? _file;
+    // The progress bar shown while the file is being read.
+    private UploadProgress _progress = default!;
     private bool _removeFile;
     private Dictionary<Guid, (string Name, long Size)> _files = [];
     private static readonly string _accept = string.Join(",", UploadRules.AllowedExtensions);
@@ -377,7 +381,8 @@
                 db.HomeSlides.Add(created);
                 savedId = created.Id;
             }
-            await ApplyFileAsync(db, savedId);
+            // Cancelling the file upload cancels the whole save; nothing is written.
+            if (!await ApplyFileAsync(db, savedId)) return;
             await db.SaveChangesAsync();
             AppState.AddToast(_editingId is null ? "اسلاید اضافه شد." : "اسلاید ذخیره شد.", ToastLevel.Success);
             _tab = "list";   // back to the list to see the result
@@ -396,21 +401,22 @@
     }
 
     // The picked file replaces the slide's file; "remove" (when no new file was picked) deletes it. Saved together with the slide.
-    private async Task ApplyFileAsync(ApplicationDbContext db, Guid slideId)
+    // Returns false when the person cancelled the upload.
+    private async Task<bool> ApplyFileAsync(ApplicationDbContext db, Guid slideId)
     {
         var existing = _editingId is null ? null : await db.HomeSlideAttachments.SingleOrDefaultAsync(x => x.SlideId == slideId);
         if (_file is not null)
         {
-            using var buffer = new MemoryStream();
-            await using (var stream = _file.OpenReadStream(UploadRules.MaxBytes))
-                await stream.CopyToAsync(buffer);
-            if (existing is null) db.HomeSlideAttachments.Add(new HomeSlideAttachment(slideId, _file.Name, buffer.ToArray()));
-            else existing.Replace(_file.Name, buffer.ToArray());
+            var bytes = await _progress.ReadAsync(_file);
+            if (bytes is null) return false;
+            if (existing is null) db.HomeSlideAttachments.Add(new HomeSlideAttachment(slideId, _file.Name, bytes));
+            else existing.Replace(_file.Name, bytes);
         }
         else if (_removeFile && existing is not null)
         {
             db.HomeSlideAttachments.Remove(existing);
         }
+        return true;
     }
 
     // The domain's messages are English; the person sees a Persian sentence for the field that failed.

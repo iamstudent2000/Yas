@@ -1,0 +1,74 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using YasPortal.Domain.Files
+@using YasPortal.Infrastructure.Formatting
+@using YasPortal.Web.Services
+@inject AppState AppState
+
+@* Shows how far a file upload has come (a bar and a percent) with a cancel button, which helps on a slow network. *@
+@* A page puts this next to its file chooser, keeps a reference to it (@ref) and calls ReadAsync(file) instead of reading the file itself. *@
+@* Nothing is shown while no file is being read. *@
+@if (_fileName is not null)
+{
+    <div class="upload-progress">
+        <div class="upload-progress-line">
+            <span class="upload-progress-name">@_fileName</span>
+            <span class="upload-progress-percent">@PersianText.ToPersianDigits(_percent.ToString())٪</span>
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="Cancel"><i class="ti @Icons.Close"></i> لغو</button>
+        </div>
+        <div class="upload-progress-track"><div class="upload-progress-fill" style="width:@(_percent)%"></div></div>
+    </div>
+}
+
+@code {
+    // The name and the percent of the file being read now; the name is null when nothing is being read.
+    private string? _fileName;
+    private int _percent;
+    // Cancelling this stops the read that is running.
+    private CancellationTokenSource? _cancel;
+
+    /// <summary>
+    /// Reads the whole file into memory, showing the percent while it comes in. Returns the bytes,
+    /// or null when the person pressed cancel (a message is shown). Other read problems are thrown as before.
+    /// </summary>
+    public async Task<byte[]?> ReadAsync(IBrowserFile file)
+    {
+        _cancel = new CancellationTokenSource();
+        _fileName = file.Name;
+        _percent = 0;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using var stream = file.OpenReadStream(UploadRules.MaxBytes, _cancel.Token);
+            // The file comes from the browser in pieces; after each piece the percent is updated (only when it changes).
+            var piece = new byte[64 * 1024];
+            int read;
+            while ((read = await stream.ReadAsync(piece, _cancel.Token)) > 0)
+            {
+                buffer.Write(piece, 0, read);
+                var percent = file.Size <= 0 ? 100 : (int)Math.Min(100, buffer.Length * 100 / file.Size);
+                if (percent != _percent)
+                {
+                    _percent = percent;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+            return buffer.ToArray();
+        }
+        catch (OperationCanceledException)
+        {
+            AppState.AddToast($"ارسال «{file.Name}» لغو شد.", ToastLevel.Info);
+            return null;
+        }
+        finally
+        {
+            _cancel.Dispose();
+            _cancel = null;
+            _fileName = null;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // The cancel button: stops the read that is running.
+    private void Cancel() => _cancel?.Cancel();
+}

@@ -76,6 +76,8 @@
                             <p class="muted" style="margin:6px 0 0">@(_files.Count == 0 ? "اگر فایلی انتخاب نکنید، تصویر فعلی می‌ماند." : "تصویر فعلی با فایل انتخاب‌شده جایگزین می‌شود.")</p></div>
                     </div>
                 }
+                @* Percent and cancel while the pictures are being sent (when they are saved). *@
+                <UploadProgress @ref="_progress" />
                 @* Title and caption: for one new picture, or when editing. Several new pictures take their titles from the file names. *@
                 @if (_editingId is not null || _files.Count == 1)
                 {
@@ -321,6 +323,8 @@
     private int _formKey;
     // The pictures picked for upload (checked as soon as they are picked).
     private List<IBrowserFile> _files = [];
+    // The progress bar shown while the pictures are being read.
+    private UploadProgress _progress = default!;
     private static readonly string _accept = string.Join(",", GalleryImage.AllowedExtensions);
 
     // ---- gallery groups ----
@@ -508,12 +512,12 @@
                 // A picked file replaces the picture: the details and the bytes change together.
                 if (_files.Count == 1)
                 {
-                    using var buffer = new MemoryStream();
-                    await using (var stream = _files[0].OpenReadStream(UploadRules.MaxBytes))
-                        await stream.CopyToAsync(buffer);
-                    image.ReplaceFile(_files[0].Name, buffer.Length);
+                    // Cancelling the upload cancels the whole save; nothing is written.
+                    var bytes = await _progress.ReadAsync(_files[0]);
+                    if (bytes is null) return;
+                    image.ReplaceFile(_files[0].Name, bytes.Length);
                     var row = await db.GalleryImageFiles.SingleAsync(x => x.ImageId == id);
-                    row.Replace(buffer.ToArray());
+                    row.Replace(bytes);
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast("تصویر ذخیره شد.", ToastLevel.Success);
@@ -527,12 +531,12 @@
                 foreach (var file in _files)
                 {
                     // Read the file, then keep its details and its bytes in the two tables. A typed title and caption are used only for a single picture.
-                    using var buffer = new MemoryStream();
-                    await using (var stream = file.OpenReadStream(UploadRules.MaxBytes))
-                        await stream.CopyToAsync(buffer);
-                    var image = new GalleryImage(_files.Count == 1 ? _title : null, _files.Count == 1 ? _caption : null, order++, file.Name, buffer.Length, _groupId);
+                    // Cancelling the upload cancels the whole save; nothing is written.
+                    var bytes = await _progress.ReadAsync(file);
+                    if (bytes is null) return;
+                    var image = new GalleryImage(_files.Count == 1 ? _title : null, _files.Count == 1 ? _caption : null, order++, file.Name, bytes.Length, _groupId);
                     db.GalleryImages.Add(image);
-                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, buffer.ToArray()));
+                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast(_files.Count == 1 ? "تصویر اضافه شد." : _files.Count + " تصویر اضافه شد.", ToastLevel.Success);

@@ -13,6 +13,8 @@
     @if (Files.Count < WorkflowRequestAttachment.MaxFilesPerRequest)
     {
         <InputFile @key="_inputKey" class="form-control" accept="@_accept" multiple OnChange="PickedAsync" />
+        @* Percent and cancel while a picked file is being sent. *@
+        <UploadProgress @ref="_progress" />
     }
     @if (Files.Count > 0)
     {
@@ -34,6 +36,8 @@
 @code {
     private static readonly string _accept = string.Join(",", UploadRules.AllowedExtensions);
     private int _inputKey;
+    // The progress bar shown while a picked file is being read.
+    private UploadProgress _progress = default!;
 
     // The page's own list of chosen files is handed in here; this widget adds files to it and removes files from it.
     /// <summary>The page's own list; the picker adds to and removes from it.</summary>
@@ -58,10 +62,10 @@
             }
             try
             {
-                using var buffer = new MemoryStream();
-                await using (var stream = file.OpenReadStream(UploadRules.MaxBytes))
-                    await stream.CopyToAsync(buffer);
-                Files.Add(new PendingAttachment(UploadRules.CleanName(file.Name), buffer.ToArray()));
+                // Cancelled by the person: stop here and keep the files already added.
+                var bytes = await _progress.ReadAsync(file);
+                if (bytes is null) break;
+                Files.Add(new PendingAttachment(UploadRules.CleanName(file.Name), bytes));
             }
             catch (IOException)
             {
