@@ -153,7 +153,7 @@ builder.Services.AddScoped<AvatarService>();
 var app = builder.Build();
 
 // Development only: create the database if needed, then patch it with idempotent SQL and load demo data.
-// Production has no automatic step; it needs the equivalent SQL run by hand. Do not change the SQL text below.
+// There is no production step yet (production SQL is not wanted for now). Do not change the SQL text below.
 // The patches only add what is missing (tables, columns, indexes); they do not convert old data. An old development database that no longer fits is reset by hand.
 if (app.Environment.IsDevelopment())
 {
