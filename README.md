@@ -63,7 +63,7 @@ Cookie claims:
 | `yas_active_position_id` | Selected position (non-admin) |
 | `yas_permission` | One claim per granted permission code |
 
-Grant or revoke changes reach the cookie within about 2 minutes (the cookie is re-checked against the database and refreshed; a deactivated person is signed out at that check), or at the next login or position switch. Workflow **actions** are an exception: inbox load and step decisions re-check that the actor still holds the claimed position (`WorkflowService.HoldsActivePositionAsync`).
+Grant or revoke changes reach the cookie within about 2 minutes (the cookie is re-checked against the database and refreshed; a deactivated person is signed out at that check), or at the next login or position switch. Workflow **actions** are an exception: inbox load and step decisions re-check that the actor still holds the claimed position (`WorkflowService.HoldsActivePositionAsync`); every decision (single or bulk) is saved by `WorkflowService.DecideAsync`.
 
 ## Workflow / requests
 

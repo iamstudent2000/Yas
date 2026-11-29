@@ -365,9 +365,6 @@
 </div>
 
 @code {
-    // The five things an approver can do with a request.
-    private enum WorkflowAction { Approve, Reject, ReturnToRequester, ReturnToPreviousStep, ReturnToSpecificStep }
-
     // One waiting request together with the step this person decides and the names needed to display it.
     private sealed record InboxItem(WorkflowRequest Request, WorkflowRequestStep CurrentStep, string RequesterName, bool HasPreviousStep, bool IsDelegated);
 
@@ -682,54 +679,22 @@
         }
     }
 
-    /// <summary>One request of a bulk decision. Same checks as a single decision; requests whose step needs a form part filled in are skipped.</summary>
+    /// <summary>One request of a bulk decision. The decision itself is saved by the workflow service; requests whose step needs a form part filled in are skipped.</summary>
     private async Task<(bool Ok, string Message)> DecideOneAsync(Guid requestId, WorkflowAction action, Guid employeeId, Guid positionId, string? comment)
     {
         try
         {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            var request = await db.WorkflowRequests.Include(x => x.Steps).SingleOrDefaultAsync(x => x.Id == requestId);
-            if (request is null || request.Status != WorkflowRequestStatus.PendingApproval)
-                return (false, "دیگر در انتظار تصمیم نیست.");
-
-            var stepOrderBefore = request.CurrentStepOrder;
-            WorkflowRequestStep? currentStep = null;
-            var acting = WorkflowService.ActingResult.Denied;
-            foreach (var candidate in request.CurrentSteps.Where(x => x.Status == WorkflowStepStatus.Pending))
+            // No form values are passed here, so a step with a form part is refused by the service.
+            var result = await Workflows.DecideAsync(requestId, action, employeeId, positionId, comment);
+            return result.Outcome switch
             {
-                var result = await Workflows.ResolveActingAsync(employeeId, positionId, candidate, DateTime.Now);
-                if (!result.Allowed)
-                    continue;
-                currentStep = candidate;
-                acting = result;
-                break;
-            }
-            if (currentStep is null)
-                return (false, "این مرحله دیگر به سمت شما ارجاع نشده است.");
-
-            if (action == WorkflowAction.Approve && WorkflowFieldCatalog.GetStepPart(request.WorkflowType, currentStep.FillsPart) is not null)
-                return (false, "این مرحله بخشی برای تکمیل دارد؛ آن را باز کنید و جداگانه تایید کنید.");
-
-            try
-            {
-                if (action == WorkflowAction.Approve)
-                    request.Approve(currentStep.Id, employeeId, comment, acting.Authority);
-                else
-                    request.Reject(currentStep.Id, employeeId, comment, acting.Authority);
-            }
-            catch (InvalidOperationException)
-            {
-                return (false, "دیگر در وضعیتی نیست که بتوان درباره آن تصمیم گرفت.");
-            }
-
-            await NotificationSvc.StageAsync(db, request,
-                action == WorkflowAction.Approve ? WorkflowNotificationEvent.StepApproved : WorkflowNotificationEvent.Rejected, stepOrderBefore);
-            await db.SaveChangesAsync();
-            return (true, "");
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return (false, "هم‌زمان توسط شخص دیگری تغییر کرد.");
+                DecisionOutcome.Saved => (true, ""),
+                DecisionOutcome.NoLongerPending => (false, "دیگر در انتظار تصمیم نیست."),
+                DecisionOutcome.NotYourStep => (false, "این مرحله دیگر به سمت شما ارجاع نشده است."),
+                DecisionOutcome.NeedsFormPart => (false, "این مرحله بخشی برای تکمیل دارد؛ آن را باز کنید و جداگانه تایید کنید."),
+                DecisionOutcome.NotDecidable => (false, "دیگر در وضعیتی نیست که بتوان درباره آن تصمیم گرفت."),
+                _ => (false, "هم‌زمان توسط شخص دیگری تغییر کرد."),
+            };
         }
         catch (Exception ex)
         {
@@ -1025,9 +990,9 @@
     private string GetComment(Guid requestId) => _comments.TryGetValue(requestId, out var c) ? c : "";
     private void SetComment(Guid requestId, ChangeEventArgs e) => _comments[requestId] = e.Value?.ToString() ?? "";
 
-    // Save one decision. It checks again that the person still holds the position (or covers it by delegation), that they have
-    // the permission, and that the form part is valid when approving; then applies the decision, prepares the notifications and
-    // saves everything together. If somebody else decided in the meantime, nothing is overwritten and the person is told.
+    // Save one decision. This page checks again that the person still holds the position and has the permission; the workflow
+    // service then checks the request and the step, validates the form part when approving, applies the decision and saves it
+    // together with the notifications. If somebody else decided in the meantime, nothing is overwritten and the person is told.
     private async Task Act(InboxItem item, WorkflowAction action)
     {
         if (_employeeId is not Guid employeeId || _approverPositionId is not Guid positionId)
@@ -1053,91 +1018,39 @@
                 return;
             }
 
-            await using var db = await DbFactory.CreateDbContextAsync();
-            var request = await db.WorkflowRequests.Include(x => x.Steps).SingleOrDefaultAsync(x => x.Id == item.Request.Id);
-            if (request is null || request.Status != WorkflowRequestStatus.PendingApproval)
+            // The workflow service re-checks the request and the person's step, validates the form part, applies the decision
+            // and saves it together with the notifications. If somebody else decided in the meantime, nothing is overwritten.
+            // The form values are only sent when approving a step that owns a form part.
+            var sendPart = action == WorkflowAction.Approve && WorkflowFieldCatalog.GetStepPart(item.Request.WorkflowType, item.CurrentStep.FillsPart) is not null;
+            var result = await Workflows.DecideAsync(item.Request.Id, action, employeeId, positionId, GetComment(item.Request.Id),
+                sendPart ? GetPartValues(item) : null, GetReturnTarget(item.Request.Id));
+            switch (result.Outcome)
             {
-                AppState.AddToast("این درخواست دیگر در این وضعیت نیست؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
-                await LoadAsync();
-                return;
-            }
-
-            // Either a step of the live group is at the acting employee's own position, or a delegation
-            // covers one (spec §15.1/§15.2) — re-checked now, not trusted from when the page loaded.
-            // A parallel group has several waiting steps; the actor decides only the one that is theirs.
-            var stepOrderBefore = request.CurrentStepOrder;
-            WorkflowRequestStep? currentStep = null;
-            var acting = WorkflowService.ActingResult.Denied;
-            foreach (var candidate in request.CurrentSteps.Where(x => x.Status == WorkflowStepStatus.Pending))
-            {
-                var result = await Workflows.ResolveActingAsync(employeeId, positionId, candidate, DateTime.Now);
-                if (!result.Allowed)
-                    continue;
-                currentStep = candidate;
-                acting = result;
-                break;
-            }
-            if (currentStep is null)
-            {
-                AppState.AddToast("این مرحله دیگر به سمت شما ارجاع نشده است؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
-                await LoadAsync();
-                return;
-            }
-
-            // Approving a step that owns a form part needs that part filled in and valid (spec §26.1 — checked
-            // on the server, naming the field and the reason). Reject and the return actions do not need it.
-            IReadOnlyDictionary<string, string?>? partValues = null;
-            if (action == WorkflowAction.Approve && WorkflowFieldCatalog.GetStepPart(request.WorkflowType, currentStep.FillsPart) is { } ownedPart)
-            {
-                var typed = GetPartValues(item);
-                var partErrors = WorkflowFieldCatalog.ValidatePartValues(request.WorkflowType, ownedPart.Part, typed);
-                if (partErrors.Count > 0)
-                {
-                    AppState.AddToast(string.Join(" ", partErrors.Select(e => $"{e.Label}: {e.Message}")), ToastLevel.Error);
+                case DecisionOutcome.NoLongerPending:
+                    AppState.AddToast("این درخواست دیگر در این وضعیت نیست؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
+                    await LoadAsync();
                     return;
-                }
-                partValues = typed;
-            }
-
-            var comment = GetComment(item.Request.Id);
-            try
-            {
-                switch (action)
-                {
-                    case WorkflowAction.Approve: request.Approve(currentStep.Id, employeeId, comment, acting.Authority, partValues); break;
-                    case WorkflowAction.Reject: request.Reject(currentStep.Id, employeeId, comment, acting.Authority); break;
-                    case WorkflowAction.ReturnToRequester: request.ReturnToRequester(currentStep.Id, employeeId, comment, acting.Authority); break;
-                    case WorkflowAction.ReturnToPreviousStep: request.ReturnToPreviousStep(currentStep.Id, employeeId, comment, acting.Authority); break;
-                    case WorkflowAction.ReturnToSpecificStep: request.ReturnToSpecificStep(currentStep.Id, employeeId, GetReturnTarget(item.Request.Id), comment, acting.Authority); break;
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                // Domain rules are English and internal; the user gets a Persian message instead.
-                AppState.AddToast("این درخواست دیگر در وضعیتی نیست که بتوان درباره آن تصمیم گرفت؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
-                await LoadAsync();
-                return;
-            }
-
-            await NotificationSvc.StageAsync(db, request, action switch
-            {
-                WorkflowAction.Approve => WorkflowNotificationEvent.StepApproved,
-                WorkflowAction.Reject => WorkflowNotificationEvent.Rejected,
-                WorkflowAction.ReturnToRequester => WorkflowNotificationEvent.ReturnedToRequester,
-                _ => WorkflowNotificationEvent.ReturnedToPreviousStep,
-            }, stepOrderBefore);
-
-            try
-            {
-                await db.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                // Someone else (or another tab) decided on this request between our read and write.
-                AppState.AddToast("این درخواست هم‌زمان توسط شخص دیگری تغییر کرد و تصمیم شما ثبت نشد؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
-                AppState.NotifyRequestBadgesChanged();
-                await LoadAsync();
-                return;
+                case DecisionOutcome.NotYourStep:
+                    AppState.AddToast("این مرحله دیگر به سمت شما ارجاع نشده است؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
+                    await LoadAsync();
+                    return;
+                case DecisionOutcome.FormPartInvalid:
+                    AppState.AddToast(result.Message ?? "", ToastLevel.Error);
+                    return;
+                case DecisionOutcome.NeedsFormPart:
+                    // The step changed since the page loaded and now owns a form part; reload so the form shows.
+                    AppState.AddToast("این مرحله بخشی برای تکمیل دارد؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
+                    await LoadAsync();
+                    return;
+                case DecisionOutcome.NotDecidable:
+                    AppState.AddToast("این درخواست دیگر در وضعیتی نیست که بتوان درباره آن تصمیم گرفت؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
+                    await LoadAsync();
+                    return;
+                case DecisionOutcome.ChangedMeanwhile:
+                    AppState.AddToast("این درخواست هم‌زمان توسط شخص دیگری تغییر کرد و تصمیم شما ثبت نشد؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
+                    AppState.NotifyRequestBadgesChanged();
+                    await LoadAsync();
+                    return;
             }
             _comments.Remove(item.Request.Id);
             _returnTargets.Remove(item.Request.Id);
