@@ -6,8 +6,9 @@ using YasPortal.Domain.Notifications;
 using YasPortal.Domain.Organization;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Formatting;
 
-namespace YasPortal.Web.Services;
+namespace YasPortal.Infrastructure.Notifications;
 
 // Notifications are the short in-app messages that appear under the bell icon. Some are created automatically when
 // a request moves (reaches a step, is approved, rejected, returned), and some are written by hand by a person.
@@ -101,7 +102,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
         var positionName = await db.Positions.AsNoTracking().Where(x => x.Id == delegation.PositionId).Select(x => x.Name).SingleOrDefaultAsync(ct) ?? "نامشخص";
         foreach (var holder in await HoldersOfAsync(db, delegation.DelegatePositionId, ct))
             db.Notifications.Add(new Notification(holder, NotificationKind.DelegationReceived, null, "تفویض اختیار",
-                $"اختیار سمت «{positionName}» از {WorkflowDisplay.ToPersianDate(delegation.StartDate)} تا {WorkflowDisplay.ToPersianDate(delegation.EndDate)} به سمت شما تفویض شد.",
+                $"اختیار سمت «{positionName}» از {PersianText.ToPersianDate(delegation.StartDate)} تا {PersianText.ToPersianDate(delegation.EndDate)} به سمت شما تفویض شد.",
                 "/requests/inbox"));
     }
 
@@ -204,7 +205,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
     /// <summary>
     /// The people the audience reaches, before any exclusions, for the review list where some can be ticked off. Optional text filter on name, code or username.
     /// </summary>
-    public async Task<(List<AdminQueryService.LookupItem> Items, int Total)> ListRecipientsAsync(Guid senderId, Audience audience, string? search, int skip, int take, CancellationToken ct = default)
+    public async Task<(List<LookupItem> Items, int Total)> ListRecipientsAsync(Guid senderId, Audience audience, string? search, int skip, int take, CancellationToken ct = default)
     {
         if (audience.IsEmpty)
             return ([], 0);
@@ -215,7 +216,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
             query = query.Where(e => e.FullName.Contains(text) || e.Username.Contains(text) || e.Code.Contains(text));
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(e => e.FullName).ThenBy(e => e.Id).Skip(Math.Max(0, skip)).Take(Math.Clamp(take, 1, 200))
-            .Select(e => new AdminQueryService.LookupItem(e.Id, e.Code + " — " + e.FullName + " — " + e.Username + (e.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
+            .Select(e => new LookupItem(e.Id, e.Code + " — " + e.FullName + " — " + e.Username + (e.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
         return (items, total);
     }
 
@@ -313,7 +314,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
     }
 
     /// <summary>The members of one of the owner's groups (active or not), for loading them back into the hand-picked list.</summary>
-    public async Task<List<AdminQueryService.LookupItem>> GetGroupMembersAsync(Guid ownerId, Guid groupId, CancellationToken ct = default)
+    public async Task<List<LookupItem>> GetGroupMembersAsync(Guid ownerId, Guid groupId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await (from m in db.RecipientGroupMembers.AsNoTracking()
@@ -321,7 +322,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
                       join e in db.Employees.AsNoTracking() on m.EmployeeId equals e.Id
                       where g.Id == groupId && g.OwnerEmployeeId == ownerId && e.IsActive
                       orderby e.FullName
-                      select new AdminQueryService.LookupItem(e.Id, e.Code + " — " + e.FullName + " — " + e.Username + (e.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
+                      select new LookupItem(e.Id, e.Code + " — " + e.FullName + " — " + e.Username + (e.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
     }
 
     /// <summary>

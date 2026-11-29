@@ -182,13 +182,13 @@
         + (Filter.RequesterOrganizationId is null ? 0 : 1) + (Filter.WaitingAtPositionId is null ? 0 : 1) + (Filter.ActedByEmployeeId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(Filter.Text) ? 0 : 1);
 
     // Database searches used by the type-to-search pickers: employees, positions and organisations.
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchEmployeesAsync(search, ct);
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchPositionsAsync(search, null, null, ct);
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchOrganizationsAsync(search, true, ct);
 
     private void OnStatusChanged(string? key)

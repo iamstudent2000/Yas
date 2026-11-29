@@ -66,7 +66,7 @@
     [Parameter] public Guid? Value { get; set; }
     [Parameter] public EventCallback<Guid?> ValueChanged { get; set; }
     [Parameter]
-    public Func<string, CancellationToken, Task<IReadOnlyList<AdminQueryService.LookupItem>>> SearchAsync
+    public Func<string, CancellationToken, Task<IReadOnlyList<LookupItem>>> SearchAsync
     {
         get;
         set;
@@ -81,7 +81,7 @@
     private ElementReference _trigger;
     private ElementReference _menu;
     private ElementReference _input;
-    private List<AdminQueryService.LookupItem> _options = [];
+    private List<LookupItem> _options = [];
     private string _search = "";
     private string? _selectedDisplayText;
     private bool _open, _loading, _positioned;
@@ -208,7 +208,7 @@
     }
 
     // An item was chosen: remember its name, close the list and report the new id to the page.
-    private async Task SelectAsync(AdminQueryService.LookupItem option)
+    private async Task SelectAsync(LookupItem option)
     {
         _open = false;
         _positioned = false;

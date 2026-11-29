@@ -153,7 +153,7 @@
     private int _resetKey;
     private int DraftCount => Draft().Count;
     private HistoryFilter Draft() => new(_employeeId, _positionId, _status, _employeeOrgId, _positionOrgId, _startFrom, _startTo, _endFrom, _endTo);
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
+    private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     // A date picked in the filter means a whole local day; this converts it to the start of that day in UTC, as stored in the database.
     private static DateTime LocalDayStartUtc(DateTime day) => DateTime.SpecifyKind(day.Date, DateTimeKind.Local).ToUniversalTime();
     // Search button: apply the typed filters and go back to page 1.
@@ -228,9 +228,9 @@ x.EndedAt == null);
         ("status", true) => query.OrderByDescending(x => x.EndedAt == null),
         _ => query.OrderByDescending(x => x.StartedAt ?? DateTime.MinValue).ThenByDescending(x => x.EndedAt ?? DateTime.MaxValue),
     };
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken
 ct) => AdminQueries.SearchEmployeesAsync(search, ct);
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchPositionsAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchPositionsAsync(search, null, null, ct);
     private Task EmployeeChanged(Guid? id) { _employeeId = id; _page = 1; return Task.CompletedTask; }
     private Task PositionChanged(Guid? id) { _positionId = id; _page = 1; return Task.CompletedTask; }

@@ -36,7 +36,7 @@
     <div class="form-actions no-print">
         @* Two tabs: ordinary orders, and lottery registrations. *@
         <button class="btn @(_tab == "orders" ? "btn-primary" : "btn-secondary")" @onclick="@(() => SwitchTab("orders"))">سفارش‌ها</button>
-        <button class="btn @(_tab == "lottery" ? "btn-primary" : "btn-secondary")" @onclick="@(() => SwitchTab("lottery"))">قرعه‌کشی‌ها@(_lottery.Count > 0 ? $" ({WorkflowDisplay.ToPersianDigits(_lottery.Count.ToString())})" : "")</button>
+        <button class="btn @(_tab == "lottery" ? "btn-primary" : "btn-secondary")" @onclick="@(() => SwitchTab("lottery"))">قرعه‌کشی‌ها@(_lottery.Count > 0 ? $" ({PersianText.ToPersianDigits(_lottery.Count.ToString())})" : "")</button>
     </div>
 
     @* Search form (item name, status, date range); it applies only when the search button is pressed. *@
@@ -70,9 +70,9 @@
                         {
                             <tr>
                                 <td>@l.ItemName</td>
-                                <td>@WorkflowDisplay.ToPersianDigits(l.Quantity.ToString("0.###")) @l.Unit</td>
+                                <td>@PersianText.ToPersianDigits(l.Quantity.ToString("0.###")) @l.Unit</td>
                                 <td>@StoreMoney.FormatOrDash(l.Total)</td>
-                                <td>@WorkflowDisplay.ToPersianDateTime(l.AppliedAtUtc)</td>
+                                <td>@PersianText.ToPersianDateTime(l.AppliedAtUtc)</td>
                                 <td><span class="badge @(l.Status == LotteryEntryStatus.Won ? "badge-success" : l.Status == LotteryEntryStatus.Applied ? "badge-info" : "badge-muted")">@StoreLottery.StatusText(l.Status)</span>
                                     @if (l.Status == LotteryEntryStatus.Won) { <span class="muted"> — سفارش آن در تب «سفارش‌ها» است</span> }</td>
                             </tr>
@@ -104,7 +104,7 @@
                         {
                             <tr>
                                 <td dir="ltr" style="text-align:right">@o.Id.ToString("N")[..8].ToUpperInvariant()</td>
-                                <td>@WorkflowDisplay.ToPersianDateTime(o.CreatedAtUtc)</td>
+                                <td>@PersianText.ToPersianDateTime(o.CreatedAtUtc)</td>
                                 <td>@o.Summary</td>
                                 <td>@StoreMoney.FormatOrDash(o.Total > 0 ? o.Total : null)</td>
                                 <td><span class="badge @BadgeFor(o)">@StoreOrderService.StatusText(o.Status, o.IssuedAtUtc is not null)</span></td>
@@ -223,7 +223,7 @@
         try
         {
             var (all, total) = await Orders.ListMineAsync(id, 1, ExportFilesService.CsvMaxRows, _sortBy, _sortDesc, _search, _status, _from?.Date.ToUniversalTime(), _to?.Date.AddDays(1).ToUniversalTime());
-            var rows = all.Select(o => (IReadOnlyList<string>)[o.Id.ToString("N")[..8].ToUpperInvariant(), WorkflowDisplay.ToPersianDateTime(o.CreatedAtUtc), o.Summary,
+            var rows = all.Select(o => (IReadOnlyList<string>)[o.Id.ToString("N")[..8].ToUpperInvariant(), PersianText.ToPersianDateTime(o.CreatedAtUtc), o.Summary,
                     o.Total > 0 ? StoreMoney.Plain(o.Total) : "", StoreOrderService.StatusText(o.Status, o.IssuedAtUtc is not null)]).ToList();
             await Files.SaveAsync("سفارش‌های من", "my-store-orders", ["شماره", "تاریخ ثبت", "اقلام", "مبلغ نهایی (تومان)", "وضعیت"], rows);
             if (total > all.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);

@@ -4,6 +4,7 @@ using YasPortal.Application.Authorization;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Authorization;
 using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Workflows;
 
 namespace YasPortal.Web.Services;
 

@@ -45,7 +45,7 @@
             <div class="stat-card"><div class="stat-icon"><i class="ti @Icons.Awaiting"></i></div><span class="stat-label">در انتظار رسیدگی</span><strong class="stat-value">@Num(_report.Open)</strong></div>
             <div class="stat-card"><div class="stat-icon"><i class="ti @Icons.Approved"></i></div><span class="stat-label">رسیدگی‌شده</span><strong class="stat-value">@Num(_report.Resolved)</strong></div>
             <div class="stat-card"><div class="stat-icon"><i class="ti @Icons.Rejected"></i></div><span class="stat-label">ردشده</span><strong class="stat-value">@Num(_report.Rejected)</strong></div>
-            <div class="stat-card"><div class="stat-icon"><i class="ti @Icons.Age"></i></div><span class="stat-label">میانگین زمان رسیدگی</span><strong class="stat-value">@(_report.AverageResolution is { } avg ? WorkflowDisplay.FormatDuration(avg) : "—")</strong></div>
+            <div class="stat-card"><div class="stat-icon"><i class="ti @Icons.Age"></i></div><span class="stat-label">میانگین زمان رسیدگی</span><strong class="stat-value">@(_report.AverageResolution is { } avg ? PersianText.FormatDuration(avg) : "—")</strong></div>
             <div class="stat-card"><div class="stat-icon"><i class="ti @Icons.Clock"></i></div><span class="stat-label">میانگین زمان صرف‌شده (دقیقه)</span><strong class="stat-value">@(_report.AverageMinutesSpent is { } spent ? Num(Math.Round(spent)) : "—")</strong></div>
         </div>
 
@@ -86,7 +86,7 @@
                                         <td>@item.Subject</td>
                                         <td>@(item.Category ?? "—")</td>
                                         <td>@(item.Priority ?? "—")</td>
-                                        <td>@WorkflowDisplay.FormatDuration(item.Waited)</td>
+                                        <td>@PersianText.FormatDuration(item.Waited)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -177,14 +177,14 @@
         try
         {
             IReadOnlyList<string> Row(string kind, HelpdeskGroupStat g) =>
-                [kind, g.Name, g.Total.ToString(), g.Open.ToString(), g.Resolved.ToString(), g.AverageResolution is { } avg ? WorkflowDisplay.FormatDuration(avg) : ""];
+                [kind, g.Name, g.Total.ToString(), g.Open.ToString(), g.Resolved.ToString(), g.AverageResolution is { } avg ? PersianText.FormatDuration(avg) : ""];
             var rows = _report.ByCategory.Select(g => Row("دسته‌بندی", g)).Concat(_report.ByPriority.Select(g => Row("اولویت", g))).ToList();
             await Files.SaveAsync("گزارش پشتیبانی", "helpdesk-report", ["به تفکیک", "گروه", "کل", "در انتظار", "رسیدگی‌شده", "میانگین زمان رسیدگی"], rows,
-                subtitle: $"از {(_from is { } f ? WorkflowDisplay.ToPersianDate(f) : "—")} تا {(_to is { } t ? WorkflowDisplay.ToPersianDate(t) : "—")}");
+                subtitle: $"از {(_from is { } f ? PersianText.ToPersianDate(f) : "—")} تا {(_to is { } t ? PersianText.ToPersianDate(t) : "—")}");
         }
         finally { _exporting = false; }
     }
 
     // Shows a number with Persian digits.
-    private static string Num(double value) => WorkflowDisplay.ToPersianDigits(value.ToString("N0"));
+    private static string Num(double value) => PersianText.ToPersianDigits(value.ToString("N0"));
 }

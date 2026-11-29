@@ -124,7 +124,7 @@
                             @foreach (var c in FilteredCategories)
                             {
                                 <tr>
-                                    <td>@c.Name</td><td>@WorkflowDisplay.ToPersianDigits(c.SortOrder.ToString())</td>
+                                    <td>@c.Name</td><td>@PersianText.ToPersianDigits(c.SortOrder.ToString())</td>
                                     <td>@if (c.IsActive) {<span class="badge badge-success">فعال</span>} else {<span class="badge badge-muted">غیرفعال</span>}</td>
                                     @if (_canManage)
                                     {
@@ -182,7 +182,7 @@
                 <div class="form-actions" style="margin:10px 0">
                     @if (_canManage)
                     {
-                        <span class="muted">انتخاب‌شده: @WorkflowDisplay.ToPersianDigits(_selected.Count.ToString())</span>
+                        <span class="muted">انتخاب‌شده: @PersianText.ToPersianDigits(_selected.Count.ToString())</span>
                         <button class="btn btn-secondary btn-sm" disabled="@(_busy || _selected.Count == 0)" @onclick="() => SetVisibleBulkAsync(true)"><i class="ti @Icons.Eye"></i> نمایش در فروشگاه</button>
                         <button class="btn btn-secondary btn-sm" disabled="@(_busy || _selected.Count == 0)" @onclick="() => SetVisibleBulkAsync(false)"><i class="ti @Icons.EyeOff"></i> پنهان‌کردن از فروشگاه</button>
                         <button class="btn btn-secondary btn-sm" disabled="@(_busy || _selected.Count == 0)" @onclick="() => SetActiveBulkAsync(true)">فعال‌کردن</button>
@@ -202,9 +202,9 @@
                                 <tr>
                                     @if (_canManage) {<td><input type="checkbox" aria-label="انتخاب" checked="@_selected.Contains(i.Id)" @onchange="e => ToggleSelect(i.Id, e.Value is true)" /></td>}
                                     <td dir="ltr" style="text-align:right">@i.Code</td><td>@i.Name</td><td>@i.CategoryName</td><td>@i.Unit</td>
-                                    <td>@WorkflowDisplay.ToPersianDigits(i.Stock.ToString("0.###"))</td>
-                                    <td>@(i.Price is decimal pp ? WorkflowDisplay.ToPersianDigits(pp.ToString("#,0.##")) : "—")</td>
-                                    <td>@(i.MaxPerRequest == 0 ? "بدون محدودیت" : WorkflowDisplay.ToPersianDigits(i.MaxPerRequest.ToString("0.###")))</td>
+                                    <td>@PersianText.ToPersianDigits(i.Stock.ToString("0.###"))</td>
+                                    <td>@(i.Price is decimal pp ? PersianText.ToPersianDigits(pp.ToString("#,0.##")) : "—")</td>
+                                    <td>@(i.MaxPerRequest == 0 ? "بدون محدودیت" : PersianText.ToPersianDigits(i.MaxPerRequest.ToString("0.###")))</td>
                                     <td>@WindowText(i)@if (i.IsLottery) {<span class="badge badge-info">قرعه‌کشی</span>}</td>
                                     <td>@if (i.IsActive) {<span class="badge badge-success">فعال</span>} else {<span class="badge badge-muted">غیرفعال</span>}</td>
                                     <td>@if (i.IsVisible) {<span class="badge badge-success">نمایش</span>} else {<span class="badge badge-muted">پنهان</span>}</td>

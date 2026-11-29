@@ -5,8 +5,10 @@ using YasPortal.Domain.Store;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
 using YasPortal.Infrastructure.Store;
+using YasPortal.Infrastructure.Notifications;
+using YasPortal.Infrastructure.Workflows;
 
-namespace YasPortal.Web.Services;
+namespace YasPortal.Infrastructure.Store;
 
 /// <summary><paramref name="UnitPrice"/> is the price the person saw when they applied (empty = the item had no price); the amount is that price times the quantity.</summary>
 public sealed record LotteryMineRow(Guid EntryId, Guid ItemId, string ItemName, string Unit, decimal Quantity, LotteryEntryStatus Status, DateTime AppliedAtUtc, Guid? OrderId, decimal? UnitPrice = null)

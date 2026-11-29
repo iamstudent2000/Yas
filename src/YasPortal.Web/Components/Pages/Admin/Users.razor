@@ -243,7 +243,7 @@
         _draft = new(); _applied = new(); _resetKey++;
         _page = 1; await LoadAsync();
     }
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchFilterPositionsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchFilterPositionsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchPositionsAsync(search, null, null, ct);
 
     // On opening: find out what the person may do, then load the first page.
@@ -287,7 +287,7 @@ db.Employees.CountAsync(x => x.IsAdmin);
         _page = 1;
         await LoadAsync();
     }
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchOrganizationsAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     // The organisation chosen in the add/edit form.
     private Task OrganizationChanged(Guid? id) { _organizationId = id; return Task.CompletedTask; }

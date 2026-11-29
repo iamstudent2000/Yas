@@ -8,6 +8,8 @@ using YasPortal.Domain.Auditing;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Authorization;
 using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Formatting;
+using YasPortal.Infrastructure.Workflows;
 
 namespace YasPortal.Web.Services;
 
@@ -212,7 +214,7 @@ public sealed class ReportExportService(IDbContextFactory<ApplicationDbContext> 
 
     // Formats a stored (universal) time as a Persian date and time in Persian digits.
     /// <summary>A UTC time as a Persian date and local time in Persian digits, or an empty cell.</summary>
-    public static string Time(DateTime? utc) => utc is DateTime value ? WorkflowDisplay.ToPersianDateTime(value) : "";
+    public static string Time(DateTime? utc) => utc is DateTime value ? PersianText.ToPersianDateTime(value) : "";
 
     private static async Task<Dictionary<Guid, string>> EmployeeNamesAsync(ApplicationDbContext db, IEnumerable<Guid> ids, CancellationToken ct)
     {
@@ -252,13 +254,13 @@ public sealed class ReportExportService(IDbContextFactory<ApplicationDbContext> 
             yield return
             [
                 requestId, type, requester, status,
-                WorkflowDisplay.ToPersianDigits(d.Round.ToString()), WorkflowDisplay.ToPersianDigits(d.Order.ToString()),
+                PersianText.ToPersianDigits(d.Round.ToString()), PersianText.ToPersianDigits(d.Order.ToString()),
                 stepNames.GetValueOrDefault(d.StepId, "—"),
                 positionNames.GetValueOrDefault(d.ApproverPositionId, "—"),
                 WorkflowDisplay.StepLabel(d.Outcome, isCurrent: false),
                 Name(names, d.ActedByEmployeeId),
                 d.OnBehalfOfEmployeeId is Guid onBehalf ? Name(names, onBehalf) : "",
-                WorkflowDisplay.ToPersianDateTime(d.ActedAtUtc),
+                PersianText.ToPersianDateTime(d.ActedAtUtc),
                 since is DateTime from ? Duration(d.ActedAtUtc - from) : "",
                 d.Comment ?? "",
             ];
@@ -271,7 +273,7 @@ public sealed class ReportExportService(IDbContextFactory<ApplicationDbContext> 
             yield return
             [
                 requestId, type, requester, status,
-                WorkflowDisplay.ToPersianDigits(step.Round.ToString()), WorkflowDisplay.ToPersianDigits(step.Order.ToString()),
+                PersianText.ToPersianDigits(step.Round.ToString()), PersianText.ToPersianDigits(step.Order.ToString()),
                 step.Name,
                 positionNames.GetValueOrDefault(step.ApproverPositionId, "—"),
                 "در انتظار تصمیم",
@@ -291,7 +293,7 @@ public sealed class ReportExportService(IDbContextFactory<ApplicationDbContext> 
         var text = span.TotalDays >= 1 ? $"{(int)span.TotalDays} روز و {span.Hours} ساعت"
             : span.TotalHours >= 1 ? $"{(int)span.TotalHours} ساعت و {span.Minutes} دقیقه"
             : $"{(int)span.TotalMinutes} دقیقه";
-        return WorkflowDisplay.ToPersianDigits(text);
+        return PersianText.ToPersianDigits(text);
     }
 
     // Builds the row of the request list export, using the same wording as the "Report of requests" page.
@@ -325,7 +327,7 @@ public sealed class ReportExportService(IDbContextFactory<ApplicationDbContext> 
             WorkflowDisplay.StatusLabel(request.Status),
             waiting.Count > 0 ? string.Join(" / ", waiting.Select(s => s.Name)) : end?.StageLabel ?? "—",
             heldBy,
-            WorkflowDisplay.ToPersianDate(request.CreatedAtUtc),
+            PersianText.ToPersianDate(request.CreatedAtUtc),
         ];
     }
 

@@ -3,6 +3,7 @@ using YasPortal.Domain.Store;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
 using YasPortal.Infrastructure.Store;
+using YasPortal.Infrastructure.Formatting;
 
 namespace YasPortal.Web.Services;
 
@@ -43,7 +44,7 @@ public sealed class StoreReportService(IDbContextFactory<ApplicationDbContext> d
         };
     }
 
-    private static string Row(DateTime? utc) => utc is DateTime d ? WorkflowDisplay.ToPersianDate(d.ToLocalTime()) : "—";
+    private static string Row(DateTime? utc) => utc is DateTime d ? PersianText.ToPersianDate(d.ToLocalTime()) : "—";
 
     private async Task<StoreReportTable> CategoriesAsync(CancellationToken ct)
     {

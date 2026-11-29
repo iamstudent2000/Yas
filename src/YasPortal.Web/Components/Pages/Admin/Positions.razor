@@ -261,7 +261,7 @@
         {
             var here = path.Length == 0 ? node.Name : path + " / " + node.Name;
             if (matches.Contains(node.Id))
-                rows.Add([node.Code, node.Name, node.ParentPositionId is Guid pid && byId.TryGetValue(pid, out var parent) ? parent.Name : "", here, WorkflowDisplay.ToPersianDigits(level.ToString()),
+                rows.Add([node.Code, node.Name, node.ParentPositionId is Guid pid && byId.TryGetValue(pid, out var parent) ? parent.Name : "", here, PersianText.ToPersianDigits(level.ToString()),
                     node.OrganizationName ?? "", node.EmployeeName ?? "خالی", node.IsActive ? "فعال" : "غیرفعال"]);
             if (children.TryGetValue(node.Id, out var kids))
                 foreach (var kid in kids)
@@ -294,7 +294,7 @@
         return Task.CompletedTask;
     }
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchOrganizationsAsync(search, true, ct);
 
     // The boxes edit the draft; "جستجو" copies it into the applied filters that TreeSearchChanged reads.
@@ -465,9 +465,9 @@
         return Task.CompletedTask;
     }
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchParentPositionsAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchParentPositionsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchPositionsAsync(search, null, _editingId, ct);
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchAssignableEmployeesAsync(string search,
+    private Task<IReadOnlyList<LookupItem>> SearchAssignableEmployeesAsync(string search,
 CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct);
 
     // Save button of the form. Checks: code and name are filled in and unique; a position cannot be its own parent or sit under
@@ -917,7 +917,7 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
             builder.AddComponentParameter(s++, "Value", _employeeToAssign);
             builder.AddComponentParameter(s++, "ValueChanged", EventCallback.Factory.Create<Guid?>(this, EmployeeChanged));
             builder.AddComponentParameter(s++, "SearchAsync",
-                (Func<string, CancellationToken, Task<IReadOnlyList<AdminQueryService.LookupItem>>>)SearchAssignableEmployeesAsync);
+                (Func<string, CancellationToken, Task<IReadOnlyList<LookupItem>>>)SearchAssignableEmployeesAsync);
             builder.AddComponentParameter(s++, "SelectedText", _employeeToAssignName);
             builder.AddComponentParameter(s++, "Placeholder", "کارمند را جستجو کنید...");
             builder.AddComponentParameter(s++, "SearchPlaceholder", "نام یا نام کاربری را تایپ کنید...");

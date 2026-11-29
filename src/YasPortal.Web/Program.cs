@@ -20,6 +20,8 @@ using YasPortal.Infrastructure.Landing;
 using YasPortal.Infrastructure.PhoneBook;
 using YasPortal.Infrastructure.Persistence;
 using YasPortal.Web.Services;
+using YasPortal.Infrastructure.Notifications;
+using YasPortal.Infrastructure.Workflows;
 
 // Application start-up file. Everything the portal needs is switched on here, in this order:
 // 1) register the services (the business-logic classes) and the sign-in and permission rules,

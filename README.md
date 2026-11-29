@@ -111,6 +111,6 @@ Every page names its permission in the `@attribute [Authorize(...)]` line at the
 
 - `src/YasPortal.Domain` — entities and invariants
 - `src/YasPortal.Application` — contracts (`ICurrentUser`, `IPermissionChecker`, permission policies)
-- `src/YasPortal.Infrastructure` — EF Core, cookie snapshot builder inputs, authorization handler, seeder
-- `src/YasPortal.Web` — Blazor Server UI, cookie endpoints, `WorkflowService`
+- `src/YasPortal.Infrastructure` — EF Core, permission snapshot, authorization handler, seeder, and the services with the business rules (`WorkflowService`, `NotificationService`, `StoreService`, `StoreOrderService`, `StoreLotteryService`, `PersianText`)
+- `src/YasPortal.Web` — Blazor Server UI, cookie endpoints, page helper services (exports, PDF, display helpers)
 - `tests/YasPortal.Tests` — tests

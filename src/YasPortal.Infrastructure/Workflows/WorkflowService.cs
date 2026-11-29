@@ -4,7 +4,7 @@ using YasPortal.Domain.Organization;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
 
-namespace YasPortal.Web.Services;
+namespace YasPortal.Infrastructure.Workflows;
 
 // Workflow service: works out WHO has to approve a new request (turning the configured steps into real positions),
 // and decides who may act on a step now, either as the position holder or through a delegation.
@@ -61,7 +61,7 @@ public sealed class WorkflowService(IDbContextFactory<ApplicationDbContext> dbFa
     }
 
     /// <summary>User-facing (Persian) explanation of why a path could not be resolved, one sentence per problem.</summary>
-    internal static string DescribeErrors(IReadOnlyList<WorkflowResolutionError> errors)
+    public static string DescribeErrors(IReadOnlyList<WorkflowResolutionError> errors)
     {
         var lines = errors.Select(e => e.Kind switch
         {

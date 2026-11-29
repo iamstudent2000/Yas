@@ -236,13 +236,13 @@ _effectiveViaGroupIds = [];
     private HashSet<string> _collapsedAreas = [];
     private void ToggleArea(string key) { if (!_collapsedAreas.Add(key)) _collapsedAreas.Remove(key); }
     // Lookup used by the user picker: finds employees by name or username.
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken
 ct) => AdminQueries.SearchEmployeesAsync(search, ct);
     // Lookup used by the position picker: only positions currently held by the chosen employee.
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeePositionsAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeePositionsAsync(string search, CancellationToken
 ct) => _employeeId is Guid
 id ? AdminQueries.SearchPositionsAsync(search, id, null, ct) :
-Task.FromResult<IReadOnlyList<AdminQueryService.LookupItem>>([]);
+Task.FromResult<IReadOnlyList<LookupItem>>([]);
     // Called when a user is picked: resets the screen, then loads their access (an admin directly, an employee
     // for the position they last used, if it is still one of their active positions).
     private async Task EmployeeChanged(Guid?

@@ -284,7 +284,7 @@ reset.Items.ToList(); _organizationTotal = reset.TotalCount;
             await Reports.ExportPagedAsync(ReportPermissions.Organizations, "organizations",
                 ["کد", "نام سازمان", "وضعیت", "تعداد کارکنان"],
                 (page, size) => AdminQueries.GetOrganizationsAsync(page, size, _organizationSearch, _orgSortBy, _orgSortDesc, _orgStatus == "" ? null : _orgStatus == "active", _orgEmployees == "" ? null : _orgEmployees, _orgEmployeeId),
-                x => [x.Code, x.Name, x.IsActive ? "فعال" : "غیرفعال", WorkflowDisplay.ToPersianDigits(x.EmployeeCount.ToString())]);
+                x => [x.Code, x.Name, x.IsActive ? "فعال" : "غیرفعال", PersianText.ToPersianDigits(x.EmployeeCount.ToString())]);
         }
         finally { _orgExporting = false; }
     }
@@ -318,7 +318,7 @@ reset.Items.ToList(); _organizationTotal = reset.TotalCount;
         await using var db = await
 DbFactory.CreateDbContextAsync(); _activeOrganizationCount = await db.Organizations.CountAsync(x => x.IsActive);
     }
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchOrganizationsAsync(string search, CancellationToken
+    private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     // Collapse or expand one organisation block; the next buttons do it for all blocks at once.
     private void ToggleOrgGroup(string key) { if (!_collapsedOrgGroups.Add(key)) _collapsedOrgGroups.Remove(key); }
@@ -353,7 +353,7 @@ ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     private static readonly IReadOnlyList<(string Key, string Text)> _orgStatusOptions = [("active", "فعال"), ("inactive", "غیرفعال")];
     private static readonly IReadOnlyList<(string Key, string Text)> _orgEmployeesOptions = [("with", "دارای کارمند"), ("without", "بدون کارمند")];
     private int OrganizationFilterCount => (_organizationSearch.Trim().Length > 0 ? 1 : 0) + (_orgStatus != "" ? 1 : 0) + (_orgEmployees != "" ? 1 : 0) + (_orgEmployeeId is null ? 0 : 1);
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesFilterAsync(string search, CancellationToken ct) => AdminQueries.SearchEmployeesAsync(search, ct);
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesFilterAsync(string search, CancellationToken ct) => AdminQueries.SearchEmployeesAsync(search, ct);
 
     // Search button: apply the typed filter and go back to page 1. Clear button: empty it.
     private async Task SearchOrganizationsFilterAsync()

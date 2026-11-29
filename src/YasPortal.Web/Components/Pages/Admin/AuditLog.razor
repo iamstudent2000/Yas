@@ -438,8 +438,8 @@
         if (string.IsNullOrWhiteSpace(entityId)) return false;
         return Guid.TryParse(entityId.StartsWith("Id=", StringComparison.Ordinal) ? entityId[3..] : entityId, out id);
     }
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) => AdminQueries.SearchEmployeesAsync(search, ct);
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) => AdminQueries.SearchPositionsAsync(search, null, null, ct);
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) => AdminQueries.SearchEmployeesAsync(search, ct);
+    private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) => AdminQueries.SearchPositionsAsync(search, null, null, ct);
     // Employee and position filters: remember the choice, show its code and name in the box, and return to page 1.
     private async Task EmployeeChanged(Guid? id)
     {

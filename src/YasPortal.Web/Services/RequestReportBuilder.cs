@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Formatting;
 
 namespace YasPortal.Web.Services;
 
@@ -123,14 +124,14 @@ public sealed class RequestReportBuilder(
         model.Summary.Add(new("سمت درخواست‌کننده", requesterPosition ?? "—"));
         model.Summary.Add(new("سازمان", organization ?? "—"));
         model.Summary.Add(new("وضعیت", WorkflowDisplay.StatusLabel(request.Status)));
-        model.Summary.Add(new("تاریخ ثبت", WorkflowDisplay.ToPersianDateTime(request.CreatedAtUtc)));
+        model.Summary.Add(new("تاریخ ثبت", PersianText.ToPersianDateTime(request.CreatedAtUtc)));
         if (request.CreatedByEmployeeId is Guid by)
             model.Summary.Add(new("ثبت‌شده توسط مدیر", Name(data, by)));
         if (request.Status is not (WorkflowRequestStatus.PendingApproval or WorkflowRequestStatus.ReturnedToRequester))
         {
             var last = request.StepDecisions.OrderByDescending(d => d.ActedAtUtc).FirstOrDefault();
             if (last is not null)
-                model.Summary.Add(new("تاریخ نتیجه", WorkflowDisplay.ToPersianDateTime(last.ActedAtUtc)));
+                model.Summary.Add(new("تاریخ نتیجه", PersianText.ToPersianDateTime(last.ActedAtUtc)));
         }
     }
 
@@ -147,14 +148,14 @@ public sealed class RequestReportBuilder(
         foreach (var part in parts)
         {
             var fields = WorkflowFieldCatalog.GetFields(request.WorkflowType, part.Part)
-                .Select(f => new ReportField(f.Label, WorkflowDisplay.ToPersianDigits(WorkflowDisplay.FormatFieldValue(f, values.GetValueOrDefault(f.Key)))))
+                .Select(f => new ReportField(f.Label, PersianText.ToPersianDigits(WorkflowDisplay.FormatFieldValue(f, values.GetValueOrDefault(f.Key)))))
                 .Where(x => !string.IsNullOrWhiteSpace(x.Value))
                 .ToList();
             if (fields.Count == 0 && !multi)
                 continue;
             foreach (var field in fields)
                 model.Values[WorkflowFieldCatalog.GetFields(request.WorkflowType, part.Part).First(f => f.Label == field.Label).Key] = field.Value;
-            var section = new ReportSection(multi ? $"اطلاعات درخواست — بخش {WorkflowDisplay.ToPersianDigits(part.Part.ToString())}: {part.Title}" : "اطلاعات درخواست");
+            var section = new ReportSection(multi ? $"اطلاعات درخواست — بخش {PersianText.ToPersianDigits(part.Part.ToString())}: {part.Title}" : "اطلاعات درخواست");
             section.Fields.AddRange(fields);
             if (fields.Count == 0)
                 section.Lines.Add("هنوز تکمیل نشده است.");
@@ -168,7 +169,7 @@ public sealed class RequestReportBuilder(
         var request = data.Request;
         var last = request.StepDecisions.Where(d => d.Outcome == WorkflowStepStatus.Approved).OrderByDescending(d => d.ActedAtUtc).FirstOrDefault();
         if (request.Status == WorkflowRequestStatus.Approved && last is not null)
-            model.FinalDate = WorkflowDisplay.ToPersianDateTime(last.ActedAtUtc);
+            model.FinalDate = PersianText.ToPersianDateTime(last.ActedAtUtc);
 
         foreach (var part in WorkflowFieldCatalog.GetParts(request.WorkflowType).Where(p => p.Part > 1))
         {
@@ -181,7 +182,7 @@ public sealed class RequestReportBuilder(
             var who = Name(data, decision.ActedByEmployeeId);
             if (decision.OnBehalfOfEmployeeId is Guid onBehalf)
                 who += $" (به نیابت از {Name(data, onBehalf)})";
-            model.PartFillers[part.Part] = new ReportSigner(step.Name, who, data.Positions.GetValueOrDefault(step.ApproverPositionId, "—"), "", WorkflowDisplay.ToPersianDateTime(decision.ActedAtUtc));
+            model.PartFillers[part.Part] = new ReportSigner(step.Name, who, data.Positions.GetValueOrDefault(step.ApproverPositionId, "—"), "", PersianText.ToPersianDateTime(decision.ActedAtUtc));
         }
     }
 
@@ -196,7 +197,7 @@ public sealed class RequestReportBuilder(
             if (d.OnBehalfOfEmployeeId is Guid onBehalf)
                 who += $" (به نیابت از {Name(data, onBehalf)})";
             model.History.Add(new(Fa(d.Round), stepNames.GetValueOrDefault(d.StepId, "—"), data.Positions.GetValueOrDefault(d.ApproverPositionId, "—"), who,
-                WorkflowDisplay.StepLabel(d.Outcome, isCurrent: false), WorkflowDisplay.ToPersianDateTime(d.ActedAtUtc), WorkflowDisplay.ToPersianDigits(d.Comment ?? "")));
+                WorkflowDisplay.StepLabel(d.Outcome, isCurrent: false), PersianText.ToPersianDateTime(d.ActedAtUtc), PersianText.ToPersianDigits(d.Comment ?? "")));
         }
         if (request.Status == WorkflowRequestStatus.PendingApproval)
             foreach (var step in request.CurrentSteps.Where(s => s.Status == WorkflowStepStatus.Pending))
@@ -214,7 +215,7 @@ public sealed class RequestReportBuilder(
             var section = new ReportSection("تاریخچه تغییر فیلدها");
             foreach (var change in request.FieldChanges.OrderBy(x => x.ChangedAtUtc))
                 section.Lines.Add($"{labels.GetValueOrDefault(change.FieldKey, change.FieldKey)} (دور {Fa(change.Round)}): {Dash(change.OldValue)} ← {Dash(change.NewValue)}"
-                    + $" — {Name(data, change.ChangedByEmployeeId)} · {WorkflowDisplay.ToPersianDateTime(change.ChangedAtUtc)}");
+                    + $" — {Name(data, change.ChangedByEmployeeId)} · {PersianText.ToPersianDateTime(change.ChangedAtUtc)}");
             model.Appendix.Add(section);
         }
 
@@ -223,8 +224,8 @@ public sealed class RequestReportBuilder(
         {
             var section = new ReportSection("بازگشایی‌ها");
             foreach (var reopen in reopens)
-                section.Lines.Add($"دور {Fa(reopen.Round)}: {(string.IsNullOrWhiteSpace(reopen.Reason) ? "—" : WorkflowDisplay.ToPersianDigits(reopen.Reason))}"
-                    + $" — {Name(data, reopen.EmployeeId)} · {WorkflowDisplay.ToPersianDateTime(reopen.AtUtc)}");
+                section.Lines.Add($"دور {Fa(reopen.Round)}: {(string.IsNullOrWhiteSpace(reopen.Reason) ? "—" : PersianText.ToPersianDigits(reopen.Reason))}"
+                    + $" — {Name(data, reopen.EmployeeId)} · {PersianText.ToPersianDateTime(reopen.AtUtc)}");
             model.Appendix.Add(section);
         }
     }
@@ -233,7 +234,7 @@ public sealed class RequestReportBuilder(
     private static void FillSigners(RequestReportModel model, Data data, string? requesterPosition)
     {
         var request = data.Request;
-        model.Signers.Add(new("درخواست‌کننده", Name(data, request.RequesterEmployeeId), requesterPosition ?? "—", "ثبت درخواست", WorkflowDisplay.ToPersianDateTime(request.CreatedAtUtc)));
+        model.Signers.Add(new("درخواست‌کننده", Name(data, request.RequesterEmployeeId), requesterPosition ?? "—", "ثبت درخواست", PersianText.ToPersianDateTime(request.CreatedAtUtc)));
         foreach (var step in request.Steps.Where(s => s.Round == request.CurrentRound).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal))
         {
             var decision = request.StepDecisions.Where(d => d.StepId == step.Id && d.Round == request.CurrentRound).OrderByDescending(d => d.ActedAtUtc).FirstOrDefault();
@@ -243,7 +244,7 @@ public sealed class RequestReportBuilder(
                 var who = Name(data, decision.ActedByEmployeeId);
                 if (decision.OnBehalfOfEmployeeId is Guid onBehalf)
                     who += $" (به نیابت از {Name(data, onBehalf)})";
-                model.Signers.Add(new(step.Name, who, position, WorkflowDisplay.StepLabel(decision.Outcome, isCurrent: false), WorkflowDisplay.ToPersianDateTime(decision.ActedAtUtc)));
+                model.Signers.Add(new(step.Name, who, position, WorkflowDisplay.StepLabel(decision.Outcome, isCurrent: false), PersianText.ToPersianDateTime(decision.ActedAtUtc)));
             }
             else
             {
@@ -255,8 +256,8 @@ public sealed class RequestReportBuilder(
     }
 
     private static string Name(Data data, Guid employeeId) => data.Employees.GetValueOrDefault(employeeId, "—");
-    private static string Fa(int number) => WorkflowDisplay.ToPersianDigits(number.ToString());
-    private static string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : WorkflowDisplay.ToPersianDigits(value);
+    private static string Fa(int number) => PersianText.ToPersianDigits(number.ToString());
+    private static string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : PersianText.ToPersianDigits(value);
 }
 
 /// <summary>
@@ -270,8 +271,8 @@ public sealed class DefaultRequestReportCustomizer : IRequestReportCustomizer
     {
         var request = context.Request;
         var decisions = request.StepDecisions.OrderBy(d => d.ActedAtUtc).ToList();
-        model.Calculated.Add(new("تعداد دورها", WorkflowDisplay.ToPersianDigits(Math.Max(1, request.CurrentRound).ToString())));
-        model.Calculated.Add(new("تعداد تصمیم‌ها", WorkflowDisplay.ToPersianDigits(decisions.Count.ToString())));
+        model.Calculated.Add(new("تعداد دورها", PersianText.ToPersianDigits(Math.Max(1, request.CurrentRound).ToString())));
+        model.Calculated.Add(new("تعداد تصمیم‌ها", PersianText.ToPersianDigits(decisions.Count.ToString())));
         if (decisions.Count > 0)
         {
             var end = request.Status == WorkflowRequestStatus.PendingApproval ? DateTime.UtcNow : decisions[^1].ActedAtUtc;
@@ -287,6 +288,6 @@ public sealed class DefaultRequestReportCustomizer : IRequestReportCustomizer
         var text = span.TotalDays >= 1 ? $"{(int)span.TotalDays} روز و {span.Hours} ساعت"
             : span.TotalHours >= 1 ? $"{(int)span.TotalHours} ساعت و {span.Minutes} دقیقه"
             : $"{(int)span.TotalMinutes} دقیقه";
-        return WorkflowDisplay.ToPersianDigits(text);
+        return PersianText.ToPersianDigits(text);
     }
 }

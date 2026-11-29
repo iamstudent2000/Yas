@@ -109,7 +109,7 @@
                     <div class="dlg-row">
                         <div class="dlg-row-main">
                             <strong>@row.PositionName <i class="ti @Icons.ArrowGo"></i> @row.DelegatePositionName</strong>
-                            <span>@WorkflowDisplay.ToPersianDate(row.Delegation.StartDate) تا @WorkflowDisplay.ToPersianDate(row.Delegation.EndDate)@(row.DelegatorName is null ? "" : " · تفویض‌کننده: " + row.DelegatorName)</span>
+                            <span>@PersianText.ToPersianDate(row.Delegation.StartDate) تا @PersianText.ToPersianDate(row.Delegation.EndDate)@(row.DelegatorName is null ? "" : " · تفویض‌کننده: " + row.DelegatorName)</span>
                         </div>
                         <div class="dlg-row-side">
                             @if (row.Delegation.ArrangedByAdmin)
@@ -142,7 +142,7 @@
                     <div class="dlg-row">
                         <div class="dlg-row-main">
                             <strong>@row.PositionName</strong>
-                            <span>@WorkflowDisplay.ToPersianDate(row.Delegation.StartDate) تا @WorkflowDisplay.ToPersianDate(row.Delegation.EndDate)@(row.DelegatorName is null ? "" : " · از " + row.DelegatorName)</span>
+                            <span>@PersianText.ToPersianDate(row.Delegation.StartDate) تا @PersianText.ToPersianDate(row.Delegation.EndDate)@(row.DelegatorName is null ? "" : " · از " + row.DelegatorName)</span>
                         </div>
                         <div class="dlg-row-side">
                             <span class="badge @StatusClass(row.Status)">@StatusLabel(row.Status)</span>
@@ -305,7 +305,7 @@
                 async (db, chunk, _) => (await MapAsync(db, chunk)).Select(x => (IReadOnlyList<string>)
                 [
                     x.PositionName, x.DelegatePositionName, x.DelegatorName ?? "",
-                    WorkflowDisplay.ToPersianDate(x.Delegation.StartDate), WorkflowDisplay.ToPersianDate(x.Delegation.EndDate),
+                    PersianText.ToPersianDate(x.Delegation.StartDate), PersianText.ToPersianDate(x.Delegation.EndDate),
                     StatusLabel(x.Status), x.Delegation.ArrangedByAdmin ? "بله" : "خیر",
                     ReportExportService.Time(x.Delegation.CreatedAtUtc),
                 ]).ToList());
@@ -337,10 +337,10 @@
     private async Task GoToReceivedPageAsync(int page) { _receivedPage = page; await LoadReceivedAsync(); }
     private async Task OnReceivedPageSizeChangedAsync(int size) { _receivedPageSize = size; _receivedPage = 1; await LoadReceivedAsync(); }
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchPositionsWithHoldersAsync(search, null, ct, activeOnly: true);
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchDelegatePositionsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchDelegatePositionsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchPositionsWithHoldersAsync(search, _canManage && _positionId is not null ? _positionId : _ownPositionId, ct, activeOnly: true);
 
     private void Fail(string message) => AppState.AddToast(message, ToastLevel.Error);
