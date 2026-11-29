@@ -95,6 +95,8 @@
                 <div style="margin-top:12px">
                     <label class="form-label">فایل‌های پیوست (اختیاری، تا @UserGuideAttachment.MaxPerGuide فایل، هر کدام حداکثر @(UploadRules.MaxBytes / (1024 * 1024)) مگابایت)</label>
                     <InputFile @key="_pickKey" class="form-control" multiple accept="@_accept" OnChange="FilesPicked" />
+                    @* Percent and cancel while a picked file is being sent. *@
+                    <UploadProgress @ref="_progress" />
                     @foreach (var file in _existingFiles)
                     {
                         var removed = _removeIds.Contains(file.Id);
@@ -319,6 +321,9 @@
         PersianText.ToPersianDigits(bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} مگابایت" : $"{Math.Max(1, bytes / 1024)} کیلوبایت");
 
     // Mark an existing file for removal (or take the mark back); nothing is deleted until the guide is saved.
+    // The progress bar shown while a picked file is being read.
+    private UploadProgress _progress = default!;
+
     private void ToggleRemove(Guid id) { if (!_removeIds.Remove(id)) _removeIds.Add(id); }
 
     // Check each picked file (type and size) at once, read the good ones into memory and keep them until the guide is saved;
@@ -333,10 +338,10 @@
             if (countError is not null) { AppState.AddToast(countError, ToastLevel.Error); break; }
             try
             {
-                using var buffer = new MemoryStream();
-                await using (var stream = file.OpenReadStream(UploadRules.MaxBytes))
-                    await stream.CopyToAsync(buffer);
-                _newFiles.Add(new PendingFile(file.Name, buffer.ToArray()));
+                // Cancelled by the person: stop here and keep the files already added.
+                var bytes = await _progress.ReadAsync(file);
+                if (bytes is null) break;
+                _newFiles.Add(new PendingFile(file.Name, bytes));
             }
             catch (Exception ex) when (ex is IOException or JSException)
             {

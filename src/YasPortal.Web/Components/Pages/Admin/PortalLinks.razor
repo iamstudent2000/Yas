@@ -83,6 +83,8 @@
                               <LookupSelect @key="_guidePickKey" Options="GuideOptions" Value="@("")" ValueChanged="PickGuide" Placeholder="یک راهنما را انتخاب کنید تا آدرس آن پر شود" SearchPlaceholder="جستجوی راهنما..." /></div>
                             <div class="form-field is-grow"><label class="form-label">یا یک فایل پیوست کنید (به‌جای آدرس؛ حداکثر @(UploadRules.MaxBytes / (1024 * 1024)) مگابایت)</label>
                               <InputFile @key="_filePickKey" class="form-control" accept="@_accept" OnChange="FilePicked" />
+                              @* Percent and cancel while the picked file is being sent. *@
+                              <UploadProgress @ref="_progress" />
                               @if (_pickedFile is { } picked) { <div class="muted"><i class="ti @Icons.Attachment"></i> @picked.Name <span class="badge badge-info">جدید</span> <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _pickedFile = null">برداشتن</button></div> }
                               else if (_currentFileName is not null) { <div class="muted"><i class="ti @Icons.Attachment"></i> فایل فعلی: @_currentFileName</div> }</div>
                         </div>
@@ -343,6 +345,9 @@
     private (string Name, byte[] Content)? _pickedFile;
     private int _filePickKey;
 
+    // The progress bar shown while the picked file is being read.
+    private UploadProgress _progress = default!;
+
     // The file already stored for the link being edited (null when it has none).
     private string? _currentFileName;
 
@@ -354,10 +359,9 @@
         if (error is not null) { AppState.AddToast($"{file.Name}: {error}", ToastLevel.Error); _filePickKey++; return; }
         try
         {
-            using var buffer = new MemoryStream();
-            await using (var stream = file.OpenReadStream(UploadRules.MaxBytes))
-                await stream.CopyToAsync(buffer);
-            _pickedFile = (file.Name, buffer.ToArray());
+            // Cancelled by the person: nothing is kept.
+            var bytes = await _progress.ReadAsync(file);
+            if (bytes is not null) _pickedFile = (file.Name, bytes);
         }
         catch (IOException) { AppState.AddToast($"{file.Name}: خواندن فایل انجام نشد.", ToastLevel.Error); }
         _filePickKey++;
