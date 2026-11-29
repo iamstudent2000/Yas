@@ -2,6 +2,8 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Formatting;
+using YasPortal.Infrastructure.Workflows;
 
 namespace YasPortal.Web.Services;
 
@@ -77,7 +79,7 @@ public sealed class DashboardService(IDbContextFactory<ApplicationDbContext> dbF
         var created = await all.Where(x => x.CreatedAtUtc >= firstUtc).Select(x => x.CreatedAtUtc).ToListAsync(ct);
         var perMonth = created.GroupBy(d => { var l = d.ToLocalTime(); return calendar.GetYear(l) * 12 + calendar.GetMonth(l) - 1; }).ToDictionary(g => g.Key, g => g.Count());
         var months = Enumerable.Range(firstIndex, 12)
-            .Select(i => new LabeledCount(PersianMonths[i % 12], perMonth.GetValueOrDefault(i), WorkflowDisplay.ToPersianDigits((i / 12).ToString())))
+            .Select(i => new LabeledCount(PersianMonths[i % 12], perMonth.GetValueOrDefault(i), PersianText.ToPersianDigits((i / 12).ToString())))
             .ToList();
 
         // Average time from submission to the last approval, for approved requests only (at most 5000 are sampled).
@@ -196,6 +198,6 @@ public sealed class DashboardService(IDbContextFactory<ApplicationDbContext> dbF
         var text = span.TotalDays >= 1 ? $"{(int)span.TotalDays} روز و {span.Hours} ساعت"
             : span.TotalHours >= 1 ? $"{(int)span.TotalHours} ساعت و {span.Minutes} دقیقه"
             : $"{(int)span.TotalMinutes} دقیقه";
-        return WorkflowDisplay.ToPersianDigits(text);
+        return PersianText.ToPersianDigits(text);
     }
 }

@@ -9,8 +9,7 @@ namespace YasPortal.Web.Services;
 /// <summary>Server-side lookup, paging, and administration queries.</summary>
 public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
-    // Small result shapes (records) handed back to the pages: a lookup entry is just an id plus the text shown in a list.
-    public sealed record LookupItem(Guid Id, string Text);
+    // Small result shapes (records) handed back to the pages (a lookup entry, LookupItem, is shared with the other services).
     // One page of table rows plus the totals the pager needs. There is always at least one page, even for no rows.
     public sealed record PageResult<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int PageSize)
     {

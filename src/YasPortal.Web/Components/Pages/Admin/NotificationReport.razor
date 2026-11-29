@@ -153,7 +153,7 @@
                         @foreach (var row in _rows)
                         {
                             <tr class="@(row.RemovedAtUtc is null ? "" : "row-muted")">
-                                <td>@WorkflowDisplay.ToPersianDateTime(row.CreatedAtUtc)</td>
+                                <td>@PersianText.ToPersianDateTime(row.CreatedAtUtc)</td>
                                 <td><span class="admin-pill"><i class="ti @NotificationDisplay.IconFor(row.Kind)"></i> @NotificationDisplay.KindLabel(row.Kind)</span></td>
                                 <td><strong>@row.RecipientName</strong><br /><small class="muted">@row.RecipientUsername</small></td>
                                 <td>@(row.SenderName ?? "سامانه")</td>
@@ -167,7 +167,7 @@
                                     @* Status: read (with when) or still unread. *@
                                     @if (row.IsRead)
                                     {
-                                        <span class="badge badge-success" title="@(row.ReadAtUtc is DateTime readAt ? WorkflowDisplay.ToPersianDateTime(readAt) : "")"><i class="ti @Icons.ConfirmAll"></i> خوانده شد</span>
+                                        <span class="badge badge-success" title="@(row.ReadAtUtc is DateTime readAt ? PersianText.ToPersianDateTime(readAt) : "")"><i class="ti @Icons.ConfirmAll"></i> خوانده شد</span>
                                     }
                                     else
                                     {
@@ -176,7 +176,7 @@
                                     @* A removed notification no longer shows in the recipient's list; the row is kept here for the record. *@
                                     @if (row.RemovedAtUtc is DateTime removedAt)
                                     {
-                                        <br /><span class="badge badge-warning" title="@WorkflowDisplay.ToPersianDateTime(removedAt)"><i class="ti @Icons.Retract"></i> حذف‌شده@(row.RemovedByName is null ? "" : " توسط " + row.RemovedByName)</span>
+                                        <br /><span class="badge badge-warning" title="@PersianText.ToPersianDateTime(removedAt)"><i class="ti @Icons.Retract"></i> حذف‌شده@(row.RemovedByName is null ? "" : " توسط " + row.RemovedByName)</span>
                                     }
                                 </td>
                                 @if (_canManage)
@@ -269,7 +269,7 @@
     // Collect the current filter boxes into one filter object.
     private NotificationService.ReportFilter Draft() => new(_recipientId, _senderId, _kind, _readState, _search, _from, _to, _removedState);
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) => AdminQueries.SearchEmployeesAsync(search, ct);
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) => AdminQueries.SearchEmployeesAsync(search, ct);
 
     // Load one page of the report plus the totals (all, unread, manual) for the applied filter.
     private async Task LoadAsync()

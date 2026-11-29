@@ -215,7 +215,7 @@
                                     }
                                 </td>
                                 <td style="white-space:pre-line">@row.Message</td>
-                                <td>@WorkflowDisplay.ToPersianDateTime(row.CreatedAtUtc)</td>
+                                <td>@PersianText.ToPersianDateTime(row.CreatedAtUtc)</td>
                                 <td>
                                     <span class="badge @(row.Read == row.Total ? "badge-success" : "badge-muted")"><i class="ti @(row.Read == row.Total ? Icons.ConfirmAll : Icons.Awaiting)"></i> @row.Read.ToString("N0") از @row.Total.ToString("N0") خوانده شد</span>
                                     @if (row.Removed > 0)
@@ -270,12 +270,12 @@
     private bool _browsing;
     private string? _browseText;
     private Guid? _browseOrgId;
-    private List<AdminQueryService.LookupItem> _browseItems = [];
+    private List<LookupItem> _browseItems = [];
     private int _browsePage = 1, _browsePageSize = 20, _browseTotal;
 
     // "فهرست گیرندگان": everyone the message reaches, paged, with a tick each (untick = leave out).
     private string? _reviewText;
-    private List<AdminQueryService.LookupItem> _reviewItems = [];
+    private List<LookupItem> _reviewItems = [];
     private int _reviewPage = 1, _reviewPageSize = 20, _reviewTotal;
 
     private bool _loading = true;
@@ -367,7 +367,7 @@
         await AudienceChangedAsync();
     }
 
-    private async Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) =>
+    private async Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken ct) =>
         await AdminQueries.SearchOrganizationsAsync(search, true, ct);
 
     // ---- فهرست گیرندگان ----
@@ -474,7 +474,7 @@
     }
 
     // Ticking and unticking people in panel 1: one person, the whole page, or everyone the current search matches.
-    private bool TryPick(AdminQueryService.LookupItem item)
+    private bool TryPick(LookupItem item)
     {
         if (_employees.ContainsKey(item.Id)) return true;
         if (_employees.Count >= NotificationService.MaxSelectedRecipients)
@@ -488,7 +488,7 @@
         return true;
     }
 
-    private async Task TogglePickedAsync(AdminQueryService.LookupItem item, bool on)
+    private async Task TogglePickedAsync(LookupItem item, bool on)
     {
         if (on) TryPick(item);
         else _employees.Remove(item.Id);

@@ -99,7 +99,7 @@
                             {
                                 <tr>
                                     <td dir="ltr" style="text-align:right">@l.Code</td><td>@l.Name</td>
-                                    <td>@WorkflowDisplay.ToPersianDigits(l.Quantity.ToString("0.###")) @l.Unit</td>
+                                    <td>@PersianText.ToPersianDigits(l.Quantity.ToString("0.###")) @l.Unit</td>
                                     <td>@StoreMoney.FormatOrDash(l.UnitPrice)</td>
                                     <td>@StoreMoney.FormatOrDash(StorePricing.LineTotal(l.UnitPrice, l.Quantity))</td>
                                     <td><button class="btn btn-danger btn-sm" disabled="@_busy" @onclick="() => RemoveLine(l.ItemId)"><i class="ti @Icons.Delete"></i> حذف</button></td>
@@ -155,13 +155,13 @@
     }
 
     // Database searches used by the type-to-search pickers (employees, the chosen employee's positions, orderable items).
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchRequestersAsync(search, ct);
 
-    private Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
+    private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchPositionsAsync(search, _employeeId, null, ct, true);
 
-    private async Task<IReadOnlyList<AdminQueryService.LookupItem>> SearchItemsAsync(string search, CancellationToken ct)
+    private async Task<IReadOnlyList<LookupItem>> SearchItemsAsync(string search, CancellationToken ct)
     {
         var now = DateTime.Now;
         var page = await Store.SearchItemsAsync(new StoreItemFilter
@@ -170,7 +170,7 @@
             Today = now, Window = StoreWindowFilter.Open, Sort = "name",
         }, 1, 30, ct);
         foreach (var r in page.Rows) _found[r.Id] = r;
-        return page.Rows.Select(r => new AdminQueryService.LookupItem(r.Id, $"{r.Code} — {r.Name} (موجودی {WorkflowDisplay.ToPersianDigits(r.Stock.ToString("0.###"))} {r.Unit})")).ToList();
+        return page.Rows.Select(r => new LookupItem(r.Id, $"{r.Code} — {r.Name} (موجودی {PersianText.ToPersianDigits(r.Stock.ToString("0.###"))} {r.Unit})")).ToList();
     }
 
     // A different employee was chosen: clear the cart, load their name and pre-select their default position.

@@ -50,13 +50,13 @@
     {
         <section class="card list-filter no-print">
             <div class="admin-row-grid">
-                <div class="form-field"><label class="form-label">انتخاب‌شده</label><strong>@WorkflowDisplay.ToPersianDigits(_selected.Count.ToString()) سفارش</strong></div>
+                <div class="form-field"><label class="form-label">انتخاب‌شده</label><strong>@PersianText.ToPersianDigits(_selected.Count.ToString()) سفارش</strong></div>
                 <div class="form-field is-grow"><label class="form-label">توضیحات تحویل (اختیاری، برای همهٔ انتخاب‌شده‌ها)</label>
                     <input class="form-control" @bind="_bulkNote" maxlength="@YasPortal.Domain.Store.StoreOrder.NoteMax" /></div>
                 <div class="form-field admin-row-submit"><div class="form-actions">
                     @if (_confirmBulk)
                     {
-                        <button class="btn btn-primary" disabled="@_busy" @onclick="IssueSelectedAsync"><i class="ti @Icons.Save"></i> تأیید تحویل @WorkflowDisplay.ToPersianDigits(_selected.Count.ToString()) سفارش</button>
+                        <button class="btn btn-primary" disabled="@_busy" @onclick="IssueSelectedAsync"><i class="ti @Icons.Save"></i> تأیید تحویل @PersianText.ToPersianDigits(_selected.Count.ToString()) سفارش</button>
                         <button class="btn btn-secondary" @onclick="() => _confirmBulk = false">انصراف</button>
                     }
                     else
@@ -104,7 +104,7 @@
                                 @if (!_history) {<td><input type="checkbox" aria-label="انتخاب" checked="@_selected.Contains(o.Id)" @onchange="e => ToggleSelect(o.Id, e.Value is true)" /></td>}
                                 <td dir="ltr" style="text-align:right">@o.Id.ToString("N")[..8].ToUpperInvariant()</td>
                                 <td>@o.RequesterName</td>
-                                <td>@WorkflowDisplay.ToPersianDateTime(_history && o.IssuedAtUtc is DateTime d ? d : o.CreatedAtUtc)</td>
+                                <td>@PersianText.ToPersianDateTime(_history && o.IssuedAtUtc is DateTime d ? d : o.CreatedAtUtc)</td>
                                 <td>@o.Summary</td>
                                 @if (_history) {<td>@o.IssuedByName</td>}
                                 <td>
@@ -203,8 +203,8 @@
 
     private IReadOnlyList<IReadOnlyList<string>> ExportRows(IEnumerable<StoreOrderRow> orders) => orders.Select(o =>
     {
-        var cells = new List<string> { o.Id.ToString("N")[..8].ToUpperInvariant(), o.RequesterName ?? "", WorkflowDisplay.ToPersianDateTime(o.CreatedAtUtc), o.Summary, o.Total > 0 ? StoreMoney.Plain(o.Total) : "" };
-        if (_history) { cells.Add(o.IssuedAtUtc is DateTime d ? WorkflowDisplay.ToPersianDateTime(d) : ""); cells.Add(o.IssuedByName ?? ""); }
+        var cells = new List<string> { o.Id.ToString("N")[..8].ToUpperInvariant(), o.RequesterName ?? "", PersianText.ToPersianDateTime(o.CreatedAtUtc), o.Summary, o.Total > 0 ? StoreMoney.Plain(o.Total) : "" };
+        if (_history) { cells.Add(o.IssuedAtUtc is DateTime d ? PersianText.ToPersianDateTime(d) : ""); cells.Add(o.IssuedByName ?? ""); }
         return (IReadOnlyList<string>)cells;
     }).ToList();
 
@@ -216,7 +216,7 @@
         try
         {
             var all = await FetchAsync(1, ExportFilesService.CsvMaxRows);
-            var filters = string.Join(" · ", new[] { string.IsNullOrWhiteSpace(_search) ? null : $"جستجو: {_search}", _from is DateTime f ? $"از {WorkflowDisplay.ToPersianDate(f)}" : null, _to is DateTime t ? $"تا {WorkflowDisplay.ToPersianDate(t)}" : null }.Where(x => x is not null));
+            var filters = string.Join(" · ", new[] { string.IsNullOrWhiteSpace(_search) ? null : $"جستجو: {_search}", _from is DateTime f ? $"از {PersianText.ToPersianDate(f)}" : null, _to is DateTime t ? $"تا {PersianText.ToPersianDate(t)}" : null }.Where(x => x is not null));
             await Files.SaveAsync(_history ? "تاریخچه تحویل کالا" : "سفارش‌های در انتظار تحویل", _history ? "store-issued" : "store-waiting",
                 ExportHeaders(), ExportRows(all.Rows), filters.Length == 0 ? null : filters);
             if (all.Total > all.Rows.Count) AppState.AddToast("فقط ۲۰٬۰۰۰ ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
@@ -282,7 +282,7 @@
             var byId = all.Rows.ToDictionary(r => r.Id);
             var done = results.Count(r => r.Result.Ok);
             _bulkReport = results.Select(r => $"{(r.Result.Ok ? "✔" : "✘")} سفارش {r.OrderId.ToString("N")[..8].ToUpperInvariant()} ({byId[r.OrderId].RequesterName}): {(r.Result.Ok ? "تحویل داده شد" : r.Result.Error)}").ToList();
-            AppState.AddToast($"{WorkflowDisplay.ToPersianDigits(done.ToString())} سفارش از {WorkflowDisplay.ToPersianDigits(results.Count.ToString())} تحویل داده شد.", done == results.Count ? ToastLevel.Success : ToastLevel.Warning);
+            AppState.AddToast($"{PersianText.ToPersianDigits(done.ToString())} سفارش از {PersianText.ToPersianDigits(results.Count.ToString())} تحویل داده شد.", done == results.Count ? ToastLevel.Success : ToastLevel.Warning);
             _selected.Clear(); _bulkNote = ""; _confirmBulk = false;
             await LoadAsync();
         }

@@ -4,6 +4,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using YasPortal.Domain.Workflows;
+using YasPortal.Infrastructure.Formatting;
 
 namespace YasPortal.Web.Services;
 
@@ -128,15 +129,15 @@ public sealed class RequestPdfService(RequestReportBuilder builder, IEnumerable<
                     row.RelativeItem().Text(text =>
                     {
                         text.DefaultTextStyle(x => x.FontSize(8).FontColor(Colors.Grey.Darken2));
-                        text.Span($"چاپ‌شده توسط {model.PrintedBy} · {WorkflowDisplay.ToPersianDateTime(model.PrintedAtUtc)}");
+                        text.Span($"چاپ‌شده توسط {model.PrintedBy} · {PersianText.ToPersianDateTime(model.PrintedAtUtc)}");
                     });
                     row.RelativeItem().AlignLeft().Text(text =>
                     {
                         text.DefaultTextStyle(x => x.FontSize(8).FontColor(Colors.Grey.Darken2));
                         text.Span("صفحه ");
-                        text.CurrentPageNumber().Format(n => WorkflowDisplay.ToPersianDigits(n?.ToString() ?? ""));
+                        text.CurrentPageNumber().Format(n => PersianText.ToPersianDigits(n?.ToString() ?? ""));
                         text.Span(" از ");
-                        text.TotalPages().Format(n => WorkflowDisplay.ToPersianDigits(n?.ToString() ?? ""));
+                        text.TotalPages().Format(n => PersianText.ToPersianDigits(n?.ToString() ?? ""));
                     });
                 });
             });

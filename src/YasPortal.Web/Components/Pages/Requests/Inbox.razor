@@ -83,7 +83,7 @@
                 <div class="inbox-summary">
                     <label class="bulk-check-all"><input type="checkbox" disabled="@_bulkBusy" checked="@(_items.Count > 0 && _items.All(i => _bulkSelected.Contains(i.Request.Id)))" @onchange="e => SelectPageForBulk(e.Value is true)" /> انتخاب همه در این صفحه</label>
                     <span><strong>@ToPersianDigits(_pendingTotalCount.ToString())</strong> درخواست در انتظار شما</span>
-                    <span><i class="ti @Icons.Age"></i> قدیمی‌ترین در این صفحه: @WorkflowDisplay.FormatDuration(now - oldest) در انتظار</span>
+                    <span><i class="ti @Icons.Age"></i> قدیمی‌ترین در این صفحه: @PersianText.FormatDuration(now - oldest) در انتظار</span>
                     @* Summary line above the cards: how many are waiting, how long the oldest one on this page has waited, and counts of critical and high priority. *@
                     @foreach (var priority in new[] { "بحرانی", "زیاد" })
                     {

@@ -5,7 +5,7 @@
 @* The small badge is drawn only when the request is a helpdesk request that is still pending; hover shows since when. *@
 @if (_waiting is not null)
 {
-    <span class="badge badge-muted" title="در انتظار از: @WorkflowDisplay.ToPersianDateTime(_waiting.SinceUtc)">
+    <span class="badge badge-muted" title="در انتظار از: @PersianText.ToPersianDateTime(_waiting.SinceUtc)">
         <i class="ti @Icons.Age"></i>
         @(_waiting.Priority is null ? "" : $"اولویت {_waiting.Priority} · ")@WaitedText()
     </span>
@@ -21,5 +21,5 @@
     // Recalculated each time the page gives this widget a request.
     protected override void OnParametersSet() => _waiting = HelpdeskWaiting.For(Request, DateTime.UtcNow);
 
-    private string WaitedText() => WorkflowDisplay.FormatDuration(_waiting!.Waited) + " در انتظار";
+    private string WaitedText() => PersianText.FormatDuration(_waiting!.Waited) + " در انتظار";
 }

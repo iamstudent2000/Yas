@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Notifications;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Formatting;
+using YasPortal.Infrastructure.Workflows;
 
 namespace YasPortal.Web.Services;
 
@@ -94,5 +96,5 @@ public sealed class WaitingReminderService(IDbContextFactory<ApplicationDbContex
 
     /// <summary>«۱۲ ساعت» or «۲ روز» for a whole number of days.</summary>
     public static string HoursText(int hours) =>
-        WorkflowDisplay.ToPersianDigits(hours >= 24 && hours % 24 == 0 ? $"{hours / 24} روز" : $"{hours} ساعت");
+        PersianText.ToPersianDigits(hours >= 24 && hours % 24 == 0 ? $"{hours / 24} روز" : $"{hours} ساعت");
 }

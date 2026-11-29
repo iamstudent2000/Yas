@@ -42,7 +42,7 @@ else
                 <table class="data-table">
                     <tbody>
                         <tr><th>درخواست‌کننده</th><td>@_order.EmployeeName</td><th>سمت هنگام ثبت</th><td>@(_order.PositionName ?? "—")</td></tr>
-                        <tr><th>تاریخ ثبت</th><td>@WorkflowDisplay.ToPersianDateTime(_order.CreatedAtUtc)</td><th>تاریخ تحویل</th><td>@(_order.IssuedAtUtc is DateTime d ? WorkflowDisplay.ToPersianDateTime(d) : "—")</td></tr>
+                        <tr><th>تاریخ ثبت</th><td>@PersianText.ToPersianDateTime(_order.CreatedAtUtc)</td><th>تاریخ تحویل</th><td>@(_order.IssuedAtUtc is DateTime d ? PersianText.ToPersianDateTime(d) : "—")</td></tr>
                         <tr><th>تحویل‌دهنده</th><td>@(_order.IssuedByName ?? "—")</td><th>شماره</th><td dir="ltr" style="text-align:right">@_order.Number</td></tr>
                     </tbody>
                 </table>
@@ -55,7 +55,7 @@ else
                         @{ var n = 0; }
                         @foreach (var l in _order.Lines)
                         {
-                            <tr><td>@WorkflowDisplay.ToPersianDigits((++n).ToString())</td><td dir="ltr" style="text-align:right">@l.ItemCode</td><td>@l.ItemName</td><td>@WorkflowDisplay.ToPersianDigits(l.Quantity.ToString("0.###"))</td><td>@l.Unit</td><td>@StoreMoney.FormatOrDash(l.UnitPrice)</td><td>@StoreMoney.FormatOrDash(l.LineTotal)</td></tr>
+                            <tr><td>@PersianText.ToPersianDigits((++n).ToString())</td><td dir="ltr" style="text-align:right">@l.ItemCode</td><td>@l.ItemName</td><td>@PersianText.ToPersianDigits(l.Quantity.ToString("0.###"))</td><td>@l.Unit</td><td>@StoreMoney.FormatOrDash(l.UnitPrice)</td><td>@StoreMoney.FormatOrDash(l.LineTotal)</td></tr>
                         }
                         @if (_order.Total > 0) { <tr><th colspan="6">مبلغ نهایی</th><td><strong>@StoreMoney.Format(_order.Total)</strong></td></tr> }
                     </tbody>
@@ -65,7 +65,7 @@ else
             {
                 @* who agreed that the final price is taken from the salary, when, and for what amount (printed on the slip) *@
                 <p><strong>کسر از حقوق:</strong>
-                    @if (_order.HasDeductionConsent) { <span>مبلغ @StoreMoney.Format(_order.DeductionAcceptedAmount ?? _order.Total) با موافقت @(_order.DeductionAcceptedByName ?? "—") در تاریخ @WorkflowDisplay.ToPersianDateTime(_order.DeductionAcceptedAtUtc!.Value) از حقوق @_order.EmployeeName کسر می‌شود.</span> }
+                    @if (_order.HasDeductionConsent) { <span>مبلغ @StoreMoney.Format(_order.DeductionAcceptedAmount ?? _order.Total) با موافقت @(_order.DeductionAcceptedByName ?? "—") در تاریخ @PersianText.ToPersianDateTime(_order.DeductionAcceptedAtUtc!.Value) از حقوق @_order.EmployeeName کسر می‌شود.</span> }
                     else { <span>موافقت ثبت نشده است.</span> }
                 </p>
             }

@@ -56,7 +56,7 @@ else
         @* Warning shown when some lines break a rule (for example not enough stock or over the allowed amount). Sending is blocked until fixed. *@
         @if (_problems > 0)
         {
-            <section class="card" style="border-color:var(--danger,#d92d20)"><strong>@WorkflowDisplay.ToPersianDigits(_problems.ToString()) مورد نیاز به اصلاح دارد.</strong>
+            <section class="card" style="border-color:var(--danger,#d92d20)"><strong>@PersianText.ToPersianDigits(_problems.ToString()) مورد نیاز به اصلاح دارد.</strong>
                 <span class="muted"> مقدار را اصلاح کنید یا کالا را حذف کنید.</span></section>
         }
 
@@ -71,12 +71,12 @@ else
                             _checks.TryGetValue(line.ItemId, out var check);
                             <tr>
                                 <td><strong>@line.Name</strong> <span class="muted" dir="ltr">@line.Code</span></td>
-                                <td><input class="form-control" style="width:90px" inputmode="decimal" autocomplete="off" aria-label="مقدار" value="@WorkflowDisplay.ToPersianDigits(line.Quantity.ToString("0.###"))" @onchange="e => ChangeQuantityAsync(line, e.Value?.ToString())" /></td>
+                                <td><input class="form-control" style="width:90px" inputmode="decimal" autocomplete="off" aria-label="مقدار" value="@PersianText.ToPersianDigits(line.Quantity.ToString("0.###"))" @onchange="e => ChangeQuantityAsync(line, e.Value?.ToString())" /></td>
                                 <td>@line.Unit</td>
                                 @* the price is the one an order sent now would be charged; the amount is price x quantity *@
                                 <td>@(check is null ? "…" : check.UnitPrice is decimal up ? StoreMoney.Format(up) : "—")</td>
                                 <td>@(check is null ? "…" : StoreMoney.FormatOrDash(StorePricing.LineTotal(check.UnitPrice, line.Quantity)))</td>
-                                <td>@(check is null ? "…" : WorkflowDisplay.ToPersianDigits(check.Stock.ToString("0.###")))</td>
+                                <td>@(check is null ? "…" : PersianText.ToPersianDigits(check.Stock.ToString("0.###")))</td>
                                 <td>
                                     @if (check is null) { <span class="muted">در حال بررسی...</span> }
                                     else if (check.Problem is null) { <span class="badge badge-success">مشکلی ندارد</span> }

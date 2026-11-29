@@ -1,3 +1,5 @@
+using YasPortal.Infrastructure.Formatting;
+
 namespace YasPortal.Web.Services;
 
 // Store helpers: how the request-period start and end times of a store item are displayed and typed in.
@@ -5,7 +7,7 @@ namespace YasPortal.Web.Services;
 public static class StoreWhen
 {
     public static string Format(DateTime local) =>
-        WorkflowDisplay.ToPersianDate(local) + " " + WorkflowDisplay.ToPersianDigits(local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        PersianText.ToPersianDate(local) + " " + PersianText.ToPersianDigits(local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>Joins a picked date and an "HH:mm" text; an empty or wrong time falls back to <paramref name="fallback"/>.</summary>
     public static DateTime? Combine(DateTime? date, string? time, TimeSpan fallback)

@@ -5,8 +5,10 @@ using YasPortal.Domain.Store;
 using YasPortal.Domain.Workflows;
 using YasPortal.Infrastructure.Persistence;
 using YasPortal.Infrastructure.Store;
+using YasPortal.Infrastructure.Notifications;
+using YasPortal.Infrastructure.Workflows;
 
-namespace YasPortal.Web.Services;
+namespace YasPortal.Infrastructure.Store;
 
 /// <summary>One line of an order as shown on screen. <paramref name="UnitPrice"/> is the price copied onto the line when the order was sent (empty = no price).</summary>
 public sealed record StoreOrderLineView(string ItemCode, string ItemName, string Unit, decimal Quantity, decimal? UnitPrice = null)

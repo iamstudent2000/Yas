@@ -48,9 +48,9 @@
                             <tr>
                                 <td><strong>@i.Name</strong> <span class="muted" dir="ltr">@i.Code</span></td>
                                 <td>@(i.ClosesOn is DateTime c ? StoreWhen.Format(c) : "—")</td>
-                                <td>@WorkflowDisplay.ToPersianDigits(i.Applicants.ToString()) نفر</td>
-                                <td>@WorkflowDisplay.ToPersianDigits(i.TotalQuantity.ToString("0.###")) @i.Unit</td>
-                                <td>@WorkflowDisplay.ToPersianDigits(i.Stock.ToString("0.###")) @i.Unit</td>
+                                <td>@PersianText.ToPersianDigits(i.Applicants.ToString()) نفر</td>
+                                <td>@PersianText.ToPersianDigits(i.TotalQuantity.ToString("0.###")) @i.Unit</td>
+                                <td>@PersianText.ToPersianDigits(i.Stock.ToString("0.###")) @i.Unit</td>
                                 <td>
                                     @if (i.Window == StoreRequestWindow.Closed) { <span class="badge badge-success">آماده قرعه‌کشی</span> }
                                     else if (i.ClosesOn is null) { <span class="badge badge-danger">تاریخ پایان ندارد</span> }
@@ -82,7 +82,7 @@
                                         <tbody>
                                             @foreach (var a in SortedApplicants)
                                             {
-                                                <tr><td>@a.EmployeeName</td><td>@a.PositionName</td><td>@WorkflowDisplay.ToPersianDigits(a.Quantity.ToString("0.###"))</td><td>@WorkflowDisplay.ToPersianDateTime(a.AppliedAtUtc)</td></tr>
+                                                <tr><td>@a.EmployeeName</td><td>@a.PositionName</td><td>@PersianText.ToPersianDigits(a.Quantity.ToString("0.###"))</td><td>@PersianText.ToPersianDateTime(a.AppliedAtUtc)</td></tr>
                                             }
                                         </tbody>
                                     </table>
@@ -133,7 +133,7 @@
     // otherwise the stock covers everybody and everybody wins.
     private static string ConfirmText(LotteryItemRow i) =>
         i.TotalQuantity > i.Stock
-            ? $"درخواست‌ها ({WorkflowDisplay.ToPersianDigits(i.TotalQuantity.ToString("0.###"))}) از موجودی ({WorkflowDisplay.ToPersianDigits(i.Stock.ToString("0.###"))}) بیشتر است؛ برنده‌ها تصادفی انتخاب می‌شوند. ادامه می‌دهید؟"
+            ? $"درخواست‌ها ({PersianText.ToPersianDigits(i.TotalQuantity.ToString("0.###"))}) از موجودی ({PersianText.ToPersianDigits(i.Stock.ToString("0.###"))}) بیشتر است؛ برنده‌ها تصادفی انتخاب می‌شوند. ادامه می‌دهید؟"
             : "موجودی برای همهٔ درخواست‌ها کافی است؛ همه برنده می‌شوند. ادامه می‌دهید؟";
 
     // Show or hide the list of applicants of an item.
@@ -156,7 +156,7 @@
             var result = await Lottery.DrawAsync(item.ItemId, me, DateTime.Now);
             _confirmId = null;
             if (!result.Ok) { AppState.AddToast(result.Error ?? "قرعه‌کشی انجام نشد.", ToastLevel.Error); return; }
-            AppState.AddToast($"قرعه‌کشی انجام شد: {WorkflowDisplay.ToPersianDigits(result.Winners.ToString())} برنده، {WorkflowDisplay.ToPersianDigits(result.Losers.ToString())} نفر برنده نشدند. همه مطلع شدند.", ToastLevel.Success);
+            AppState.AddToast($"قرعه‌کشی انجام شد: {PersianText.ToPersianDigits(result.Winners.ToString())} برنده، {PersianText.ToPersianDigits(result.Losers.ToString())} نفر برنده نشدند. همه مطلع شدند.", ToastLevel.Success);
             _openItemId = null;
             await LoadAsync();
         }

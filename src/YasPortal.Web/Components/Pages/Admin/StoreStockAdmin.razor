@@ -65,8 +65,8 @@
                     {
                         <div class="card" style="border-color:var(--accent,#155eef);margin-top:10px">
                             <p><strong>@_preview.ItemName</strong> — @StoreService.KindLabel(_formKind):
-                                موجودی فعلی <strong>@WorkflowDisplay.ToPersianDigits(_preview.Current.ToString("0.###"))</strong>
-                                ← بعد از ثبت <strong>@WorkflowDisplay.ToPersianDigits(_preview.After.ToString("0.###"))</strong> @_preview.Unit</p>
+                                موجودی فعلی <strong>@PersianText.ToPersianDigits(_preview.Current.ToString("0.###"))</strong>
+                                ← بعد از ثبت <strong>@PersianText.ToPersianDigits(_preview.After.ToString("0.###"))</strong> @_preview.Unit</p>
                             <div class="form-actions">
                                 <button class="btn btn-primary" disabled="@_busy" @onclick="RecordAsync"><i class="ti @Icons.Save"></i> تأیید و ثبت</button>
                                 <button class="btn btn-secondary" disabled="@_busy" @onclick="() => _preview = null">اصلاح</button>
@@ -145,7 +145,7 @@
                                 @foreach (var m in _moves.Rows)
                                 {
                                     <tr>
-                                        <td>@WorkflowDisplay.ToPersianDateTime(m.CreatedAtUtc)</td>
+                                        <td>@PersianText.ToPersianDateTime(m.CreatedAtUtc)</td>
                                         <td>@m.ItemName <span class="muted" dir="ltr">@m.ItemCode</span></td>
                                         <td>@StoreService.KindLabel(m.Kind)</td>
                                         <td dir="ltr" style="text-align:right"><strong style="color:@(m.Delta < 0 ? "var(--danger,#d92d20)" : "var(--success,#067647)")">@(m.Delta > 0 ? "+" : "")@Num(m.Delta)</strong> @m.Unit</td>
@@ -191,7 +191,7 @@
     private async Task ExportMovesCoreAsync()
     {
         var all = await Store.SearchMovementsAsync(_moveItemId, _moveKind, _moveFrom?.Date.ToUniversalTime(), _moveTo?.Date.AddDays(1).ToUniversalTime(), 1, ExportFilesService.CsvMaxRows, _moveText, _mSort, _mDesc);
-        var table = all.Rows.Select(m => (IReadOnlyList<string>)[WorkflowDisplay.ToPersianDateTime(m.CreatedAtUtc), m.ItemCode, m.ItemName, StoreService.KindLabel(m.Kind),
+        var table = all.Rows.Select(m => (IReadOnlyList<string>)[PersianText.ToPersianDateTime(m.CreatedAtUtc), m.ItemCode, m.ItemName, StoreService.KindLabel(m.Kind),
                 m.Delta.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), m.Unit, m.Reference ?? "", m.Note ?? "", m.CreatedBy ?? ""]).ToList();
         await Files.SaveAsync("گردش موجودی فروشگاه", "store-movements", ["زمان", "کد کالا", "کالا", "نوع", "مقدار", "واحد", "مرجع", "توضیح", "ثبت‌کننده"], table);
         if (all.Total > all.Rows.Count) AppState.AddToast("فقط ۲۰٬۰۰۰ ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
@@ -221,7 +221,7 @@
     private string _formQuantity = "", _formReference = "", _formNote = "";
 
     // Shows a quantity with Persian digits and without needless decimals.
-    private static string Num(decimal v) => WorkflowDisplay.ToPersianDigits(v.ToString("0.###"));
+    private static string Num(decimal v) => PersianText.ToPersianDigits(v.ToString("0.###"));
 
     // On opening: find out whether the person may manage stock and who they are, load the pick-lists and the first page.
     protected override async Task OnInitializedAsync()
@@ -269,7 +269,7 @@
         if (_formKind != StockMovementKind.Adjustment && quantity < 0) { AppState.AddToast("برای ورود، خروج و برگشت مقدار را مثبت وارد کنید؛ برای کم‌کردن موجودی از «اصلاح موجودی» با مقدار منفی استفاده کنید.", ToastLevel.Error); return; }
         var current = await Store.StockOfAsync(item.Id);
         var after = current + (_formKind == StockMovementKind.Issue ? -quantity : quantity);
-        if (after < 0) { AppState.AddToast($"موجودی کافی نیست؛ موجودی فعلی {WorkflowDisplay.ToPersianDigits(current.ToString("0.###"))} {item.Unit} است.", ToastLevel.Error); return; }
+        if (after < 0) { AppState.AddToast($"موجودی کافی نیست؛ موجودی فعلی {PersianText.ToPersianDigits(current.ToString("0.###"))} {item.Unit} است.", ToastLevel.Error); return; }
         _preview = new MovementPreview(item.Name, item.Unit, current, after);
     }
 

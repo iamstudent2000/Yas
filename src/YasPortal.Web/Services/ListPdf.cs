@@ -1,6 +1,7 @@
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using YasPortal.Infrastructure.Formatting;
 
 namespace YasPortal.Web.Services;
 
@@ -49,15 +50,15 @@ public static class ListPdf
 
             page.Footer().PaddingTop(6).Row(row =>
             {
-                row.RelativeItem().Text($"چاپ‌شده در {WorkflowDisplay.ToPersianDateTime(DateTime.UtcNow)} · {WorkflowDisplay.ToPersianDigits(rows.Count.ToString())} ردیف")
+                row.RelativeItem().Text($"چاپ‌شده در {PersianText.ToPersianDateTime(DateTime.UtcNow)} · {PersianText.ToPersianDigits(rows.Count.ToString())} ردیف")
                     .FontSize(8).FontColor(Colors.Grey.Darken2);
                 row.RelativeItem().AlignLeft().Text(text =>
                 {
                     text.DefaultTextStyle(x => x.FontSize(8).FontColor(Colors.Grey.Darken2));
                     text.Span("صفحه ");
-                    text.CurrentPageNumber().Format(n => WorkflowDisplay.ToPersianDigits(n?.ToString() ?? ""));
+                    text.CurrentPageNumber().Format(n => PersianText.ToPersianDigits(n?.ToString() ?? ""));
                     text.Span(" از ");
-                    text.TotalPages().Format(n => WorkflowDisplay.ToPersianDigits(n?.ToString() ?? ""));
+                    text.TotalPages().Format(n => PersianText.ToPersianDigits(n?.ToString() ?? ""));
                 });
             });
         })).GeneratePdf();

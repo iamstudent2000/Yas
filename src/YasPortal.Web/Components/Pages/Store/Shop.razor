@@ -89,7 +89,7 @@
                     <div class="store-card-badges">
                         @* Badges: 'out of stock', and 'lottery' for items that are drawn by lot because demand exceeds supply. *@
                         @if (item.Stock <= 0) { <span class="badge badge-danger">ناموجود</span> }
-                        else { <span class="badge badge-success">موجود · @WorkflowDisplay.ToPersianDigits(item.Stock.ToString("0.###")) @item.Unit</span> }
+                        else { <span class="badge badge-success">موجود · @PersianText.ToPersianDigits(item.Stock.ToString("0.###")) @item.Unit</span> }
                         @if (item.IsLottery) {<span class="badge badge-info">قرعه‌کشی</span>}
                         @* Items can only be requested inside a set time window; this shows whether the window is open, not yet open or closed. *@
                         @switch (window)
@@ -107,7 +107,7 @@
                     @* Some items limit how much one person may take; show that limit. *@
                     @if (item.MaxPerRequest > 0)
                     {
-                        <dl class="store-card-facts"><dt>حداکثر در هر درخواست</dt><dd>@WorkflowDisplay.ToPersianDigits(item.MaxPerRequest.ToString("0.###")) @item.Unit</dd></dl>
+                        <dl class="store-card-facts"><dt>حداکثر در هر درخواست</dt><dd>@PersianText.ToPersianDigits(item.MaxPerRequest.ToString("0.###")) @item.Unit</dd></dl>
                     }
                     @if (_canOrder)
                     {
@@ -120,11 +120,11 @@
                                 {
                                     var confirmTotal = StorePricing.LineTotal(item.Price, _confirmQty) ?? 0m;
                                     var needsConsent = StorePricing.NeedsDeductionConsent(confirmTotal);
-                                    <span>ثبت درخواست @WorkflowDisplay.ToPersianDigits(_confirmQty.ToString("0.###")) @item.Unit «@item.Name»؟</span>
+                                    <span>ثبت درخواست @PersianText.ToPersianDigits(_confirmQty.ToString("0.###")) @item.Unit «@item.Name»؟</span>
                                     if (needsConsent)
                                     {
                                         @* the final price and the person's agreement to have it taken from the salary; without the tick the send button stays off *@
-                                        <span>مبلغ نهایی: <strong>@StoreMoney.Format(confirmTotal)</strong> <span class="muted">(@StoreMoney.Format(item.Price!.Value) × @WorkflowDisplay.ToPersianDigits(_confirmQty.ToString("0.###")))</span></span>
+                                        <span>مبلغ نهایی: <strong>@StoreMoney.Format(confirmTotal)</strong> <span class="muted">(@StoreMoney.Format(item.Price!.Value) × @PersianText.ToPersianDigits(_confirmQty.ToString("0.###")))</span></span>
                                         <label class="check-row"><input type="checkbox" @bind="_confirmAccepted" /> موافقم که مبلغ @StoreMoney.Format(confirmTotal) از حقوق من کسر شود.</label>
                                     }
                                     <input class="form-control" placeholder="توضیحات (اختیاری)" maxlength="@YasPortal.Domain.Store.StoreOrder.NoteMax" @bind="_note" />
@@ -142,14 +142,14 @@
                                 }
                                 if (_outstanding.TryGetValue(item.Id, out var pending) && pending > 0)
                                 {
-                                    <span class="muted">تحویل‌نشده از قبل: @WorkflowDisplay.ToPersianDigits(pending.ToString("0.###")) @item.Unit</span>
+                                    <span class="muted">تحویل‌نشده از قبل: @PersianText.ToPersianDigits(pending.ToString("0.###")) @item.Unit</span>
                                 }
                             }
                             else if (item.IsLottery && window == StoreRequestWindow.Open)
                             {
                                 if (_waiting.TryGetValue(item.Id, out var mine))
                                 {
-                                    <span class="badge badge-success">ثبت‌نام شده: @WorkflowDisplay.ToPersianDigits(mine.Quantity.ToString("0.###")) @item.Unit</span>
+                                    <span class="badge badge-success">ثبت‌نام شده: @PersianText.ToPersianDigits(mine.Quantity.ToString("0.###")) @item.Unit</span>
                                     <button class="btn btn-secondary btn-sm" disabled="@_busy" @onclick="() => WithdrawAsync(item, mine.EntryId)"><i class="ti @Icons.Delete"></i> انصراف</button>
                                 }
                                 else
@@ -164,7 +164,7 @@
                                     <button class="btn btn-primary btn-sm" disabled="@(_busy || (lotteryCosts && !_lotteryAccepted.Contains(item.Id)))" @onclick="() => ApplyAsync(item)"><i class="ti @Icons.Add"></i> شرکت در قرعه‌کشی</button>
                                 }
                             }
-                            else if (item.IsLottery && _waiting.TryGetValue(item.Id, out var waitingMine)) { <span class="muted">ثبت‌نام شما (@WorkflowDisplay.ToPersianDigits(waitingMine.Quantity.ToString("0.###")) @item.Unit) در انتظار قرعه‌کشی است.</span> }
+                            else if (item.IsLottery && _waiting.TryGetValue(item.Id, out var waitingMine)) { <span class="muted">ثبت‌نام شما (@PersianText.ToPersianDigits(waitingMine.Quantity.ToString("0.###")) @item.Unit) در انتظار قرعه‌کشی است.</span> }
                             else if (item.IsLottery) { <span class="muted">این کالا با قرعه‌کشی توزیع می‌شود.</span> }
                         </div>
                     }

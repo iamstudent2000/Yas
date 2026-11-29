@@ -57,11 +57,11 @@
                             <tr>
                                 <td dir="ltr" style="text-align:right">@o.Id.ToString("N")[..8].ToUpperInvariant()</td>
                                 <td>@o.RequesterName</td>
-                                <td>@WorkflowDisplay.ToPersianDateTime(o.CreatedAtUtc)</td>
+                                <td>@PersianText.ToPersianDateTime(o.CreatedAtUtc)</td>
                                 <td>@o.Summary</td>
                                 <td>@StoreMoney.FormatOrDash(o.Total > 0 ? o.Total : null)</td>
                                 <td><span class="badge @BadgeFor(o)">@StoreOrderService.StatusText(o.Status, o.IssuedAtUtc is not null)</span></td>
-                                <td>@(o.IssuedAtUtc is DateTime d ? WorkflowDisplay.ToPersianDateTime(d) : "—")</td>
+                                <td>@(o.IssuedAtUtc is DateTime d ? PersianText.ToPersianDateTime(d) : "—")</td>
                                 <td>@(o.IssuedByName ?? "—")</td>
                                 <td><a class="btn btn-secondary btn-sm" href="/store/orders/@o.Id"><i class="ti @Icons.Print"></i> برگ سفارش</a></td>
                             </tr>
@@ -138,8 +138,8 @@
         try
         {
             var all = await Orders.ListAllAsync(1, ExportFilesService.CsvMaxRows, _sortBy, _sortDesc, _search, _status, _from?.Date.ToUniversalTime(), _to?.Date.AddDays(1).ToUniversalTime());
-            var rows = all.Rows.Select(o => (IReadOnlyList<string>)[o.Id.ToString("N")[..8].ToUpperInvariant(), o.RequesterName ?? "", WorkflowDisplay.ToPersianDateTime(o.CreatedAtUtc), o.Summary, o.Total > 0 ? StoreMoney.Plain(o.Total) : "",
-                    StoreOrderService.StatusText(o.Status, o.IssuedAtUtc is not null), o.IssuedAtUtc is DateTime d ? WorkflowDisplay.ToPersianDateTime(d) : "", o.IssuedByName ?? ""]).ToList();
+            var rows = all.Rows.Select(o => (IReadOnlyList<string>)[o.Id.ToString("N")[..8].ToUpperInvariant(), o.RequesterName ?? "", PersianText.ToPersianDateTime(o.CreatedAtUtc), o.Summary, o.Total > 0 ? StoreMoney.Plain(o.Total) : "",
+                    StoreOrderService.StatusText(o.Status, o.IssuedAtUtc is not null), o.IssuedAtUtc is DateTime d ? PersianText.ToPersianDateTime(d) : "", o.IssuedByName ?? ""]).ToList();
             await Files.SaveAsync("همه سفارش‌های فروشگاه", "store-orders", ["شماره", "درخواست‌کننده", "تاریخ ثبت", "اقلام", "مبلغ نهایی (تومان)", "وضعیت", "تاریخ تحویل", "تحویل‌دهنده"], rows);
             if (all.Total > all.Rows.Count) AppState.AddToast("فقط ۲۰٬۰۰۰ ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
