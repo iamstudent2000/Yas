@@ -134,6 +134,7 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
     /// Runs the draw for one item, once the request period is over. All or nothing: the winners' orders are created, every application is marked
     /// won or lost and everybody is notified in one transaction. If an order cannot be routed for approval (for example the winner's position has no
     /// approver), nothing is drawn and the message names the person, so the draw can be repeated after the fix.
+    /// Applicants who were deactivated, or no longer hold the position they applied with, are not in the draw; they are marked as lost.
     /// </summary>
     public async Task<LotteryDrawResult> DrawAsync(Guid itemId, Guid byEmployeeId, DateTime today, CancellationToken ct = default)
     {
@@ -145,8 +146,15 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         var window = item.WindowOn(today);
         if (window != StoreRequestWindow.Closed) return new(false, "قرعه‌کشی فقط بعد از پایان دوره درخواست کالا ممکن است.");
 
-        var entries = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied).ToListAsync(ct);
-        if (entries.Count == 0) return new(false, "برای این کالا ثبت‌نامی در انتظار قرعه‌کشی نیست.");
+        var allEntries = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied).ToListAsync(ct);
+        if (allEntries.Count == 0) return new(false, "برای این کالا ثبت‌نامی در انتظار قرعه‌کشی نیست.");
+        // Someone who was deactivated, or no longer holds the position they applied with, cannot win: they are left out of the draw and marked as lost below.
+        var stillValid = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied
+                && db.Employees.Any(x => x.Id == e.EmployeeId && x.IsActive)
+                && db.EmployeePositions.Any(ep => ep.EmployeeId == e.EmployeeId && ep.PositionId == e.PositionId && ep.EndedAt == null))
+            .Select(e => e.Id).ToListAsync(ct);
+        var entries = allEntries.Where(e => stillValid.Contains(e.Id)).ToList();
+        if (entries.Count == 0) return new(false, "هیچ‌یک از ثبت‌نام‌کنندگان دیگر فعال یا در همان سمت نیستند؛ قرعه‌کشی انجام نشد.");
         var stock = await db.StoreStockMovements.Where(m => m.ItemId == itemId).SumAsync(m => (decimal?)m.Delta, ct) ?? 0m;
         if (stock <= 0) return new(false, "موجودی این کالا صفر است؛ ابتدا موجودی را ثبت کنید.");
 
@@ -183,7 +191,7 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
                 $"شما در قرعه‌کشی «{item.Name}» برنده شدید. سفارش شما برای تأیید ارسال شد.", "/store/orders"));
         }
         // Everyone not drawn is marked as lost and told so.
-        foreach (var entry in entries.Where(e => !winnerIds.Contains(e.Id)))
+        foreach (var entry in allEntries.Where(e => !winnerIds.Contains(e.Id)))
         {
             entry.MarkLost();
             db.Notifications.Add(new Notification(entry.EmployeeId, NotificationKind.StoreLotteryResult, null, typeName,
@@ -191,6 +199,6 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(true, null, winnerIds.Count, entries.Count - winnerIds.Count);
+        return new(true, null, winnerIds.Count, allEntries.Count - winnerIds.Count);
     }
 }

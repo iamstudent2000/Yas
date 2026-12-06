@@ -1,0 +1,102 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Xunit;
+using YasPortal.Application.Authorization;
+using YasPortal.Domain.Authorization;
+using YasPortal.Domain.Notifications;
+using YasPortal.Domain.Organization;
+using YasPortal.Domain.Store;
+using YasPortal.Domain.Workflows;
+using YasPortal.Infrastructure.Notifications;
+using YasPortal.Infrastructure.Persistence;
+using YasPortal.Infrastructure.Store;
+using YasPortal.Infrastructure.Workflows;
+
+namespace YasPortal.Tests;
+
+// Tests for two "who is still valid" rules in the store:
+// the lottery leaves out people who were deactivated or left their position, and the "order ready" notice
+// goes only to storekeepers who still hold the position their hand-over permission was given on.
+public sealed class StorePeopleTests
+{
+    private readonly DbContextOptions<ApplicationDbContext> _options = new DbContextOptionsBuilder<ApplicationDbContext>()
+        .UseInMemoryDatabase(Guid.NewGuid().ToString())
+        .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+        .Options;
+
+    [Fact]
+    public async Task Lottery_ignores_an_applicant_who_was_deactivated()
+    {
+        var factory = new Factory(_options);
+        var notifications = new NotificationService(factory, null!);
+        var lottery = new StoreLotteryService(factory, new WorkflowService(factory, notifications), notifications);
+        var store = new StoreService(factory);
+
+        Assert.True((await store.SaveCategoryAsync(null, "لوازم", 1)).Ok);
+        var category = (await store.ListCategoriesAsync(includeInactive: true)).Single();
+        // A lottery item whose request period ended two days ago, with stock to give out.
+        var saved = await store.SaveItemAsync(null, "L-1", "کالای قرعه‌کشی", category.Id, "عدد", null, 0, null, DateTime.Today.AddDays(-2), true, 5, null);
+        Assert.True(saved.Ok, saved.Error);
+
+        // The only applicant has been deactivated since applying (their position assignment is still on record).
+        var person = new Employee("E-1", "gone", "رفته", Guid.NewGuid());
+        var position = Guid.NewGuid();
+        Guid itemId;
+        await using (var db = new ApplicationDbContext(_options))
+        {
+            itemId = (await db.StoreItems.SingleAsync(x => x.Code == "L-1")).Id;
+            person.Deactivate();
+            db.Employees.Add(person);
+            db.EmployeePositions.Add(new EmployeePosition(person.Id, position));
+            db.StoreLotteryEntries.Add(new StoreLotteryEntry(itemId, person.Id, position, 1));
+            await db.SaveChangesAsync();
+        }
+
+        var result = await lottery.DrawAsync(itemId, Guid.NewGuid(), DateTime.Today);
+
+        Assert.False(result.Ok);
+        await using var check = new ApplicationDbContext(_options);
+        Assert.Equal(LotteryEntryStatus.Applied, (await check.StoreLotteryEntries.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Order_ready_notice_skips_a_storekeeper_who_left_the_position_the_permission_was_given_on()
+    {
+        var permission = new Permission(Perm.StoreOrdersIssue, "تحویل سفارش");
+        var stays = new Employee("K-1", "stays", "انباردار فعلی", Guid.NewGuid());
+        var left = new Employee("K-2", "left", "انباردار سابق", Guid.NewGuid());
+        var stayPosition = Guid.NewGuid();
+        var oldPosition = Guid.NewGuid();
+        var approverPosition = Guid.NewGuid();
+
+        var request = new WorkflowRequest(WorkflowTypeCode.StoreOrder, Guid.NewGuid(), Guid.NewGuid(), "{}",
+            new[] { (Guid.NewGuid(), 1, "مدیر", approverPosition) });
+
+        await using var db = new ApplicationDbContext(_options);
+        db.Permissions.Add(permission);
+        db.Employees.AddRange(stays, left);
+        db.EmployeePositions.Add(new EmployeePosition(stays.Id, stayPosition));
+        var ended = new EmployeePosition(left.Id, oldPosition);
+        ended.End();
+        db.EmployeePositions.Add(ended);
+        db.UserPositionPermissions.Add(new UserPositionPermission(stays.Id, stayPosition, permission.Id));
+        db.UserPositionPermissions.Add(new UserPositionPermission(left.Id, oldPosition, permission.Id));
+        // The request's last approval is what tells the storekeepers.
+        db.WorkflowRequests.Add(request);
+        request.Approve(request.Steps.Single().Id, Guid.NewGuid(), null);
+        await db.SaveChangesAsync();
+
+        await new NotificationService(new Factory(_options), null!).StageAsync(db, request, WorkflowNotificationEvent.StepApproved);
+        await db.SaveChangesAsync();
+
+        var told = await db.Notifications.Where(n => n.Kind == NotificationKind.StoreOrderReady).Select(n => n.RecipientEmployeeId).ToListAsync();
+        Assert.Equal([stays.Id], told);
+    }
+
+    private sealed class Factory(DbContextOptions<ApplicationDbContext> options) : IDbContextFactory<ApplicationDbContext>
+    {
+        public ApplicationDbContext CreateDbContext() => new(options);
+        public Task<ApplicationDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ApplicationDbContext(options));
+    }
+}
