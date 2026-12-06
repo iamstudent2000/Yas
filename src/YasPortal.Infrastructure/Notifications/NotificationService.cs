@@ -78,7 +78,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
         if (request.WorkflowType == WorkflowTypeCode.StoreOrder && evt == WorkflowNotificationEvent.StepApproved && request.Status == WorkflowRequestStatus.Approved)
             foreach (var keeper in await StorekeepersAsync(db, ct))
                 db.Notifications.Add(new Notification(keeper, NotificationKind.StoreOrderReady, request.Id, typeName,
-                    $"سفارش فروشگاه {shortId} تأیید نهایی شد و منتظر تحویل کالا است.", "/admin/store/issue"));
+                    $"سفارش فروشگاه {shortId} تایید نهایی شد و منتظر تحویل کالا است.", "/admin/store/issue"));
     }
 
     /// <summary>Employees who may hand over store orders (Store.Orders.Issue), by a direct grant or through a permission group, whichever way their account is set up. Inactive employees are left out, and so is a grant tied to a position the person no longer holds.</summary>

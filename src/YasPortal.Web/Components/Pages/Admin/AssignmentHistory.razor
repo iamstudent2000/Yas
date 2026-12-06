@@ -249,9 +249,9 @@ LoadAsync();
         _page = 1;
         await LoadAsync();
     }
-    // Shows a date and time in local time, or a dash when there is none (for example an assignment that has not ended).
+    // Shows a Persian-calendar date and local time, or a dash when there is none (for example an assignment that has not ended).
     private static string FormatDate(DateTime? value) => value is null ? "—" :
-value.Value.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+PersianText.ToPersianDateTime(value.Value);
     private sealed record HistoryRow(Guid Id, string EmployeeName, string Username, string PositionName, DateTime?
 StartedAt, DateTime? EndedAt);
 }

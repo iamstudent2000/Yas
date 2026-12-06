@@ -139,7 +139,7 @@
                             <span class="request-card-icon"><i class="ti @WorkflowDisplay.IconFor(item.Request.WorkflowType)"></i></span>
                             <span class="request-card-title">
                                 <strong>@WorkflowFieldCatalog.GetDisplayName(item.Request.WorkflowType)@(SubjectOf(item.Request) is { } subject ? " — " + subject : "")</strong>
-                                <span>از طرف @item.RequesterName · @item.Request.CreatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span>
+                                <span>از طرف @item.RequesterName · @PersianText.ToPersianDateTime(item.Request.CreatedAtUtc)</span>
                                 <RequestNowLine Request="item.Request" ShowWaitingFor="false" />
                             </span>
                             <HelpdeskSlaBadge Request="item.Request" />
@@ -293,7 +293,7 @@
                             <span class="request-card-icon"><i class="ti @WorkflowDisplay.IconFor(item.Request.WorkflowType)"></i></span>
                             <span class="request-card-title">
                                 <strong>@WorkflowFieldCatalog.GetDisplayName(item.Request.WorkflowType)</strong>
-                                <span>از طرف @item.RequesterName · تصمیم شما در «@item.StepName»@(DelegatedLabel(item.Decision)) · @item.Decision.ActedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span>
+                                <span>از طرف @item.RequesterName · تصمیم شما در «@item.StepName»@(DelegatedLabel(item.Decision)) · @PersianText.ToPersianDateTime(item.Decision.ActedAtUtc)</span>
                             </span>
                             <span class="badge @WorkflowDisplay.StepBadgeClass(item.Decision.Outcome)">@WorkflowDisplay.StepLabel(item.Decision.Outcome, isCurrent: false)</span>
                             @if (CanReopen(item))
@@ -318,7 +318,7 @@
                                         <ActionBar Context="summaryToolbar">
                                             <div class="inbox-actions">
                                     <div class="force-close-panel">
-                                        <p class="muted">این درخواست هنوز ردشده است. اگر رد کردن اشتباه بوده، می‌توانید آن را به مرحله‌ی خودتان برگردانید؛ تأییدهای مراحل قبل حفظ می‌شود و دلیل بازگشایی در تاریخچه ثبت می‌شود.</p>
+                                        <p class="muted">این درخواست هنوز ردشده است. اگر رد کردن اشتباه بوده، می‌توانید آن را به مرحله‌ی خودتان برگردانید؛ تاییدهای مراحل قبل حفظ می‌شود و دلیل بازگشایی در تاریخچه ثبت می‌شود.</p>
                                         @* Take back my own rejection: a reason is required, and the request returns to my step to be decided again. *@
                                         @if (_reopenOpenFor == item.Request.Id)
                                         {

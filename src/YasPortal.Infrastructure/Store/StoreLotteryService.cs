@@ -191,7 +191,7 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         {
             var resolved = await workflows.ResolveStepsAsync(WorkflowTypeCode.StoreOrder, entry.PositionId, ct);
             if (!resolved.Success)
-                return new(false, $"مسیر تأیید سفارش «{employeeNames.GetValueOrDefault(entry.EmployeeId, "؟")}» تعیین نشد: {resolved.Error} قرعه‌کشی انجام نشد.");
+                return new(false, $"مسیر تایید سفارش «{employeeNames.GetValueOrDefault(entry.EmployeeId, "؟")}» تعیین نشد: {resolved.Error} قرعه‌کشی انجام نشد.");
             routed.Add((entry, resolved));
         }
 
@@ -209,7 +209,7 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
             await notifications.StageAsync(db, request, WorkflowNotificationEvent.Submitted, ct);
             entry.MarkWon(order.Id);
             db.Notifications.Add(new Notification(entry.EmployeeId, NotificationKind.StoreLotteryResult, request.Id, typeName,
-                $"شما در قرعه‌کشی «{item.Name}» برنده شدید. سفارش شما برای تأیید ارسال شد.", "/store/orders"));
+                $"شما در قرعه‌کشی «{item.Name}» برنده شدید. سفارش شما برای تایید ارسال شد.", "/store/orders"));
         }
         // Everyone not drawn is marked as lost and told so.
         foreach (var entry in allEntries.Where(e => !winnerIds.Contains(e.Id)))

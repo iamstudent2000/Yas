@@ -24,7 +24,7 @@
                     {
                         <span> — @RequesterName</span>
                     }
-                    <span> · @Request.CreatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span>
+                    <span> · @PersianText.ToPersianDateTime(Request.CreatedAtUtc)</span>
                 </div>
             </div>
         </div>
@@ -81,7 +81,7 @@
                         @(EmployeeNames.TryGetValue(forceCloserId, out var forceCloserName) ? forceCloserName : "مدیر سامانه")
                         @if (Request.ForceClosedAtUtc is DateTime forceClosedAt)
                         {
-                            <span> · @forceClosedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span>
+                            <span> · @PersianText.ToPersianDateTime(forceClosedAt)</span>
                         }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(Request.ForceCloseReason))
@@ -139,5 +139,5 @@
         Request.RequesterActions
             .Where(a => a.Round == RoundKey && a.Kind == kind)
             .OrderByDescending(a => a.AtUtc)
-            .FirstOrDefault()?.AtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+            .FirstOrDefault() is { } last ? PersianText.ToPersianDateTime(last.AtUtc) : null;
 }

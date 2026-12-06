@@ -55,8 +55,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
     // Wording for an order's state. An approved order reads as "waiting for hand-over" until the goods are actually issued.
     public static string StatusText(WorkflowRequestStatus status, bool issued) => status switch
     {
-        WorkflowRequestStatus.PendingApproval => "در انتظار تأیید",
-        WorkflowRequestStatus.Approved => issued ? "تحویل داده شد" : "تأیید شده، در انتظار تحویل",
+        WorkflowRequestStatus.PendingApproval => "در انتظار تایید",
+        WorkflowRequestStatus.Approved => issued ? "تحویل داده شد" : "تایید شده، در انتظار تحویل",
         WorkflowRequestStatus.Rejected => "رد شد",
         WorkflowRequestStatus.ReturnedToRequester => "بازگشت به درخواست‌کننده",
         WorkflowRequestStatus.Cancelled => "لغو شد",
@@ -460,7 +460,7 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (order is null) return StoreResult.Fail("سفارش پیدا نشد.");
         if (order.IsIssued) return StoreResult.Fail("این سفارش قبلاً تحویل داده شده است.");
         var status = await db.WorkflowRequests.Where(r => r.Id == order.RequestId).Select(r => r.Status).FirstOrDefaultAsync(ct);
-        if (status != WorkflowRequestStatus.Approved) return StoreResult.Fail("این سفارش هنوز تأیید نهایی نشده است.");
+        if (status != WorkflowRequestStatus.Approved) return StoreResult.Fail("این سفارش هنوز تایید نهایی نشده است.");
         // an order that costs money is never handed over without the agreement to the salary deduction (for exactly its current total)
         if (!order.HasValidDeductionConsent) return StoreResult.Fail("موافقت با کسر مبلغ از حقوق برای این سفارش ثبت نشده است؛ تحویل ممکن نیست.");
 
