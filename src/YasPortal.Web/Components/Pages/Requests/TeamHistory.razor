@@ -52,15 +52,16 @@
     }
     else
     {
-        <div class="inbox-tabs">
+        @* Sub tabs in the shared style: the open tab is a solid button, the other is a plain one. *@
+        <div class="form-actions no-print">
             @* The two tab buttons, shown according to what the person may view. *@
             @if (_canRequests)
             {
-                <button type="button" class="inbox-tab @(_tab == Tab.Requests ? "is-active" : "")" @onclick="() => ShowTabAsync(Tab.Requests)"><i class="ti @Icons.MyRequests"></i> درخواست‌های زیرمجموعه</button>
+                <button type="button" class="btn @(_tab == Tab.Requests ? "btn-primary" : "btn-secondary")" @onclick="() => ShowTabAsync(Tab.Requests)"><i class="ti @Icons.MyRequests"></i> درخواست‌های زیرمجموعه</button>
             }
             @if (_canApprovals)
             {
-                <button type="button" class="inbox-tab @(_tab == Tab.Approvals ? "is-active" : "")" @onclick="() => ShowTabAsync(Tab.Approvals)"><i class="ti @Icons.History"></i> تصمیم‌های تاییدی زیرمجموعه</button>
+                <button type="button" class="btn @(_tab == Tab.Approvals ? "btn-primary" : "btn-secondary")" @onclick="() => ShowTabAsync(Tab.Approvals)"><i class="ti @Icons.History"></i> تصمیم‌های تاییدی زیرمجموعه</button>
             }
         </div>
         <p class="muted">شامل @_subordinates.Count سمت زیر سمت فعال شما (همه‌ی سطح‌ها). درخواست‌ها بر اساس سمتی که درخواست‌کننده هنگام ثبت از آن ثبت کرده، و تصمیم‌ها بر اساس سمتِ مرحله‌ی تایید شناسایی می‌شوند.</p>

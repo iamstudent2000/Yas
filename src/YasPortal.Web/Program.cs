@@ -474,7 +474,6 @@ app.MapPost("/account/position", async (HttpContext http, ApplicationDbContext d
         await audit.WriteAsync(AuditActions.PositionSwitched, AuditEntityTypes.Session, employee.Id.ToString(),
             new { FromPositionId = previousPositionId, ToPositionId = positionId }, employeeId: employee.Id, activePositionId: positionId, anonymous: true);
 
-    // The returnUrl is only followed if it is a safe address inside this site (see LocalReturnUrl).
     // Rebuild the snapshot for the newly selected position. Old permission claims
     // are explicitly removed so permissions from the previous position cannot leak.
     var permissionSnapshot = await PermissionSnapshot.BuildAsync(db, employee.Id, positionId, isAdmin: false);
@@ -485,6 +484,7 @@ app.MapPost("/account/position", async (HttpContext http, ApplicationDbContext d
     claims.AddRange(permissionSnapshot.Select(code => new Claim(AuthClaimNames.Permission, code)));
 
     await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
+    // The returnUrl is only followed if it is a safe address inside this site (see LocalReturnUrl).
     if (LocalReturnUrl.IsSafe(returnUrl))
         return Results.Redirect(returnUrl);
     return Results.Redirect("/my-positions");
