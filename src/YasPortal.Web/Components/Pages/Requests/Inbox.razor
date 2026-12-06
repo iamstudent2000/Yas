@@ -671,7 +671,8 @@
         }
         catch (Exception ex)
         {
-            AppState.AddToast($"تصمیم گروهی با خطا مواجه شد: {ex.Message}", ToastLevel.Error);
+            Console.WriteLine($"[bulk decision] {ex}");
+            AppState.AddToast("تصمیم گروهی انجام نشد. صفحه را دوباره باز کنید و تلاش کنید.", ToastLevel.Error);
         }
         finally
         {
@@ -698,7 +699,8 @@
         }
         catch (Exception ex)
         {
-            return (false, ex.Message);
+            Console.WriteLine($"[bulk decision {requestId}] {ex}");
+            return (false, "ثبت نشد؛ خطای غیرمنتظره.");
         }
     }
 
@@ -833,10 +835,17 @@
                 matchQuery = matchQuery.Where(x => x.WorkflowType == typeFilter);
             if (_historyStatusFilter is WorkflowStepStatus statusFilter)
                 matchQuery = matchQuery.Where(x => x.Outcome == statusFilter);
+            // The picked days are local days; decision times are stored in UTC, so the day limits are converted first.
             if (_historyFrom is DateTime from)
-                matchQuery = matchQuery.Where(x => x.ActedAtUtc >= from);
+            {
+                var fromUtc = from.Date.ToUniversalTime();
+                matchQuery = matchQuery.Where(x => x.ActedAtUtc >= fromUtc);
+            }
             if (_historyTo is DateTime to)
-                matchQuery = matchQuery.Where(x => x.ActedAtUtc < to.AddDays(1));
+            {
+                var toUtc = to.Date.AddDays(1).ToUniversalTime();
+                matchQuery = matchQuery.Where(x => x.ActedAtUtc < toUtc);
+            }
 
             _historyTotalCount = await matchQuery.CountAsync();
             if (_historyPage > 1 && (_historyPage - 1) * _historyPageSize >= _historyTotalCount)
@@ -1062,8 +1071,9 @@
         catch (Exception ex)
         {
             // Never let an unexpected failure here leave the buttons stuck on "در حال
-            // ثبت..." forever — surface it and let the finally block below reset the UI.
-            AppState.AddToast($"ثبت تصمیم با خطا مواجه شد: {ex.Message}", ToastLevel.Error);
+            // ثبت..." forever — tell the person and let the finally block below reset the UI.
+            Console.WriteLine($"[decision] {ex}");
+            AppState.AddToast("ثبت تصمیم انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
         }
         finally
         {

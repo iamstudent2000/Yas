@@ -503,8 +503,8 @@
     }
 
     /// <summary>
-    /// Logs full diagnostic detail to the server console (the toast itself only shows a short
-    /// summary, and for a DbUpdateConcurrencyException in particular the useful part — exactly
+    /// Logs full diagnostic detail to the server console (the toast itself only says the action
+    /// failed, and for a DbUpdateConcurrencyException in particular the useful part — exactly
     /// which entities were involved — isn't in .Message at all, only in .Entries).
     /// </summary>
     private void LogAndToastFailure(Exception ex, string actionDescription)
@@ -515,6 +515,6 @@
             foreach (var entry in concurrencyEx.Entries)
                 Console.WriteLine($"  -> Entity: {entry.Entity.GetType().Name}, State: {entry.State}");
         }
-        AppState.AddToast($"{actionDescription} با خطا مواجه شد: {ex.Message}", ToastLevel.Error);
+        AppState.AddToast($"{actionDescription} انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
     }
 }

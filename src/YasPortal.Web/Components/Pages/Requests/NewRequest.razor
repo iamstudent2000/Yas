@@ -122,7 +122,7 @@
         _files = [];
     }
 
-    // Order of work: validate the form, build the approval path from the requester's position (refused if no valid path exists),
+    // Order of work: validate the form, check I still hold my position, build the approval path from the requester's position (refused if no valid path exists),
     // then save the request together with its attachments and the "waiting for you" notifications, and go to "my requests".
     private async Task Submit()
     {
@@ -143,6 +143,13 @@
         _submitting = true;
         try
         {
+            // Checked again at submit time: the page may have been open since before my position changed.
+            if (!await Workflows.HoldsActivePositionAsync(employeeId, positionId))
+            {
+                AppState.AddToast("سمت فعال شما تغییر کرده است؛ صفحه را دوباره باز کنید.", ToastLevel.Error);
+                return;
+            }
+
             var resolved = await Workflows.ResolveStepsAsync(_selectedType, positionId);
             if (!resolved.Success)
             {
@@ -167,6 +174,12 @@
 
             AppState.AddToast("درخواست شما با موفقیت ثبت شد.", ToastLevel.Success);
             Navigation.NavigateTo("/requests/mine");
+        }
+        catch (Exception ex)
+        {
+            // The details go to the server console; the person gets a plain Persian message and stays on the form.
+            Console.WriteLine($"[submit request] {ex}");
+            AppState.AddToast("ثبت درخواست انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
         }
         finally { _submitting = false; }
     }

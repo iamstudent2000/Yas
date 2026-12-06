@@ -202,6 +202,12 @@
             _files = [];
             _values = [];   // stay on the page, ready for the next one (the team page needs a different permission)
         }
+        catch (Exception ex)
+        {
+            // The details go to the server console; the person gets a plain Persian message and stays on the form.
+            Console.WriteLine($"[submit request] {ex}");
+            AppState.AddToast("ثبت درخواست انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
+        }
         finally { _submitting = false; }
     }
 }
