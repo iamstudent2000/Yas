@@ -38,17 +38,22 @@ public sealed class StorePeopleTests
         var saved = await store.SaveItemAsync(null, "L-1", "کالای قرعه‌کشی", category.Id, "عدد", null, 0, null, DateTime.Today.AddDays(-2), true, 5, null);
         Assert.True(saved.Ok, saved.Error);
 
-        // The only applicant has been deactivated since applying (their position assignment is still on record).
+        // The only applicant applied while active, and was deactivated afterwards (which also ends their position assignment).
         var person = new Employee("E-1", "gone", "رفته", Guid.NewGuid());
         var position = Guid.NewGuid();
         Guid itemId;
         await using (var db = new ApplicationDbContext(_options))
         {
             itemId = (await db.StoreItems.SingleAsync(x => x.Code == "L-1")).Id;
-            person.Deactivate();
             db.Employees.Add(person);
             db.EmployeePositions.Add(new EmployeePosition(person.Id, position));
             db.StoreLotteryEntries.Add(new StoreLotteryEntry(itemId, person.Id, position, 1));
+            await db.SaveChangesAsync();
+        }
+        await using (var db = new ApplicationDbContext(_options))
+        {
+            var loaded = await db.Employees.Include(x => x.Positions).SingleAsync(x => x.Id == person.Id);
+            loaded.Deactivate();
             await db.SaveChangesAsync();
         }
 
