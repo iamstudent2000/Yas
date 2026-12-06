@@ -81,14 +81,18 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
                     $"سفارش فروشگاه {shortId} تأیید نهایی شد و منتظر تحویل کالا است.", "/admin/store/issue"));
     }
 
-    /// <summary>Employees who may hand over store orders (Store.Orders.Issue), by a direct grant or through a permission group, whichever way their account is set up. Inactive employees are left out.</summary>
+    /// <summary>Employees who may hand over store orders (Store.Orders.Issue), by a direct grant or through a permission group, whichever way their account is set up. Inactive employees are left out, and so is a grant tied to a position the person no longer holds.</summary>
     private static async Task<List<Guid>> StorekeepersAsync(ApplicationDbContext db, CancellationToken ct)
     {
         const string code = Perm.StoreOrdersIssue;
         var ids = new List<Guid>();
-        ids.AddRange(await db.UserPositionPermissions.AsNoTracking().Where(x => x.Permission.Code == code).Select(x => x.EmployeeId).ToListAsync(ct));
+        // A grant tied to a position only counts while the person still holds that position.
+        ids.AddRange(await db.UserPositionPermissions.AsNoTracking()
+            .Where(x => x.Permission.Code == code && db.EmployeePositions.Any(ep => ep.EmployeeId == x.EmployeeId && ep.PositionId == x.PositionId && ep.EndedAt == null))
+            .Select(x => x.EmployeeId).ToListAsync(ct));
         ids.AddRange(await db.UserPositionPermissionGroups.AsNoTracking()
-            .Where(x => db.PermissionGroupPermissions.Any(gp => gp.GroupId == x.GroupId && gp.Permission.Code == code)).Select(x => x.EmployeeId).ToListAsync(ct));
+            .Where(x => db.EmployeePositions.Any(ep => ep.EmployeeId == x.EmployeeId && ep.PositionId == x.PositionId && ep.EndedAt == null)
+                        && db.PermissionGroupPermissions.Any(gp => gp.GroupId == x.GroupId && gp.Permission.Code == code)).Select(x => x.EmployeeId).ToListAsync(ct));
         ids.AddRange(await db.EmployeePermissions.AsNoTracking().Where(x => x.Permission.Code == code).Select(x => x.EmployeeId).ToListAsync(ct));
         ids.AddRange(await db.EmployeePermissionGroups.AsNoTracking()
             .Where(x => db.PermissionGroupPermissions.Any(gp => gp.GroupId == x.GroupId && gp.Permission.Code == code)).Select(x => x.EmployeeId).ToListAsync(ct));

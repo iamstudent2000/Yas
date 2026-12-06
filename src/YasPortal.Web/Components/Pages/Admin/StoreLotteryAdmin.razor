@@ -10,7 +10,7 @@
 @inject StoreLotteryService Lottery
 @inject AuthenticationStateProvider AuthState
 @inject AppState AppState
-@* The storekeeper's lottery desk: lottery items with applications waiting, the list of applicants, and one button that draws. *@
+@* The storekeeper's lottery desk: lottery items with applications waiting, the list of applicants (valid and invalid), a summary before drawing, one button that draws, and the result of the last draw. *@
 
 @* Store admin: lottery desk (address /admin/store/lottery), for storekeepers who can issue goods. *@
 @* A lottery item is one where people register their wish and winners are drawn at random when demand is higher than stock. *@
@@ -25,6 +25,23 @@
             <p class="page-subtitle">بعد از پایان دوره درخواست، قرعه‌کشی را انجام دهید. برندگان به‌اندازهٔ موجودی انتخاب می‌شوند، سفارش آن‌ها برای تأیید می‌رود و بقیه با اعلان مطلع می‌شوند. هر کالا فقط یک بار قرعه‌کشی می‌شود.</p>
         </div>
     </div>
+
+    @* Result of the draw that was just run: counts and the names of winners, valid people not drawn, and invalid applicants. It stays until closed. *@
+    @if (_result is { } done)
+    {
+        <section class="card">
+            <h2 class="section-title">نتیجهٔ قرعه‌کشی «@_resultItemName»</h2>
+            <div class="stat-grid">
+                <div class="stat-card"><span class="stat-label">برنده</span><strong class="stat-value">@PersianText.ToPersianDigits(done.Winners.ToString())</strong></div>
+                <div class="stat-card"><span class="stat-label">برنده نشدند</span><strong class="stat-value">@PersianText.ToPersianDigits(done.Losers.ToString())</strong></div>
+                <div class="stat-card"><span class="stat-label">نامعتبر (بسته شد)</span><strong class="stat-value">@PersianText.ToPersianDigits((done.InvalidNames?.Count ?? 0).ToString())</strong></div>
+            </div>
+            @if (done.WinnerNames is { Count: > 0 }) { <p><span class="badge badge-success">برندگان</span> @string.Join("، ", done.WinnerNames.Select(PersianText.ToPersianDigits))</p> }
+            @if (done.LoserNames is { Count: > 0 }) { <p><span class="badge badge-muted">برنده نشدند</span> @string.Join("، ", done.LoserNames.Select(PersianText.ToPersianDigits))</p> }
+            @if (done.InvalidNames is { Count: > 0 }) { <p><span class="badge badge-danger">نامعتبر</span> @string.Join("، ", done.InvalidNames.Select(PersianText.ToPersianDigits))</p> }
+            <div class="form-actions"><button class="btn btn-secondary btn-sm" @onclick="() => _result = null">بستن</button></div>
+        </section>
+    }
 
     @if (_loading)
     {
@@ -42,7 +59,7 @@
                     <thead><tr><SortableHeader Text="کالا" Column="name" CurrentSort="@_sortBy" CurrentDescending="@_sortDesc" OnSort="SortBy" /><SortableHeader Text="پایان ثبت‌نام" Column="closes" CurrentSort="@_sortBy" CurrentDescending="@_sortDesc" OnSort="SortBy" /><SortableHeader Text="متقاضیان" Column="applicants" CurrentSort="@_sortBy" CurrentDescending="@_sortDesc" OnSort="SortBy" /><SortableHeader Text="مجموع درخواست" Column="total" CurrentSort="@_sortBy" CurrentDescending="@_sortDesc" OnSort="SortBy" /><SortableHeader Text="موجودی" Column="stock" CurrentSort="@_sortBy" CurrentDescending="@_sortDesc" OnSort="SortBy" /><SortableHeader Text="وضعیت" Column="status" CurrentSort="@_sortBy" CurrentDescending="@_sortDesc" OnSort="SortBy" /><th></th></tr></thead>
                     <tbody>
                         @* One row per lottery item that has registrations waiting: closing date, number of applicants, total quantity wanted and stock. *@
-                        @* The buttons let the storekeeper see the applicants or run the draw (after a confirmation). *@
+                        @* The buttons let the storekeeper see the applicants (valid or not) or run the draw (after a confirmation and summary). *@
                         @foreach (var i in ListPaging.Slice(SortedItems, _page, _pageSize))
                         {
                             <tr>
@@ -59,11 +76,18 @@
                                 <td>
                                     <div class="form-actions">
                                         <button class="btn btn-secondary btn-sm" @onclick="() => ToggleApplicantsAsync(i.ItemId)"><i class="ti @Icons.Users"></i> متقاضیان</button>
-                                        @* Confirmation step before drawing; the text says whether the requests exceed the stock (a real draw is needed) or not. *@
+                                        @* Confirmation step before drawing; the summary row below says how many applicants are valid and whether the requests exceed the stock (a real draw is needed) or not. *@
                                         @if (_confirmId == i.ItemId)
                                         {
-                                            <span class="muted">@ConfirmText(i)</span>
-                                            <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="() => DrawAsync(i)"><i class="ti @Icons.Save"></i> بله، قرعه‌کشی شود</button>
+                                            @* When nobody can win, the button finishes the draw with no winners; otherwise it draws. The summary is shown in the row below. *@
+                                            @if (NobodyCanWin(i))
+                                            {
+                                                <button class="btn btn-danger btn-sm" disabled="@_busy" @onclick="() => DrawAsync(i, true)"><i class="ti @Icons.Save"></i> پایان بدون برنده</button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="() => DrawAsync(i, false)"><i class="ti @Icons.Save"></i> بله، قرعه‌کشی شود</button>
+                                            }
                                             <button class="btn btn-secondary btn-sm" @onclick="() => _confirmId = null">انصراف</button>
                                         }
                                         else if (i.Window == StoreRequestWindow.Closed)
@@ -73,16 +97,29 @@
                                     </div>
                                 </td>
                             </tr>
+                            @* Summary shown before drawing: valid and invalid applicants, requested quantity against stock, and what will happen. *@
+                            @if (_confirmId == i.ItemId)
+                            {
+                                <tr><td colspan="7">
+                                    <div class="stat-grid">
+                                        <div class="stat-card"><span class="stat-label">متقاضی معتبر</span><strong class="stat-value">@PersianText.ToPersianDigits(i.ValidApplicants.ToString())</strong></div>
+                                        <div class="stat-card"><span class="stat-label">نامعتبر (قرعه نمی‌خورند)</span><strong class="stat-value">@PersianText.ToPersianDigits((i.Applicants - i.ValidApplicants).ToString())</strong></div>
+                                        <div class="stat-card"><span class="stat-label">مجموع درخواست معتبر</span><strong class="stat-value">@PersianText.ToPersianDigits(i.ValidQuantity.ToString("0.###")) @i.Unit</strong></div>
+                                        <div class="stat-card"><span class="stat-label">موجودی</span><strong class="stat-value">@PersianText.ToPersianDigits(i.Stock.ToString("0.###")) @i.Unit</strong></div>
+                                    </div>
+                                    <p class="muted">@ConfirmText(i)</p>
+                                </td></tr>
+                            }
                             @* Expanded list of the people who registered for this item, with their position, quantity and date. *@
                             @if (_openItemId == i.ItemId)
                             {
                                 <tr><td colspan="7">
                                     <table class="data-table">
-                                        <thead><tr><SortableHeader Text="نام" Column="name" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><SortableHeader Text="سمت" Column="position" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><SortableHeader Text="مقدار" Column="qty" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><SortableHeader Text="زمان ثبت‌نام" Column="date" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /></tr></thead>
+                                        <thead><tr><SortableHeader Text="نام" Column="name" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><SortableHeader Text="سمت" Column="position" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><SortableHeader Text="مقدار" Column="qty" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><SortableHeader Text="زمان ثبت‌نام" Column="date" CurrentSort="@_aSort" CurrentDescending="@_aDesc" OnSort="ApplicantSortBy" /><th>وضعیت</th></tr></thead>
                                         <tbody>
                                             @foreach (var a in SortedApplicants)
                                             {
-                                                <tr><td>@a.EmployeeName</td><td>@a.PositionName</td><td>@PersianText.ToPersianDigits(a.Quantity.ToString("0.###"))</td><td>@PersianText.ToPersianDateTime(a.AppliedAtUtc)</td></tr>
+                                                <tr><td>@a.EmployeeName</td><td>@a.PositionName</td><td>@PersianText.ToPersianDigits(a.Quantity.ToString("0.###"))</td><td>@PersianText.ToPersianDateTime(a.AppliedAtUtc)</td><td>@if (a.InvalidReason is null) { <span class="badge badge-success">معتبر</span> } else { <span class="badge badge-danger">نامعتبر: @a.InvalidReason</span> }</td></tr>
                                             }
                                         </tbody>
                                     </table>
@@ -105,6 +142,9 @@
     private IReadOnlyList<LotteryItemRow> _items = [];
     private IReadOnlyList<LotteryApplicantRow> _applicants = [];
     private Guid? _openItemId, _confirmId;
+    // The result of the last draw, kept so the storekeeper can read who won (the item leaves the list after its draw).
+    private LotteryDrawResult? _result;
+    private string _resultItemName = "";
     private string? _sortBy, _aSort;
     private bool _sortDesc, _aDesc;
     // Which page of the items is shown and how many items each page has.
@@ -129,12 +169,18 @@
         _loading = false;
     }
 
-    // Wording of the confirmation: when the total requested is more than the stock, winners will be chosen by chance;
-    // otherwise the stock covers everybody and everybody wins.
+    // Nobody can win when no applicant is still valid or the stock is empty; then the storekeeper may only finish the draw without winners.
+    private static bool NobodyCanWin(LotteryItemRow i) => i.ValidApplicants == 0 || i.Stock <= 0;
+
+    // Wording under the summary: what will happen if the storekeeper continues.
     private static string ConfirmText(LotteryItemRow i) =>
-        i.TotalQuantity > i.Stock
-            ? $"درخواست‌ها ({PersianText.ToPersianDigits(i.TotalQuantity.ToString("0.###"))}) از موجودی ({PersianText.ToPersianDigits(i.Stock.ToString("0.###"))}) بیشتر است؛ برنده‌ها تصادفی انتخاب می‌شوند. ادامه می‌دهید؟"
-            : "موجودی برای همهٔ درخواست‌ها کافی است؛ همه برنده می‌شوند. ادامه می‌دهید؟";
+        i.ValidApplicants == 0
+            ? "هیچ متقاضی معتبری نمانده است. اگر ادامه دهید، قرعه‌کشی بدون برنده تمام می‌شود و همهٔ ثبت‌نام‌ها بسته می‌شوند."
+            : i.Stock <= 0
+                ? "موجودی صفر است و کسی نمی‌تواند برنده شود. می‌توانید ابتدا موجودی ثبت کنید، یا قرعه‌کشی را بدون برنده تمام کنید (همه به‌عنوان «برنده نشده» بسته می‌شوند)."
+                : i.ValidQuantity > i.Stock
+                    ? "درخواست‌ها از موجودی بیشتر است؛ برنده‌ها تصادفی انتخاب می‌شوند. ادامه می‌دهید؟"
+                    : "موجودی برای همهٔ درخواست‌های معتبر کافی است؛ همه برنده می‌شوند. ادامه می‌دهید؟";
 
     // Show or hide the list of applicants of an item.
     private async Task ToggleApplicantsAsync(Guid itemId)
@@ -144,8 +190,9 @@
         _openItemId = itemId;
     }
 
-    // Run the draw for one item as the signed-in storekeeper, tell them how many winners were chosen and reload the list.
-    private async Task DrawAsync(LotteryItemRow item)
+    // Run the draw for one item as the signed-in storekeeper, keep the result to show on the page and reload the list.
+    // finishWithoutWinners = the storekeeper chose to end the draw although nobody can win.
+    private async Task DrawAsync(LotteryItemRow item, bool finishWithoutWinners)
     {
         if (_busy) return;
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
@@ -153,10 +200,12 @@
         _busy = true;
         try
         {
-            var result = await Lottery.DrawAsync(item.ItemId, me, DateTime.Now);
+            var result = await Lottery.DrawAsync(item.ItemId, me, DateTime.Now, finishWithoutWinners);
             _confirmId = null;
             if (!result.Ok) { AppState.AddToast(result.Error ?? "قرعه‌کشی انجام نشد.", ToastLevel.Error); return; }
-            AppState.AddToast($"قرعه‌کشی انجام شد: {PersianText.ToPersianDigits(result.Winners.ToString())} برنده، {PersianText.ToPersianDigits(result.Losers.ToString())} نفر برنده نشدند. همه مطلع شدند.", ToastLevel.Success);
+            _result = result;
+            _resultItemName = item.Name;
+            AppState.AddToast("قرعه‌کشی انجام شد و همه مطلع شدند. نتیجه بالای صفحه است.", ToastLevel.Success);
             _openItemId = null;
             await LoadAsync();
         }

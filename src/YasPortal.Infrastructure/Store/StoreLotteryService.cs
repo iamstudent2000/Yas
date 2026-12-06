@@ -16,12 +16,18 @@ public sealed record LotteryMineRow(Guid EntryId, Guid ItemId, string ItemName, 
     public decimal? Total => StorePricing.LineTotal(UnitPrice, Quantity);
 }
 
-/// <summary>A lottery item with applications waiting: what the storekeeper sees before drawing.</summary>
-public sealed record LotteryItemRow(Guid ItemId, string Code, string Name, string Unit, decimal Stock, StoreRequestWindow Window, DateTime? ClosesOn, int Applicants, decimal TotalQuantity);
+/// <summary>
+/// A lottery item with applications waiting: what the storekeeper sees before drawing. Applicants / TotalQuantity count every waiting application;
+/// ValidApplicants / ValidQuantity count only people who are still active and still hold the position they applied with (only they can win).
+/// </summary>
+public sealed record LotteryItemRow(Guid ItemId, string Code, string Name, string Unit, decimal Stock, StoreRequestWindow Window, DateTime? ClosesOn, int Applicants, decimal TotalQuantity, int ValidApplicants = 0, decimal ValidQuantity = 0);
 
-public sealed record LotteryApplicantRow(string EmployeeName, string? PositionName, decimal Quantity, DateTime AppliedAtUtc);
+/// <summary>One waiting application. InvalidReason is empty for a valid one, otherwise it says why the person cannot win.</summary>
+public sealed record LotteryApplicantRow(string EmployeeName, string? PositionName, decimal Quantity, DateTime AppliedAtUtc, string? InvalidReason = null);
 
-public sealed record LotteryDrawResult(bool Ok, string? Error = null, int Winners = 0, int Losers = 0);
+/// <summary>The outcome of a draw: counts plus the names (with quantity) of winners, of valid people who were not drawn, and of invalid applicants who were closed as lost.</summary>
+public sealed record LotteryDrawResult(bool Ok, string? Error = null, int Winners = 0, int Losers = 0,
+    IReadOnlyList<string>? WinnerNames = null, IReadOnlyList<string>? LoserNames = null, IReadOnlyList<string>? InvalidNames = null);
 
 /// <summary>
 /// Lottery items. People apply while the item's request period is open (one application per person, the quantity they would like); once the period
@@ -104,18 +110,27 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         return rows.ToDictionary(r => r.ItemId, r => (r.Id, r.Quantity));
     }
 
+    // Waiting applications of people who can still win: active employees who still hold the position they applied with.
+    private static IQueryable<StoreLotteryEntry> ValidWaiting(ApplicationDbContext db) =>
+        db.StoreLotteryEntries.Where(e => e.Status == LotteryEntryStatus.Applied
+            && db.Employees.Any(x => x.Id == e.EmployeeId && x.IsActive)
+            && db.EmployeePositions.Any(ep => ep.EmployeeId == e.EmployeeId && ep.PositionId == e.PositionId && ep.EndedAt == null));
+
     /// <summary>Lottery items that have applications waiting, with the numbers needed to decide whether to draw.</summary>
     public async Task<IReadOnlyList<LotteryItemRow>> WaitingItemsAsync(DateTime today, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var groups = await db.StoreLotteryEntries.AsNoTracking().Where(e => e.Status == LotteryEntryStatus.Applied)
             .GroupBy(e => e.ItemId).Select(g => new { ItemId = g.Key, Count = g.Count(), Total = g.Sum(e => e.Quantity) }).ToListAsync(ct);
+        var valid = await ValidWaiting(db).AsNoTracking().GroupBy(e => e.ItemId)
+            .Select(g => new { ItemId = g.Key, Count = g.Count(), Total = g.Sum(e => e.Quantity) }).ToDictionaryAsync(x => x.ItemId, ct);
         var ids = groups.Select(g => g.ItemId).ToList();
         var items = await db.StoreItems.AsNoTracking().Where(i => ids.Contains(i.Id)).ToListAsync(ct);
         var stock = await db.StoreStockMovements.Where(m => ids.Contains(m.ItemId)).GroupBy(m => m.ItemId)
             .Select(g => new { g.Key, Sum = g.Sum(m => m.Delta) }).ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
         return groups.Select(g => (g, item: items.FirstOrDefault(i => i.Id == g.ItemId))).Where(x => x.item is not null)
-            .Select(x => new LotteryItemRow(x.item!.Id, x.item.Code, x.item.Name, x.item.Unit, stock.GetValueOrDefault(x.item.Id), x.item.WindowOn(today), x.item.RequestClosesOn, x.g.Count, x.g.Total))
+            .Select(x => new LotteryItemRow(x.item!.Id, x.item.Code, x.item.Name, x.item.Unit, stock.GetValueOrDefault(x.item.Id), x.item.WindowOn(today), x.item.RequestClosesOn, x.g.Count, x.g.Total,
+                valid.TryGetValue(x.item.Id, out var v) ? v.Count : 0, valid.TryGetValue(x.item.Id, out var v2) ? v2.Total : 0m))
             .OrderBy(r => r.Name).ToList();
     }
 
@@ -125,17 +140,23 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.StoreLotteryEntries.AsNoTracking().Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied).OrderBy(e => e.AppliedAtUtc)
             .Select(e => new { e.Quantity, e.AppliedAtUtc,
+                Active = db.Employees.Where(x => x.Id == e.EmployeeId).Select(x => x.IsActive).FirstOrDefault(),
+                Holds = db.EmployeePositions.Any(ep => ep.EmployeeId == e.EmployeeId && ep.PositionId == e.PositionId && ep.EndedAt == null),
                 Who = db.Employees.Where(x => x.Id == e.EmployeeId).Select(x => x.FullName).FirstOrDefault(),
                 Position = db.Positions.Where(p => p.Id == e.PositionId).Select(p => p.Name).FirstOrDefault() }).ToListAsync(ct);
-        return rows.Select(r => new LotteryApplicantRow(r.Who ?? "", r.Position, r.Quantity, r.AppliedAtUtc)).ToList();
+        return rows.Select(r => new LotteryApplicantRow(r.Who ?? "", r.Position, r.Quantity, r.AppliedAtUtc,
+            !r.Active ? "غیرفعال شده" : !r.Holds ? "دیگر در این سمت نیست" : null)).ToList();
     }
 
     /// <summary>
     /// Runs the draw for one item, once the request period is over. All or nothing: the winners' orders are created, every application is marked
     /// won or lost and everybody is notified in one transaction. If an order cannot be routed for approval (for example the winner's position has no
     /// approver), nothing is drawn and the message names the person, so the draw can be repeated after the fix.
+    /// Applicants who were deactivated, or no longer hold the position they applied with, are not in the draw; they are marked as lost.
+    /// When nobody can win (no valid applicant, or no stock) the draw is refused, unless <paramref name="allowNoWinners"/> is true:
+    /// then it finishes with no winners and every application is closed as lost. The storekeeper chooses that on the page.
     /// </summary>
-    public async Task<LotteryDrawResult> DrawAsync(Guid itemId, Guid byEmployeeId, DateTime today, CancellationToken ct = default)
+    public async Task<LotteryDrawResult> DrawAsync(Guid itemId, Guid byEmployeeId, DateTime today, bool allowNoWinners = false, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
@@ -145,15 +166,23 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         var window = item.WindowOn(today);
         if (window != StoreRequestWindow.Closed) return new(false, "قرعه‌کشی فقط بعد از پایان دوره درخواست کالا ممکن است.");
 
-        var entries = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied).ToListAsync(ct);
-        if (entries.Count == 0) return new(false, "برای این کالا ثبت‌نامی در انتظار قرعه‌کشی نیست.");
+        var allEntries = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied).ToListAsync(ct);
+        if (allEntries.Count == 0) return new(false, "برای این کالا ثبت‌نامی در انتظار قرعه‌کشی نیست.");
+        // Someone who was deactivated, or no longer holds the position they applied with, cannot win: they are left out of the draw and marked as lost below.
+        var validIds = await ValidWaiting(db).Where(e => e.ItemId == itemId).Select(e => e.Id).ToListAsync(ct);
+        var entries = allEntries.Where(e => validIds.Contains(e.Id)).ToList();
         var stock = await db.StoreStockMovements.Where(m => m.ItemId == itemId).SumAsync(m => (decimal?)m.Delta, ct) ?? 0m;
-        if (stock <= 0) return new(false, "موجودی این کالا صفر است؛ ابتدا موجودی را ثبت کنید.");
+        // Nobody can win: ask the storekeeper to decide (the page offers "finish without winners").
+        var nobodyCanWin = entries.Count == 0 || stock <= 0;
+        if (nobodyCanWin && !allowNoWinners)
+            return new(false, entries.Count == 0
+                ? "هیچ‌یک از ثبت‌نام‌کنندگان دیگر فعال یا در همان سمت نیستند. برای بستن قرعه‌کشی، «پایان بدون برنده» را بزنید."
+                : "موجودی این کالا صفر است؛ موجودی را ثبت کنید یا «پایان بدون برنده» را بزنید.");
 
         // The random draw itself lives in the domain rules; here it is given the applications and the current stock.
-        var winnerIds = StoreLottery.Draw(entries.Select(e => (e.Id, e.Quantity)).ToList(), stock).ToHashSet();
+        var winnerIds = nobodyCanWin ? new HashSet<Guid>() : StoreLottery.Draw(entries.Select(e => (e.Id, e.Quantity)).ToList(), stock).ToHashSet();
         var typeName = WorkflowFieldCatalog.GetDisplayName(WorkflowTypeCode.StoreOrder);
-        var entryEmployeeIds = entries.Select(x => x.EmployeeId).Distinct().ToList();
+        var entryEmployeeIds = allEntries.Select(x => x.EmployeeId).Distinct().ToList();
         var employeeNames = await db.Employees.AsNoTracking().Where(e => entryEmployeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.FullName, ct);
 
         // route every winner first, so one problem stops the whole draw before anything is written
@@ -183,7 +212,7 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
                 $"شما در قرعه‌کشی «{item.Name}» برنده شدید. سفارش شما برای تأیید ارسال شد.", "/store/orders"));
         }
         // Everyone not drawn is marked as lost and told so.
-        foreach (var entry in entries.Where(e => !winnerIds.Contains(e.Id)))
+        foreach (var entry in allEntries.Where(e => !winnerIds.Contains(e.Id)))
         {
             entry.MarkLost();
             db.Notifications.Add(new Notification(entry.EmployeeId, NotificationKind.StoreLotteryResult, null, typeName,
@@ -191,6 +220,10 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(true, null, winnerIds.Count, entries.Count - winnerIds.Count);
+        string Label(StoreLotteryEntry e) => $"{employeeNames.GetValueOrDefault(e.EmployeeId, "؟")} ({e.Quantity:0.###} {item.Unit})";
+        return new(true, null, winnerIds.Count, entries.Count - winnerIds.Count,
+            entries.Where(e => winnerIds.Contains(e.Id)).Select(Label).ToList(),
+            entries.Where(e => !winnerIds.Contains(e.Id)).Select(Label).ToList(),
+            allEntries.Where(e => !validIds.Contains(e.Id)).Select(Label).ToList());
     }
 }
