@@ -180,7 +180,7 @@
                                         <button class="btn btn-secondary btn-sm" disabled="@_groupBusy" @onclick="() => ToggleGroupAsync(group)">@(group.IsActive ? "غیرفعال‌کردن" : "فعال‌کردن")</button>
                                         @if (_confirmGroupId == group.Id)
                                         {
-                                            <button class="btn btn-danger btn-sm" disabled="@_groupBusy" @onclick="() => DeleteGroupAsync(group.Id)"><i class="ti @Icons.Delete"></i> تأیید حذف</button>
+                                            <button class="btn btn-danger btn-sm" disabled="@_groupBusy" @onclick="() => DeleteGroupAsync(group.Id)"><i class="ti @Icons.Delete"></i> تایید حذف</button>
                                             <button class="btn btn-secondary btn-sm" @onclick="() => _confirmGroupId = null">انصراف</button>
                                         }
                                         else
@@ -258,7 +258,7 @@
                                 <td>@(guide.CreatedByEmployeeId is Guid author && _authors.TryGetValue(author, out var authorName) ? authorName : "—")@if (guide.IsOwnedBy(_employeeId)) { <span class="badge badge-muted">من</span> }</td>
                                 <td><span class="badge @(guide.Visibility == GuideVisibility.Public ? "badge-info" : "badge-muted")">@(guide.Visibility == GuideVisibility.Public ? "عمومی" : "پس از ورود")</span></td>
                                 <td><span class="badge @(guide.IsActive ? "badge-success" : "badge-muted")">@(guide.IsActive ? "فعال" : "غیرفعال")</span></td>
-                                <td>@guide.UpdatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+                                <td>@PersianText.ToPersianDateTime(guide.UpdatedAtUtc)</td>
                                 <td class="action-cell">
                                     <a class="btn btn-secondary btn-sm" href="/guides/@guide.Id"><i class="ti @Icons.Details"></i> مشاهده</a>
                                     @* Edit, hide/show and delete are offered only to someone allowed to change this particular guide. *@
@@ -269,7 +269,7 @@
                                         @* Deleting asks for a second click so a guide is not removed by accident. *@
                                         @if (_confirmDeleteId == guide.Id)
                                         {
-                                            <button class="btn btn-danger btn-sm" @onclick="() => DeleteAsync(guide.Id)"><i class="ti @Icons.Delete"></i> تأیید حذف</button>
+                                            <button class="btn btn-danger btn-sm" @onclick="() => DeleteAsync(guide.Id)"><i class="ti @Icons.Delete"></i> تایید حذف</button>
                                             <button class="btn btn-secondary btn-sm" @onclick="() => _confirmDeleteId = null">انصراف</button>
                                         }
                                         else

@@ -102,7 +102,7 @@
                                 @* Deleting asks for a second click. *@
                                 @if (_canManage && _confirmDeleteGroupId == group.Id) {
                                     <button type="button" class="btn btn-danger btn-sm" @onclick:stopPropagation="true"
-                                        @onclick="() => DeleteGroup(group.Id)"><i class="ti @Icons.Delete"></i> تأیید حذف</button>
+                                        @onclick="() => DeleteGroup(group.Id)"><i class="ti @Icons.Delete"></i> تایید حذف</button>
                                     <button type="button" class="btn btn-secondary btn-sm" @onclick:stopPropagation="true"
                                         @onclick="() => _confirmDeleteGroupId = null">انصراف</button>
                                 }
@@ -298,7 +298,7 @@ ToastLevel.Error); return;
         else db.PermissionGroups.Add(new
     PermissionGroup(code, name, _description)); await db.SaveChangesAsync(); AppState.AddToast(_editingId is null ? "گروه ایجاد شد." : "گروه ویرایش شد.", ToastLevel.Success); CancelEdit(); await LoadGroupsAsync();
     }
-    // The group whose delete button was clicked once and now waits for «تأیید حذف».
+    // The group whose delete button was clicked once and now waits for «تایید حذف».
     private Guid? _confirmDeleteGroupId;
     // Delete a group. Refused while the group is still given to any position or employee, so nobody loses access by accident.
     private async Task DeleteGroup(Guid id)

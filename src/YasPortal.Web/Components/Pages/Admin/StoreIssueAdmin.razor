@@ -23,7 +23,7 @@
         <div>
             <div class="page-kicker">فروشگاه</div>
             <h1 class="page-title"><i class="ti @Icons.Box"></i> تحویل کالا</h1>
-            <p class="page-subtitle">سفارش‌های تأییدشده در انتظار تحویل، و تاریخچهٔ تحویل‌ها. با «تحویل»، کالاها از موجودی کم می‌شوند.</p>
+            <p class="page-subtitle">سفارش‌های تاییدشده در انتظار تحویل، و تاریخچهٔ تحویل‌ها. با «تحویل»، کالاها از موجودی کم می‌شوند.</p>
         </div>
     </div>
 
@@ -56,7 +56,7 @@
                 <div class="form-field admin-row-submit"><div class="form-actions">
                     @if (_confirmBulk)
                     {
-                        <button class="btn btn-primary" disabled="@_busy" @onclick="IssueSelectedAsync"><i class="ti @Icons.Save"></i> تأیید تحویل @PersianText.ToPersianDigits(_selected.Count.ToString()) سفارش</button>
+                        <button class="btn btn-primary" disabled="@_busy" @onclick="IssueSelectedAsync"><i class="ti @Icons.Save"></i> تایید تحویل @PersianText.ToPersianDigits(_selected.Count.ToString()) سفارش</button>
                         <button class="btn btn-secondary" @onclick="() => _confirmBulk = false">انصراف</button>
                     }
                     else
@@ -114,7 +114,7 @@
                                         @if (!_history && _confirmId == o.Id)
                                         {
                                             <input class="form-control" style="width:180px" placeholder="توضیحات تحویل (اختیاری)" @bind="_note" maxlength="@YasPortal.Domain.Store.StoreOrder.NoteMax" />
-                                            <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="() => IssueAsync(o.Id)"><i class="ti @Icons.Save"></i> تأیید تحویل</button>
+                                            <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="() => IssueAsync(o.Id)"><i class="ti @Icons.Save"></i> تایید تحویل</button>
                                             <button class="btn btn-secondary btn-sm" @onclick="Cancel">انصراف</button>
                                         }
                                         else if (!_history)
@@ -124,7 +124,7 @@
                                         else if (_undoId == o.Id)
                                         {
                                             <input class="form-control" style="width:200px" placeholder="دلیل برگشت تحویل (الزامی)" @bind="_undoReason" maxlength="300" />
-                                            <button class="btn btn-danger btn-sm" disabled="@_busy" @onclick="() => UndoAsync(o.Id)"><i class="ti @Icons.Save"></i> تأیید برگشت</button>
+                                            <button class="btn btn-danger btn-sm" disabled="@_busy" @onclick="() => UndoAsync(o.Id)"><i class="ti @Icons.Save"></i> تایید برگشت</button>
                                             <button class="btn btn-secondary btn-sm" @onclick="() => _undoId = null">انصراف</button>
                                         }
                                         else

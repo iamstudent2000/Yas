@@ -46,8 +46,8 @@
                 <li>روی کارت کالا مقدار را بنویسید و «درخواست» را بزنید؛ هر کالا یک درخواست جدا است.</li>
                 <li>اگر کالا سقف مقدار دارد، تا وقتی درخواست‌های قبلی همان کالا تحویل نشده‌اند، مجموع آن‌ها از سقف بیشتر نمی‌شود.</li>
                 <li>اگر کالا قیمت دارد، مبلغ نهایی (قیمت × مقدار) پیش از ثبت نشان داده می‌شود و باید با کسر آن از حقوق خود موافقت کنید.</li>
-                <li>مدیر شما درخواست را تأیید می‌کند؛ وضعیت را در «سفارش‌های من» ببینید.</li>
-                <li>پس از تأیید، انباردار کالا را تحویل می‌دهد؛ برگ سفارش را چاپ کنید و همراه ببرید.</li>
+                <li>مدیر شما درخواست را تایید می‌کند؛ وضعیت را در «سفارش‌های من» ببینید.</li>
+                <li>پس از تایید، انباردار کالا را تحویل می‌دهد؛ برگ سفارش را چاپ کنید و همراه ببرید.</li>
             </ol>
         </section>
     }
@@ -128,7 +128,7 @@
                                         <label class="check-row"><input type="checkbox" @bind="_confirmAccepted" /> موافقم که مبلغ @StoreMoney.Format(confirmTotal) از حقوق من کسر شود.</label>
                                     }
                                     <input class="form-control" placeholder="توضیحات (اختیاری)" maxlength="@YasPortal.Domain.Store.StoreOrder.NoteMax" @bind="_note" />
-                                    <button class="btn btn-primary btn-sm" disabled="@(_busy || (needsConsent && !_confirmAccepted))" @onclick="() => PlaceAsync(item)"><i class="ti @Icons.Send"></i> تأیید و ثبت</button>
+                                    <button class="btn btn-primary btn-sm" disabled="@(_busy || (needsConsent && !_confirmAccepted))" @onclick="() => PlaceAsync(item)"><i class="ti @Icons.Send"></i> تایید و ثبت</button>
                                     <button class="btn btn-secondary btn-sm" disabled="@_busy" @onclick="CancelConfirm">انصراف</button>
                                 }
                                 else
@@ -260,7 +260,7 @@
             if (!result.Ok) { AppState.AddToast(result.Error ?? "ثبت درخواست انجام نشد.", ToastLevel.Error); CancelConfirm(); return; }
             _qty.Remove(item.Id);
             CancelConfirm();
-            AppState.AddToast("درخواست ثبت شد و برای تأیید رفت. وضعیت را در «سفارش‌های من» ببینید.", ToastLevel.Success);
+            AppState.AddToast("درخواست ثبت شد و برای تایید رفت. وضعیت را در «سفارش‌های من» ببینید.", ToastLevel.Success);
             _outstanding = await Orders.OutstandingOfAsync(emp);
             await LoadAsync();
         }

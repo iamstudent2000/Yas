@@ -135,10 +135,10 @@
     private async Task PageChanged(int page) { _page = page; await LoadAsync(); }
     private async Task PageSizeChanged(int size) { _pageSize = size; _page = 1; await LoadAsync(); }
 
-    // Show a date and time in local time, or a dash when there is none.
+    // Shows a Persian-calendar date and local time, or a dash when there is none.
     private static string FormatDate(DateTime? value) => value is null
         ? "—"
-        : value.Value.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+        : PersianText.ToPersianDateTime(value.Value);
 
     private sealed record HistoryRow(
         Guid Id,
