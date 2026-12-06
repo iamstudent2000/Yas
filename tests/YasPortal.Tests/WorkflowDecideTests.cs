@@ -11,7 +11,7 @@ namespace YasPortal.Tests;
 
 // Tests for WorkflowService.DecideAsync, the one place that saves an approver's decision (approve, reject, return).
 // They check who may decide, that a finished request cannot be decided again, the form-part rule when approving,
-// and that the decision and its notifications are saved together.
+// that a request changed after the approver's page loaded is refused, and that the decision and its notifications are saved together.
 public sealed class WorkflowDecideTests
 {
     private const string HelpdeskJson = "{\"subject\":\"چاپگر\",\"category\":\"چاپگر و اسکنر\",\"priority\":\"زیاد\",\"description\":\"خطا\"}";
@@ -121,6 +121,36 @@ public sealed class WorkflowDecideTests
         Assert.True((await _service.DecideAsync(id, WorkflowAction.Approve, _approver, _approverPosition, null, new Dictionary<string, string?> { ["resolution"] = "انجام شد" })).Saved);
         var other = await AddRequestAsync(fillsPart: 2);
         Assert.True((await _service.DecideAsync(other, WorkflowAction.Reject, _approver, _approverPosition, "no")).Saved);
+    }
+
+    [Fact]
+    public async Task A_decision_on_a_request_that_changed_after_the_page_loaded_is_refused()
+    {
+        var id = await AddRequestAsync();
+        int seen;
+        await using (var db = new ApplicationDbContext(_options))
+            seen = (await db.WorkflowRequests.SingleAsync(x => x.Id == id)).Revision;
+
+        // Someone changes the request after the approver's page loaded (here: the requester cancels, which raises the Revision).
+        await using (var db = new ApplicationDbContext(_options))
+        {
+            var request = await db.WorkflowRequests.Include(x => x.Steps).SingleAsync(x => x.Id == id);
+            request.Cancel();
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(DecisionOutcome.NoLongerPending, (await _service.DecideAsync(id, WorkflowAction.Approve, _approver, _approverPosition, null, seenRevision: seen)).Outcome);
+
+        // A request that is still waiting but moved to a newer Revision is refused too, and nothing is written.
+        var second = await AddRequestAsync();
+        var result = await _service.DecideAsync(second, WorkflowAction.Approve, _approver, _approverPosition, null, seenRevision: -1);
+        Assert.Equal(DecisionOutcome.ChangedMeanwhile, result.Outcome);
+        Assert.Equal(WorkflowRequestStatus.PendingApproval, await StatusOfAsync(second));
+
+        // With the Revision the page really saw, the decision is saved.
+        int current;
+        await using (var db = new ApplicationDbContext(_options))
+            current = (await db.WorkflowRequests.SingleAsync(x => x.Id == second)).Revision;
+        Assert.True((await _service.DecideAsync(second, WorkflowAction.Approve, _approver, _approverPosition, null, seenRevision: current)).Saved);
     }
 
     private sealed class Factory(DbContextOptions<ApplicationDbContext> options) : IDbContextFactory<ApplicationDbContext>

@@ -20,7 +20,7 @@ public enum DecisionOutcome
     NeedsFormPart,     // approving this step needs a form part filled in, and none was given
     FormPartInvalid,   // the form part was given but has mistakes (the text is in the result)
     NotDecidable,      // the request's rules refused the action
-    ChangedMeanwhile,  // somebody else saved a change at the same moment, so nothing was written
+    ChangedMeanwhile,  // the request changed after the approver's page loaded (or at the same moment), so nothing was written
 }
 
 public sealed record DecisionResult(DecisionOutcome Outcome, string? Message = null)
@@ -311,17 +311,24 @@ public sealed class WorkflowService(IDbContextFactory<ApplicationDbContext> dbFa
     /// Applies one approver decision to a request and saves it together with its notifications.
     /// It re-checks everything fresh from the database: the request is still waiting, the person still holds a waiting step
     /// (their own position or a delegation), and an approval of a step with a form part has valid values.
+    /// When the page says which version of the request it showed (seenRevision), a request that changed since then is refused,
+    /// so nobody approves content they have not seen.
     /// It does not check permissions or the person's active position; the caller does that first.
     /// </summary>
     // partValues = the form part typed by the approver (null when none was given, as in a bulk decision).
     // returnTargetOrder = the step to go back to, only used by ReturnToSpecificStep.
+    // seenRevision = the request's Revision number as the approver's page showed it (null = do not check).
     public async Task<DecisionResult> DecideAsync(Guid requestId, WorkflowAction action, Guid employeeId, Guid positionId, string? comment,
-        IReadOnlyDictionary<string, string?>? partValues = null, int returnTargetOrder = 0, CancellationToken ct = default)
+        IReadOnlyDictionary<string, string?>? partValues = null, int returnTargetOrder = 0, int? seenRevision = null, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var request = await db.WorkflowRequests.Include(x => x.Steps).SingleOrDefaultAsync(x => x.Id == requestId, ct);
         if (request is null || request.Status != WorkflowRequestStatus.PendingApproval)
             return new DecisionResult(DecisionOutcome.NoLongerPending);
+
+        // The request was edited or moved on after the approver's page loaded: they must look again before deciding.
+        if (seenRevision is int seen && seen != request.Revision)
+            return new DecisionResult(DecisionOutcome.ChangedMeanwhile);
 
         // A parallel group has several waiting steps; the person decides only the one that is theirs.
         var stepOrderBefore = request.CurrentStepOrder;
