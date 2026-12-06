@@ -576,17 +576,17 @@ app.MapGet("/guides/files/{id:guid}", async (Guid id, HttpContext http, GuidePro
         return Results.NotFound();
     return DownloadFile(http, file.Content, file.ContentType, file.FileName);
 });
-// A gallery picture, shown inside the page (inline); with ?download=1 it is sent as a file to save instead. Open to everyone while the picture is switched on; a switched-off
-// picture is only for people who may see the gallery list (so the admin list can still show it). The type is one of the safe picture types
+// A gallery picture, shown inside the page (inline); with ?download=1 it is sent as a file to save instead. Open to everyone while the picture and its group are switched on;
+// otherwise it is only for people who may see the gallery list (so the admin list can still show it). The type is one of the safe picture types
 // and the browser is told not to guess another one.
-app.MapGet("/gallery/images/{id:guid}", async (Guid id, HttpContext http, IDbContextFactory<ApplicationDbContext> dbFactory) =>
+app.MapGet("/gallery/images/{id:guid}", async (Guid id, HttpContext http, IDbContextFactory<ApplicationDbContext> dbFactory, GalleryProvider gallery) =>
 {
-    await using var db = await dbFactory.CreateDbContextAsync();
-    var image = await db.GalleryImages.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
     var canSeeAll = http.User.Identity?.IsAuthenticated == true
         && (http.User.HasClaim(AuthClaimNames.Permission, Perm.AdminGalleryView) || http.User.HasClaim(AuthClaimNames.Permission, Perm.AdminGalleryManage));
-    if (image is null || (!image.IsActive && !canSeeAll))
+    var image = await gallery.GetImageAsync(id, canSeeAll);
+    if (image is null)
         return Results.NotFound();
+    await using var db = await dbFactory.CreateDbContextAsync();
     var bytes = await db.GalleryImageFiles.AsNoTracking().Where(f => f.ImageId == id).Select(f => f.Content).SingleOrDefaultAsync();
     if (bytes is null)
         return Results.NotFound();
@@ -596,12 +596,11 @@ app.MapGet("/gallery/images/{id:guid}", async (Guid id, HttpContext http, IDbCon
     // With ?download=1 the picture is sent as a file to save (under its own file name); otherwise it is shown inside the page.
     return http.Request.Query.ContainsKey("download") ? Results.File(bytes, image.ContentType, image.FileName) : Results.File(bytes, image.ContentType);
 });
-// Download of the file uploaded for a home-page link. Anyone may download it (the home page is public), but only while the link is switched on.
+// Download of the file uploaded for a home-page link. Anyone may download it (the home page is public), but only while the home page shows the link (it and the groups above it are switched on).
 // Always sent as a download, never rendered by the browser.
-app.MapGet("/links/files/{id:guid}", async (Guid id, HttpContext http, IDbContextFactory<ApplicationDbContext> dbFactory) =>
+app.MapGet("/links/files/{id:guid}", async (Guid id, HttpContext http, PortalLinkProvider links) =>
 {
-    await using var db = await dbFactory.CreateDbContextAsync();
-    var file = await db.PortalLinkFiles.AsNoTracking().FirstOrDefaultAsync(f => f.LinkId == id && db.PortalLinks.Any(l => l.Id == id && l.IsActive));
+    var file = await links.GetFileAsync(id);
     return file is null ? Results.NotFound() : DownloadFile(http, file.Content, file.ContentType, file.FileName);
 });
 // Download of a file attached to a request. Only people who may see the request get it (see RequestAttachmentService); everyone else

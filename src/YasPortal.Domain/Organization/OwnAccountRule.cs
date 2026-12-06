@@ -1,0 +1,16 @@
+namespace YasPortal.Domain.Organization;
+
+/// <summary>What a person may not do to their own account, so nobody locks themselves out of the portal by mistake.</summary>
+public static class OwnAccountRule
+{
+    /// <summary>
+    /// A Persian reason the change is refused, or null when it is allowed. <paramref name="actorId"/> is the person making the change,
+    /// <paramref name="targetId"/> the account being changed.
+    /// </summary>
+    public static string? Refusal(Guid? actorId, Guid targetId, bool deactivating, bool removingAdmin)
+    {
+        if (actorId != targetId) return null;
+        if (deactivating) return "نمی‌توانید حساب خودتان را غیرفعال کنید.";
+        return removingAdmin ? "نمی‌توانید دسترسی مدیر سامانه را از خودتان بردارید." : null;
+    }
+}

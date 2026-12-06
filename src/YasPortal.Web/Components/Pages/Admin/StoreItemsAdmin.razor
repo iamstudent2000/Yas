@@ -424,9 +424,10 @@
 
     // Runs any change (save, delete, bulk action) through the store service. If the service refuses, its message is shown;
     // if it succeeds, a success message is shown and the lists are reloaded. Only one change can run at a time.
+    // Nothing is changed without the manage permission.
     private async Task RunAsync(Func<Task<StoreResult>> action, string okMessage, Action? onOk = null)
     {
-        if (_busy) return;
+        if (!_canManage || _busy) return;
         _busy = true;
         try
         {

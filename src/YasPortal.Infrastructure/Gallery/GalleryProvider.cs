@@ -36,6 +36,20 @@ public sealed class GalleryProvider(IDbContextFactory<ApplicationDbContext> dbFa
             return [];
         }
     }
+
+    /// <summary>
+    /// The details of one picture for showing or saving it by its address, or null when it does not exist or may not be seen.
+    /// A picture that is off, or whose group is off, is only for a person who may see the admin gallery list (<paramref name="canSeeAll"/>).
+    /// </summary>
+    public async Task<GalleryImage?> GetImageAsync(Guid id, bool canSeeAll, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var image = await db.GalleryImages.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (image is null || canSeeAll) return image;
+        if (!image.IsActive) return null;
+        var groupOff = image.GroupId is Guid groupId && await db.GalleryGroups.AnyAsync(x => x.Id == groupId && !x.IsActive, ct);
+        return groupOff ? null : image;
+    }
 }
 
 /// <summary>Filtering and grouping the gallery pictures a visitor may see. Nothing is read from the database here: the page hands over the list it already has.</summary>

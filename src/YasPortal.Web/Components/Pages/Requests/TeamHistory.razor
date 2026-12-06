@@ -488,10 +488,17 @@
                 matchQuery = matchQuery.Where(x => x.Outcome == outcomeFilter);
             if (_apPosition is Guid positionFilter)
                 matchQuery = matchQuery.Where(x => x.ApproverPositionId == positionFilter);
+            // The picked days are local days; decision times are stored in UTC, so the day limits are converted first.
             if (_apFrom is DateTime from)
-                matchQuery = matchQuery.Where(x => x.ActedAtUtc >= from);
+            {
+                var fromUtc = from.Date.ToUniversalTime();
+                matchQuery = matchQuery.Where(x => x.ActedAtUtc >= fromUtc);
+            }
             if (_apTo is DateTime to)
-                matchQuery = matchQuery.Where(x => x.ActedAtUtc < to.AddDays(1));
+            {
+                var toUtc = to.Date.AddDays(1).ToUniversalTime();
+                matchQuery = matchQuery.Where(x => x.ActedAtUtc < toUtc);
+            }
 
             _apTotal = await matchQuery.CountAsync();
             if (_apPage > 1 && (_apPage - 1) * _apPageSize >= _apTotal)
