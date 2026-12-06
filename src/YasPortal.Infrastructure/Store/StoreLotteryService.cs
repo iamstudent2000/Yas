@@ -149,12 +149,12 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         var allEntries = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied).ToListAsync(ct);
         if (allEntries.Count == 0) return new(false, "برای این کالا ثبت‌نامی در انتظار قرعه‌کشی نیست.");
         // Someone who was deactivated, or no longer holds the position they applied with, cannot win: they are left out of the draw and marked as lost below.
+        // If nobody valid is left, the draw still finishes (with no winners), so the applications are closed and the item is not stuck.
         var stillValid = await db.StoreLotteryEntries.Where(e => e.ItemId == itemId && e.Status == LotteryEntryStatus.Applied
                 && db.Employees.Any(x => x.Id == e.EmployeeId && x.IsActive)
                 && db.EmployeePositions.Any(ep => ep.EmployeeId == e.EmployeeId && ep.PositionId == e.PositionId && ep.EndedAt == null))
             .Select(e => e.Id).ToListAsync(ct);
         var entries = allEntries.Where(e => stillValid.Contains(e.Id)).ToList();
-        if (entries.Count == 0) return new(false, "هیچ‌یک از ثبت‌نام‌کنندگان دیگر فعال یا در همان سمت نیستند؛ قرعه‌کشی انجام نشد.");
         var stock = await db.StoreStockMovements.Where(m => m.ItemId == itemId).SumAsync(m => (decimal?)m.Delta, ct) ?? 0m;
         if (stock <= 0) return new(false, "موجودی این کالا صفر است؛ ابتدا موجودی را ثبت کنید.");
 

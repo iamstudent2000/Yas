@@ -59,9 +59,11 @@ public sealed class StorePeopleTests
 
         var result = await lottery.DrawAsync(itemId, Guid.NewGuid(), DateTime.Today);
 
-        Assert.False(result.Ok);
+        // The draw still finishes: nobody wins, and the invalid application is closed as lost.
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(0, result.Winners);
         await using var check = new ApplicationDbContext(_options);
-        Assert.Equal(LotteryEntryStatus.Applied, (await check.StoreLotteryEntries.SingleAsync()).Status);
+        Assert.Equal(LotteryEntryStatus.Lost, (await check.StoreLotteryEntries.SingleAsync()).Status);
     }
 
     [Fact]
