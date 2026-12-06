@@ -15,7 +15,8 @@ using YasPortal.Infrastructure.Workflows;
 namespace YasPortal.Tests;
 
 // Tests for two "who is still valid" rules in the store:
-// the lottery leaves out people who were deactivated or left their position, and the "order ready" notice
+// the lottery leaves out people who were deactivated or left their position (the summary shows them; a draw with nobody able to win
+// finishes only when the storekeeper chooses to end it without winners), and the "order ready" notice
 // goes only to storekeepers who still hold the position their hand-over permission was given on.
 public sealed class StorePeopleTests
 {
@@ -25,7 +26,7 @@ public sealed class StorePeopleTests
         .Options;
 
     [Fact]
-    public async Task Lottery_ignores_an_applicant_who_was_deactivated()
+    public async Task Lottery_shows_an_invalid_applicant_and_only_finishes_without_winners_when_the_storekeeper_chooses()
     {
         var factory = new Factory(_options);
         var notifications = new NotificationService(factory, null!);
@@ -57,11 +58,21 @@ public sealed class StorePeopleTests
             await db.SaveChangesAsync();
         }
 
-        var result = await lottery.DrawAsync(itemId, Guid.NewGuid(), DateTime.Today);
+        // The summary shows the application as invalid, with a reason.
+        Assert.NotNull((await lottery.ApplicantsAsync(itemId)).Single().InvalidReason);
+        var waiting = (await lottery.WaitingItemsAsync(DateTime.Today)).Single();
+        Assert.Equal((1, 0), (waiting.Applicants, waiting.ValidApplicants));
 
-        // The draw still finishes: nobody wins, and the invalid application is closed as lost.
+        // Without the storekeeper's choice the draw is refused and nothing changes.
+        Assert.False((await lottery.DrawAsync(itemId, Guid.NewGuid(), DateTime.Today)).Ok);
+        await using (var before = new ApplicationDbContext(_options))
+            Assert.Equal(LotteryEntryStatus.Applied, (await before.StoreLotteryEntries.SingleAsync()).Status);
+
+        // When the storekeeper chooses to finish without winners, nobody wins and the application is closed as lost.
+        var result = await lottery.DrawAsync(itemId, Guid.NewGuid(), DateTime.Today, allowNoWinners: true);
         Assert.True(result.Ok, result.Error);
         Assert.Equal(0, result.Winners);
+        Assert.Single(result.InvalidNames!);
         await using var check = new ApplicationDbContext(_options);
         Assert.Equal(LotteryEntryStatus.Lost, (await check.StoreLotteryEntries.SingleAsync()).Status);
     }
