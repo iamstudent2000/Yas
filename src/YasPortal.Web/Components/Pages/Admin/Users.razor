@@ -1,5 +1,7 @@
 @page "/admin/users"
+@using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Identity
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Web
@@ -17,11 +19,12 @@
 @inject ReportExportService Reports
 @inject PasswordPolicyService PolicyService
 @inject AuditEventWriter Audit
+@inject AuthenticationStateProvider AuthStateProvider
 
 @* Admin page 'users and employees' (address /admin/users). A user is an employee who can sign in. People with the view *@
 @* permission can search the list; people with the manage permission can add, edit, activate or deactivate users. *@
 @* Users are never deleted, only deactivated, so history and audit records stay complete. Positions are not assigned here *@
-@* but on the positions page. *@
+@* but on the positions page. Deactivating asks for a second click, and nobody can deactivate or demote their own account. *@
 <PageTitle>کاربران - یاس پورتال</PageTitle>
 
 <div class="admin-page">
@@ -173,11 +176,22 @@
                                                     </td>
                                                     <td class="action-cell">@if (_canManage) {<button class="btn btn-secondary btn-sm"
                                                                                     @onclick="() => BeginEdit(x)" title="ویرایش"><i
-                                                        class="ti @Icons.Edit"></i></button>}@if (_canManage) {<button
-                                                        class="btn @(x.IsActive ? "btn-danger" : "btn-primary") btn-sm"
-                                                        @onclick="() => ToggleEmployee(x.Id)"
-                                                        title="@(x.IsActive ? "غیرفعال کردن" : "فعال کردن")"><i
-                                                        class="ti @(x.IsActive ? Icons.UserDeactivate : Icons.UserActivate)"></i></button>}@if(!x.IsAdmin){
+                                                        class="ti @Icons.Edit"></i></button>}
+                                                    @* Activating is one click. Deactivating asks for a second click, and is not offered on your own row. *@
+                                                    @if (_canManage && !x.IsActive)
+                                                    {
+                                                        <button class="btn btn-primary btn-sm" @onclick="() => ToggleEmployee(x.Id)" title="فعال کردن"><i class="ti @Icons.UserActivate"></i></button>
+                                                    }
+                                                    else if (_canManage && x.Id != _myId && _confirmOffId == x.Id)
+                                                    {
+                                                        <button class="btn btn-danger btn-sm" @onclick="() => ToggleEmployee(x.Id)"><i class="ti @Icons.UserDeactivate"></i> تأیید غیرفعال کردن</button>
+                                                        <button class="btn btn-secondary btn-sm" @onclick="() => _confirmOffId = null">انصراف</button>
+                                                    }
+                                                    else if (_canManage && x.Id != _myId)
+                                                    {
+                                                        <button class="btn btn-danger btn-sm" @onclick="() => _confirmOffId = x.Id" title="غیرفعال کردن"><i class="ti @Icons.UserDeactivate"></i></button>
+                                                    }
+                                                    @if(!x.IsAdmin){
                                                         <a class="btn btn-secondary btn-sm" href="/admin/positions?employee=@x.Id"><i
                                                             class="ti @Icons.PositionTree"></i> سمت‌ها</a>
                                                         }
@@ -217,6 +231,7 @@
     // State of the page: what the person may do (manage users, set passwords), the current page of users,
     // and the values typed in the add/edit form.
     private bool _canManage, _canSetPassword;
+    private Guid? _myId, _confirmOffId;   // the signed-in person, and the row waiting for the second "deactivate" click
     private List<AdminQueryService.EmployeePageRow> _employees = [];
     private Guid? _editingId, _organizationId;
     private string _code = "", _username = "", _fullName = "", _password = "", _organizationName = "";
@@ -247,7 +262,7 @@
         AdminQueries.SearchPositionsAsync(search, null, null, ct);
 
     // On opening: find out what the person may do, then load the first page.
-    protected override async Task OnInitializedAsync() { _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersManage); _canSetPassword = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersPasswordSet);  _policy = await PolicyService.GetAsync(); await LoadAsync(); }
+    protected override async Task OnInitializedAsync() { var principal = (await AuthStateProvider.GetAuthenticationStateAsync()).User; _myId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var myId) ? myId : null; _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersManage); _canSetPassword = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersPasswordSet);  _policy = await PolicyService.GetAsync(); await LoadAsync(); }
     // Load one page of users for the applied filters, plus the total numbers of active users and administrators shown in the header.
     private async Task LoadAsync()
     {
@@ -345,7 +360,9 @@ DbFactory.CreateDbContextAsync();
         Employee employee; var wasAdmin = false; if (_editingId is Guid id)
         {
             employee = await
-db.Employees.SingleAsync(x => x.Id == id); wasAdmin = employee.IsAdmin; employee.ChangeCode(code); employee.SetFullName(_fullName);
+db.Employees.SingleAsync(x => x.Id == id); wasAdmin = employee.IsAdmin;
+            if (OwnAccountRule.Refusal(_myId, id, false, wasAdmin && !_isAdmin) is { } refusal) { AppState.AddToast(refusal, ToastLevel.Error); return; }
+            employee.ChangeCode(code); employee.SetFullName(_fullName);
             employee.ChangeOrganization(_organizationId.Value); employee.SetAdmin(_isAdmin); if
             (!string.IsNullOrWhiteSpace(_password)) employee.SetPasswordHash(PasswordHasher.HashPassword(employee, _password)); if
             (!wasAdmin && _isAdmin)
@@ -377,9 +394,11 @@ ToastLevel.Success); CancelEdit(); await LoadAsync();
     // and they can no longer use the portal (an open session is ended). Nothing is deleted.
     private async Task ToggleEmployee(Guid id)
     { if (!_canManage) return;
+        _confirmOffId = null;
         await using var db = await DbFactory.CreateDbContextAsync(); var employee = await
 db.Employees.SingleAsync(x => x.Id == id); if (employee.IsActive)
         {
+            if (OwnAccountRule.Refusal(_myId, id, true, false) is { } refusal) { AppState.AddToast(refusal, ToastLevel.Error); return; }
             var activeAssignments = await
 db.EmployeePositions.Where(x => x.EmployeeId == id && x.EndedAt == null).ToListAsync(); foreach (var assignment in
 activeAssignments) assignment.End(); employee.Deactivate(); employee.SetLastActivePosition(null);

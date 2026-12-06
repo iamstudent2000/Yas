@@ -276,7 +276,7 @@
     // Confirm button: save the movement in the stock log as the signed-in person, then clear the form and reload.
     private async Task RecordAsync()
     {
-        if (_busy) return;
+        if (!_canManage || _busy) return;   // nothing is recorded without the manage permission
         if (_formItemId is null) { AppState.AddToast("کالا را انتخاب کنید.", ToastLevel.Error); return; }
         if (!StoreNumber.TryParse(_formQuantity, out var quantity) || quantity == 0) { AppState.AddToast("مقدار را به صورت عدد (غیر صفر) وارد کنید.", ToastLevel.Error); return; }
         _busy = true;
