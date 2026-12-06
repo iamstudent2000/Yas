@@ -45,10 +45,8 @@ public sealed class GuideProvider(IDbContextFactory<ApplicationDbContext> dbFact
         try
         {
             await using var db = await dbFactory.CreateDbContextAsync(ct);
-            // Load the guide, then show it only if the reader is allowed: full preview rights, a normal reader of its
-            // visibility level, or its own author.
             var guide = await db.UserGuides.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
-            return guide is not null && (canPreviewAll || guide.IsReadableBy(signedIn) || guide.IsOwnedBy(authorId)) ? guide : null;
+            return guide is not null && await MaySeeAsync(db, guide, signedIn, canPreviewAll, authorId, ct) ? guide : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -85,13 +83,22 @@ public sealed class GuideProvider(IDbContextFactory<ApplicationDbContext> dbFact
             var file = await db.UserGuideAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
             if (file is null) return null;
             var guide = await db.UserGuides.AsNoTracking().SingleOrDefaultAsync(x => x.Id == file.GuideId, ct);
-            return guide is not null && (canPreviewAll || guide.IsReadableBy(signedIn) || guide.IsOwnedBy(authorId)) ? file : null;
+            return guide is not null && await MaySeeAsync(db, guide, signedIn, canPreviewAll, authorId, ct) ? file : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Could not read a user guide file.");
             return null;
         }
+    }
+
+    // Who may open one guide and its files: full preview rights or its own author always; a normal reader only when the guide
+    // is on, is meant for them, and its group (if it has one) is not switched off, the same as in the list.
+    private static async Task<bool> MaySeeAsync(ApplicationDbContext db, UserGuide guide, bool signedIn, bool canPreviewAll, Guid? authorId, CancellationToken ct)
+    {
+        if (canPreviewAll || guide.IsOwnedBy(authorId)) return true;
+        if (!guide.IsReadableBy(signedIn)) return false;
+        return guide.GroupId is not Guid groupId || !await db.UserGuideGroups.AnyAsync(x => x.Id == groupId && !x.IsActive, ct);
     }
 }
 

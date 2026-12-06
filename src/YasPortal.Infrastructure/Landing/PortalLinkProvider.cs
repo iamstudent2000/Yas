@@ -26,4 +26,19 @@ public sealed class PortalLinkProvider(IDbContextFactory<ApplicationDbContext> d
             return LinkTree.Build([], []);
         }
     }
+
+    /// <summary>
+    /// The uploaded file of a link, or null when there is none or the home page does not show the link
+    /// (the link is off, or a group above it is off).
+    /// </summary>
+    public async Task<PortalLinkFile?> GetFileAsync(Guid linkId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var link = await db.PortalLinks.AsNoTracking().SingleOrDefaultAsync(x => x.Id == linkId, ct);
+        if (link is null) return null;
+        var groups = await db.LinkGroups.AsNoTracking().ToListAsync(ct);
+        // Ask the same builder the home page uses, with only this link: if it keeps the link, its file may be downloaded.
+        if (LinkTree.Build(groups, [link]).TotalLinks == 0) return null;
+        return await db.PortalLinkFiles.AsNoTracking().SingleOrDefaultAsync(x => x.LinkId == linkId, ct);
+    }
 }
