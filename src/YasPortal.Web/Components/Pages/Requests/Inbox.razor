@@ -651,13 +651,17 @@
             }
 
             var labels = new Dictionary<Guid, string>();
+            var revisions = new Dictionary<Guid, int>(); // the version of each request as this page showed it
             foreach (var i in _items)
+            {
                 labels.TryAdd(i.Request.Id, WorkflowFieldCatalog.GetDisplayName(i.Request.WorkflowType));
+                revisions.TryAdd(i.Request.Id, i.Request.Revision);
+            }
             var report = new List<string>();
             foreach (var id in _bulkSelected.ToList())
             {
                 var label = (labels.TryGetValue(id, out var type) ? type : "درخواست") + " #" + id.ToString("N")[..8];
-                var (ok, message) = await DecideOneAsync(id, action, employeeId, positionId, comment.Length == 0 ? null : comment);
+                var (ok, message) = await DecideOneAsync(id, action, employeeId, positionId, comment.Length == 0 ? null : comment, revisions.TryGetValue(id, out var rev) ? rev : null);
                 report.Add(ok ? $"✔ {label}" : $"✘ {label}: {message}");
             }
 
@@ -681,12 +685,13 @@
     }
 
     /// <summary>One request of a bulk decision. The decision itself is saved by the workflow service; requests whose step needs a form part filled in are skipped.</summary>
-    private async Task<(bool Ok, string Message)> DecideOneAsync(Guid requestId, WorkflowAction action, Guid employeeId, Guid positionId, string? comment)
+    private async Task<(bool Ok, string Message)> DecideOneAsync(Guid requestId, WorkflowAction action, Guid employeeId, Guid positionId, string? comment, int? seenRevision)
     {
         try
         {
             // No form values are passed here, so a step with a form part is refused by the service.
-            var result = await Workflows.DecideAsync(requestId, action, employeeId, positionId, comment);
+            // The version the page showed is passed too, so a request changed since then is refused.
+            var result = await Workflows.DecideAsync(requestId, action, employeeId, positionId, comment, seenRevision: seenRevision);
             return result.Outcome switch
             {
                 DecisionOutcome.Saved => (true, ""),
@@ -694,7 +699,7 @@
                 DecisionOutcome.NotYourStep => (false, "این مرحله دیگر به سمت شما ارجاع نشده است."),
                 DecisionOutcome.NeedsFormPart => (false, "این مرحله بخشی برای تکمیل دارد؛ آن را باز کنید و جداگانه تایید کنید."),
                 DecisionOutcome.NotDecidable => (false, "دیگر در وضعیتی نیست که بتوان درباره آن تصمیم گرفت."),
-                _ => (false, "هم‌زمان توسط شخص دیگری تغییر کرد."),
+                _ => (false, "پس از بارگذاری این صفحه تغییر کرد؛ صفحه را به‌روز کنید و دوباره بررسی کنید."),
             };
         }
         catch (Exception ex)
@@ -1028,11 +1033,12 @@
             }
 
             // The workflow service re-checks the request and the person's step, validates the form part, applies the decision
-            // and saves it together with the notifications. If somebody else decided in the meantime, nothing is overwritten.
+            // and saves it together with the notifications. If somebody else decided in the meantime, or the request changed since this page
+            // loaded (the Revision number is sent along), nothing is overwritten.
             // The form values are only sent when approving a step that owns a form part.
             var sendPart = action == WorkflowAction.Approve && WorkflowFieldCatalog.GetStepPart(item.Request.WorkflowType, item.CurrentStep.FillsPart) is not null;
             var result = await Workflows.DecideAsync(item.Request.Id, action, employeeId, positionId, GetComment(item.Request.Id),
-                sendPart ? GetPartValues(item) : null, GetReturnTarget(item.Request.Id));
+                sendPart ? GetPartValues(item) : null, GetReturnTarget(item.Request.Id), item.Request.Revision);
             switch (result.Outcome)
             {
                 case DecisionOutcome.NoLongerPending:
@@ -1056,7 +1062,7 @@
                     await LoadAsync();
                     return;
                 case DecisionOutcome.ChangedMeanwhile:
-                    AppState.AddToast("این درخواست هم‌زمان توسط شخص دیگری تغییر کرد و تصمیم شما ثبت نشد؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
+                    AppState.AddToast("این درخواست پس از بارگذاری صفحه تغییر کرد و تصمیم شما ثبت نشد؛ فهرست به‌روزرسانی شد.", ToastLevel.Info);
                     AppState.NotifyRequestBadgesChanged();
                     await LoadAsync();
                     return;
