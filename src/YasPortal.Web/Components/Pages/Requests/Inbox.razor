@@ -46,9 +46,10 @@
     }
     else
     {
-        <div class="inbox-tabs">
-            <button type="button" class="inbox-tab @(!_historyMode ? "is-active" : "")" @onclick="ShowPending"><i class="ti @Icons.Awaiting"></i> در انتظار من @(_pendingTotalCount > 0 ? $"({ToPersianDigits(_pendingTotalCount.ToString())})" : "")</button>
-            <button type="button" class="inbox-tab @(_historyMode ? "is-active" : "")" @onclick="ShowHistory"><i class="ti @Icons.History"></i> تاریخچه تصمیمات من</button>
+        @* Sub tabs in the shared style: the open tab is a solid button, the other is a plain one. *@
+        <div class="form-actions no-print">
+            <button type="button" class="btn @(!_historyMode ? "btn-primary" : "btn-secondary")" @onclick="ShowPending"><i class="ti @Icons.Awaiting"></i> در انتظار من @(_pendingTotalCount > 0 ? $"({ToPersianDigits(_pendingTotalCount.ToString())})" : "")</button>
+            <button type="button" class="btn @(_historyMode ? "btn-primary" : "btn-secondary")" @onclick="ShowHistory"><i class="ti @Icons.History"></i> تاریخچه تصمیمات من</button>
         </div>
 
         @* View 1: requests waiting for my decision (search form, bulk decision tools, and one card per request). *@
