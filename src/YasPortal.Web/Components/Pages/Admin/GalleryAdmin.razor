@@ -517,7 +517,7 @@
                     if (bytes is null) return;
                     image.ReplaceFile(_files[0].Name, bytes.Length);
                     var row = await db.GalleryImageFiles.SingleAsync(x => x.ImageId == id);
-                    row.Replace(bytes, GalleryThumbnail.TryMake(bytes));
+                    row.Replace(bytes, await GalleryThumbnail.TryMakeAsync(bytes));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast("تصویر ذخیره شد.", ToastLevel.Success);
@@ -536,7 +536,7 @@
                     if (bytes is null) return;
                     var image = new GalleryImage(_files.Count == 1 ? _title : null, _files.Count == 1 ? _caption : null, order++, file.Name, bytes.Length, _groupId);
                     db.GalleryImages.Add(image);
-                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes, GalleryThumbnail.TryMake(bytes)));
+                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes, await GalleryThumbnail.TryMakeAsync(bytes)));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast(_files.Count == 1 ? "تصویر اضافه شد." : _files.Count + " تصویر اضافه شد.", ToastLevel.Success);

@@ -14,6 +14,9 @@ public static class GalleryThumbnail
     /// <summary>The longest side of the small copy, in pixels.</summary>
     public const int MaxSide = 400;
 
+    /// <summary>The same as <see cref="TryMake"/>, but done on a background thread so the page does not freeze while a big picture is shrunk.</summary>
+    public static Task<byte[]?> TryMakeAsync(byte[] content) => Task.Run(() => TryMake(content));
+
     /// <summary>Returns the small copy as JPEG bytes (never larger than the original size), or null when none could be made.</summary>
     public static byte[]? TryMake(byte[] content)
     {
@@ -22,7 +25,8 @@ public static class GalleryThumbnail
         try
         {
             using var input = new MemoryStream(content);
-            using var source = Image.FromStream(input);
+            // The two false values skip extra checks of the picture data, which makes opening a big picture faster.
+            using var source = Image.FromStream(input, useEmbeddedColorManagement: false, validateImageData: false);
             // Shrink to fit the limit, keep the shape, and never enlarge a picture that is already small.
             var scale = Math.Min(1.0, (double)MaxSide / Math.Max(source.Width, source.Height));
             var width = Math.Max(1, (int)Math.Round(source.Width * scale));
@@ -32,7 +36,9 @@ public static class GalleryThumbnail
             {
                 // A white background, because JPEG has no see-through areas.
                 canvas.Clear(Color.White);
-                canvas.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                // Bilinear is much faster than bicubic for shrinking and looks the same at this size.
+                canvas.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                canvas.CompositingQuality = CompositingQuality.HighSpeed;
                 canvas.DrawImage(source, 0, 0, width, height);
             }
             using var output = new MemoryStream();
