@@ -64,7 +64,7 @@
         {
             var expanded = _expandedId == request.Id;
             <div class="request-card @(expanded ? "is-expanded" : "")">
-                <div class="request-card-header is-clickable" @onclick="() => Toggle(request.Id)">
+                <div class="request-card-header is-clickable" role="button" tabindex="0" @onclick="() => Toggle(request.Id)" @onkeydown="async e => { if (e.Key is "Enter" or " ") await Toggle(request.Id); }">
                     <span class="request-card-icon"><i class="ti @WorkflowDisplay.IconFor(request.WorkflowType)"></i></span>
                     <span class="request-card-title">
                         <strong>@WorkflowFieldCatalog.GetDisplayName(request.WorkflowType)</strong>

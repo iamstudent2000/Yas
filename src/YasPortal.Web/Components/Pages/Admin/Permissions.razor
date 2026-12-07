@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @page "/admin/permissions"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
@@ -117,7 +118,7 @@
                                                 var collapsed = _collapsedAreas.Contains(area.Key) && string.IsNullOrWhiteSpace(_search);
                                                 @* Permissions are grouped by area (for example requests, reports, store); each area can be collapsed. *@
                                                 <section class="permission-section @(collapsed ? "collapsed" : "")">
-                                                    <div class="permission-section-heading" @onclick="() => ToggleArea(area.Key)">
+                                                    <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleArea(area.Key)" @onkeydown="e => { if (e.Key is "Enter" or " ") ToggleArea(area.Key); }">
                                                         <div><i class="ti @Icons.Folder"></i><strong>@area.Key</strong></div>
                                                         <span class="badge badge-muted">@area.Count() مجوز</span>
                                                         <i class="ti @Icons.ChevronDown chevron"></i>
@@ -358,9 +359,7 @@
         if (_usage is null) return [];
         var q = _directSearch.Trim();
         if (q.Length == 0) return _usage.DirectAssignments.ToList();
-        return _usage.DirectAssignments.Where(x => x.EmployeeName.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-            || x.Username.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-            || (x.PositionName?.Contains(q, StringComparison.CurrentCultureIgnoreCase) ?? false)).ToList();
+        return _usage.DirectAssignments.Where(x => PhoneBookText.ContainsAllWords(string.Join(' ', x.EmployeeName, x.Username, x.PositionName), q)).ToList();
     }
 
     private List<AdminQueryService.GroupPermissionUsage> FilteredGroups()
@@ -368,8 +367,7 @@
         if (_usage is null) return [];
         var q = _groupsSearch.Trim();
         if (q.Length == 0) return _usage.Groups.ToList();
-        return _usage.Groups.Where(x => x.GroupName.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-            || (x.Description?.Contains(q, StringComparison.CurrentCultureIgnoreCase) ?? false)).ToList();
+        return _usage.Groups.Where(x => PhoneBookText.ContainsAllWords(string.Join(' ', x.GroupName, x.Description), q)).ToList();
     }
 
     private static List<T> PageOf<T>(List<T> items, int page) => items.Skip((page - 1) * UsagePageSize).Take(UsagePageSize).ToList();

@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @* Pick-list widget for a FIXED list of choices (for example a status list). It looks and behaves like the database-backed *@
 @* picker (ServerSearchableGuidSelect) so every filter box in the portal feels the same. *@
 @using Microsoft.AspNetCore.Components.Web
@@ -92,7 +93,7 @@
         {
             var term = _search.Trim();
             return Options
-                .Where(o => term.Length == 0 || o.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+                .Where(o => PhoneBookText.ContainsAllWords(o.Text, term))
                 .ToList();
         }
     }

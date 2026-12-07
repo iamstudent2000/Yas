@@ -113,7 +113,7 @@
                                     _permissions.GroupBy(x => PermissionArea(x.Code)).OrderBy(x => x.Key)){
                                         var collapsed = _collapsedAreas.Contains(area.Key);
                                         <section class="permission-section @(collapsed ? "collapsed" : "")">
-                                            <div class="permission-section-heading" @onclick="() => ToggleArea(area.Key)">
+                                            <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleArea(area.Key)" @onkeydown="e => { if (e.Key is "Enter" or " ") ToggleArea(area.Key); }">
                                                 <div><i class="ti @Icons.Folder"></i><strong>@area.Key</strong></div><span
                                                 class="badge badge-muted">@area.Count() مجوز</span><i class="ti @Icons.ChevronDown chevron"></i>
                                             </div>

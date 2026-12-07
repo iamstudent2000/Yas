@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @page "/delegations"
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
@@ -186,7 +187,7 @@
     /// <summary>Applies the position-name search and the status choice in SQL; the status rules mirror <see cref="PositionDelegation.StatusOn"/>.</summary>
     private static IQueryable<PositionDelegation> ApplyFilter(IQueryable<PositionDelegation> query, ApplicationDbContext db, DelegationFilterBar.FilterState filter)
     {
-        var search = filter.AppliedSearch;
+        var search = PhoneBookText.ForDatabase(filter.AppliedSearch);
         if (search.Length > 0)
             query = query.Where(d => db.Positions.Any(p => (p.Id == d.PositionId || p.Id == d.DelegatePositionId) && p.Name.Contains(search)));
 

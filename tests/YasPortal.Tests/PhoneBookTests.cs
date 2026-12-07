@@ -257,4 +257,14 @@ public sealed class PhoneBookTests
         var result = tree.Filter("علی").Restrict(finance.Id, true);
         Assert.Equal([ali.Id], result.Groups.Single().Contacts.Select(c => c.Id).ToArray());
     }
+
+    [Fact]
+    public void Database_search_text_only_makes_the_look_alike_letters_uniform()
+    {
+        // Arabic ي and ك become the Persian ی and ک, so a search typed on an Arabic keyboard finds Persian text.
+        Assert.Equal("علی کریمی", PhoneBookText.ForDatabase("علي كريمي"));
+        // Digits and half-spaces stay as typed, because the database holds them as saved.
+        Assert.Equal("کد ۱۲ و 34 می‌خواهم", PhoneBookText.ForDatabase("کد ۱۲ و 34 می‌خواهم"));
+        Assert.Equal("", PhoneBookText.ForDatabase(null));
+    }
 }

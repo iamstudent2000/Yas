@@ -1,3 +1,4 @@
+using YasPortal.Domain.PhoneBook;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Application.Authorization;
 using YasPortal.Domain.Auditing;
@@ -215,7 +216,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
             return ([], 0);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = Recipients(db, audience, senderId, applyExclusions: false);
-        var text = (search ?? string.Empty).Trim();
+        var text = PhoneBookText.ForDatabase(search).Trim();
         if (text.Length > 0)
             query = query.Where(e => e.FullName.Contains(text) || e.Username.Contains(text) || e.Code.Contains(text));
         var total = await query.CountAsync(ct);
@@ -517,7 +518,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
         if (filter.To is DateTime to) { var end = LocalDayStartUtc(to.AddDays(1)); query = query.Where(x => x.CreatedAtUtc < end); }
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var text = filter.Search.Trim();
+            var text = PhoneBookText.ForDatabase(filter.Search).Trim();
             query = query.Where(x => x.Message.Contains(text) || x.RequestType.Contains(text));
         }
         return query;

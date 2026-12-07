@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @page "/admin/organizations"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
@@ -201,7 +202,7 @@
                             {
                                 var collapsed = _collapsedOrgGroups.Contains(group.Key);
                                 <section class="permission-section @(collapsed ? "collapsed" : "")">
-                                    <div class="permission-section-heading" @onclick="() => ToggleOrgGroup(group.Key)">
+                                    <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleOrgGroup(group.Key)" @onkeydown="e => { if (e.Key is "Enter" or " ") ToggleOrgGroup(group.Key); }">
                                         <div><i class="ti @Icons.Organization"></i><strong>@group.Key</strong></div><span
                                             class="badge badge-muted">@group.Count() نفر</span><i class="ti @Icons.ChevronDown chevron"></i>
                                     </div>
@@ -335,10 +336,7 @@ ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     {
         var q = _employeeSearch.Trim();
         if (q.Length == 0) { _orgAssignVisibleIds = null; _orgAssignMatchCount = 0; return; }
-        var matches = _allEmployees.Where(x => x.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
-            || x.Username.Contains(q, StringComparison.OrdinalIgnoreCase)
-            || x.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
-            || (x.OrganizationName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+        var matches = _allEmployees.Where(x => PhoneBookText.ContainsAllWords(string.Join(' ', x.FullName, x.Username, x.Code, x.OrganizationName), q)).ToList();
         _orgAssignMatchCount = matches.Count;
         _orgAssignVisibleIds = matches.Select(x => x.Id).ToHashSet();
         foreach (var key in matches.Select(x => string.IsNullOrWhiteSpace(x.OrganizationName) ? "بدون سازمان" : x.OrganizationName!).Distinct())

@@ -73,7 +73,7 @@
                 @* One selectable card per request type this administrator is allowed to create for others. *@
                 @foreach (var type in _allowedTypes)
                 {
-                    <div class="request-type-card @(type == _selectedType ? "is-selected" : "")" @onclick="() => SelectType(type)">
+                    <div class="request-type-card @(type == _selectedType ? "is-selected" : "")" role="button" tabindex="0" @onclick="() => SelectType(type)" @onkeydown="e => { if (e.Key is "Enter" or " ") SelectType(type); }">
                         <span class="request-type-card-icon"><i class="ti @WorkflowDisplay.IconFor(type)"></i></span>
                         <span>@WorkflowFieldCatalog.GetDisplayName(type)</span>
                     </div>

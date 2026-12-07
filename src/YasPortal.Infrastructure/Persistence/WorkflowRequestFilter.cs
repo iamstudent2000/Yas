@@ -1,3 +1,4 @@
+using YasPortal.Domain.PhoneBook;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Workflows;
@@ -137,7 +138,7 @@ public sealed class WorkflowRequestFilter
         if (!string.IsNullOrWhiteSpace(Text))
         {
             // Field values are stored as JSON with non-ASCII characters escaped (\u0645…), so match the escaped form as well as the plain one.
-            var raw = Text.Trim();
+            var raw = PhoneBookText.ForDatabase(Text).Trim();
             var escaped = JsonSerializer.Serialize(raw)[1..^1];
             query = query.Where(x => x.FieldValuesJson.Contains(raw) || x.FieldValuesJson.Contains(escaped));
         }
@@ -160,7 +161,7 @@ public sealed class WorkflowRequestFilter
         // Requester name is part of the full name found through the requester's employee record.
         if (!string.IsNullOrWhiteSpace(RequesterName))
         {
-            var name = RequesterName.Trim();
+            var name = PhoneBookText.ForDatabase(RequesterName).Trim();
             query = query.Where(x => db.Employees.Any(e => e.Id == x.RequesterEmployeeId && e.FullName.Contains(name)));
         }
         if (!string.IsNullOrWhiteSpace(StepName))

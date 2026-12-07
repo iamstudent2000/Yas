@@ -1,3 +1,4 @@
+using YasPortal.Domain.PhoneBook;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Store;
 using YasPortal.Infrastructure.Persistence;
@@ -221,7 +222,7 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (f.CategoryId is Guid cid) q = q.Where(x => x.CategoryId == cid);
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
-            var s = f.Search.Trim();
+            var s = PhoneBookText.ForDatabase(f.Search).Trim();
             q = q.Where(x => x.Name.Contains(s) || x.Code.Contains(s));
         }
         if (f.InStock is true) q = q.Where(x => x.Stock > 0);
@@ -413,7 +414,7 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (toUtcExclusive is DateTime t) q = q.Where(x => x.m.CreatedAtUtc < t);
         if (!string.IsNullOrWhiteSpace(text))
         {
-            var s = text.Trim();
+            var s = PhoneBookText.ForDatabase(text).Trim();
             q = q.Where(x => (x.m.Reference != null && x.m.Reference.Contains(s)) || (x.m.Note != null && x.m.Note.Contains(s)));
         }
         var total = await q.CountAsync(ct);
