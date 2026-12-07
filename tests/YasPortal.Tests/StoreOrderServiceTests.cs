@@ -137,7 +137,8 @@ public sealed class StoreOrderServiceTests
         var future = await AddItemAsync("W-1", stock: 5, opens: Today.AddDays(5));
         var past = await AddItemAsync("W-2", stock: 5, closes: Today.AddDays(-5));
         var open = await AddItemAsync("W-3", stock: 5, opens: Today.AddDays(-5), closes: Today.AddDays(5));
-        var lottery = await AddItemAsync("W-4", stock: 5, lottery: true);
+        // a lottery item must have an end date for its request period
+        var lottery = await AddItemAsync("W-4", stock: 5, closes: Today.AddDays(5), lottery: true);
 
         Assert.NotNull(await ProblemAsync(future, 1));
         Assert.NotNull(await ProblemAsync(past, 1));
