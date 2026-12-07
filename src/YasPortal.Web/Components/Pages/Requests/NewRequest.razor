@@ -54,7 +54,7 @@
             <div class="request-type-grid">
                 @foreach (var type in WorkflowFieldCatalog.CreatableTypes)
                 {
-                    <div class="request-type-card @(type == _selectedType ? "is-selected" : "")" role="button" tabindex="0" @onclick="() => SelectType(type)" @onkeydown="e => { if (e.Key is "Enter" or " ") SelectType(type); }">
+                    <div class="request-type-card @(type == _selectedType ? "is-selected" : "")" role="button" tabindex="0" @onclick="() => SelectType(type)" @onkeydown="e => { if (KeyPress.Activates(e)) SelectType(type); }">
                         <span class="request-type-card-icon"><i class="ti @WorkflowDisplay.IconFor(type)"></i></span>
                         <span>@WorkflowFieldCatalog.GetDisplayName(type)</span>
                     </div>

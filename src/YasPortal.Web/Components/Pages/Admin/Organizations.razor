@@ -202,7 +202,7 @@
                             {
                                 var collapsed = _collapsedOrgGroups.Contains(group.Key);
                                 <section class="permission-section @(collapsed ? "collapsed" : "")">
-                                    <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleOrgGroup(group.Key)" @onkeydown="e => { if (e.Key is "Enter" or " ") ToggleOrgGroup(group.Key); }">
+                                    <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleOrgGroup(group.Key)" @onkeydown="e => { if (KeyPress.Activates(e)) ToggleOrgGroup(group.Key); }">
                                         <div><i class="ti @Icons.Organization"></i><strong>@group.Key</strong></div><span
                                             class="badge badge-muted">@group.Count() نفر</span><i class="ti @Icons.ChevronDown chevron"></i>
                                     </div>

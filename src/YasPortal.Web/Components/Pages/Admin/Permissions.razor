@@ -118,7 +118,7 @@
                                                 var collapsed = _collapsedAreas.Contains(area.Key) && string.IsNullOrWhiteSpace(_search);
                                                 @* Permissions are grouped by area (for example requests, reports, store); each area can be collapsed. *@
                                                 <section class="permission-section @(collapsed ? "collapsed" : "")">
-                                                    <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleArea(area.Key)" @onkeydown="e => { if (e.Key is "Enter" or " ") ToggleArea(area.Key); }">
+                                                    <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleArea(area.Key)" @onkeydown="e => { if (KeyPress.Activates(e)) ToggleArea(area.Key); }">
                                                         <div><i class="ti @Icons.Folder"></i><strong>@area.Key</strong></div>
                                                         <span class="badge badge-muted">@area.Count() مجوز</span>
                                                         <i class="ti @Icons.ChevronDown chevron"></i>

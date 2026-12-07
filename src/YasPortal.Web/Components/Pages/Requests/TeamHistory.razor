@@ -202,7 +202,7 @@
                 {
                     var expanded = _expandedDecisionId == item.Decision.Id;
                     <div class="request-card @(expanded ? "is-expanded" : "")">
-                        <div class="request-card-header is-clickable" role="button" tabindex="0" @onclick="() => _expandedDecisionId = expanded ? null : item.Decision.Id" @onkeydown="e => { if (e.Key is "Enter" or " ") _expandedDecisionId = expanded ? null : item.Decision.Id; }">
+                        <div class="request-card-header is-clickable" role="button" tabindex="0" @onclick="() => _expandedDecisionId = expanded ? null : item.Decision.Id" @onkeydown="e => { if (KeyPress.Activates(e)) _expandedDecisionId = expanded ? null : item.Decision.Id; }">
                             <span class="request-card-icon"><i class="ti @WorkflowDisplay.IconFor(item.Request.WorkflowType)"></i></span>
                             <span class="request-card-title">
                                 <strong>@WorkflowFieldCatalog.GetDisplayName(item.Request.WorkflowType)</strong>
