@@ -226,7 +226,7 @@
                         @foreach (var image in ListPaging.Slice(sorted, _page, _pageSize))
                         {
                             <tr>
-                                <td><img class="gallery-admin-thumb" src="@GalleryImage.UrlFor(image.Id, image.Version)" alt="" loading="lazy" /></td>
+                                <td><img class="gallery-admin-thumb" src="@GalleryImage.ThumbUrlFor(image.Id, image.Version)" alt="" loading="lazy" /></td>
                                 <td>@image.SortOrder</td>
                                 <td><strong>@image.Title</strong>@if (image.Caption is not null) { <div class="muted">@image.Caption</div> }</td>
                                 <td>@if (image.GroupId is not null) { <span class="badge badge-info">@GroupLabel(image.GroupId)</span> } else { <span class="muted">—</span> }</td>
@@ -517,7 +517,7 @@
                     if (bytes is null) return;
                     image.ReplaceFile(_files[0].Name, bytes.Length);
                     var row = await db.GalleryImageFiles.SingleAsync(x => x.ImageId == id);
-                    row.Replace(bytes);
+                    row.Replace(bytes, GalleryThumbnail.TryMake(bytes));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast("تصویر ذخیره شد.", ToastLevel.Success);
@@ -536,7 +536,7 @@
                     if (bytes is null) return;
                     var image = new GalleryImage(_files.Count == 1 ? _title : null, _files.Count == 1 ? _caption : null, order++, file.Name, bytes.Length, _groupId);
                     db.GalleryImages.Add(image);
-                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes));
+                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes, GalleryThumbnail.TryMake(bytes)));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast(_files.Count == 1 ? "تصویر اضافه شد." : _files.Count + " تصویر اضافه شد.", ToastLevel.Success);
