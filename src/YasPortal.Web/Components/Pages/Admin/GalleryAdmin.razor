@@ -541,9 +541,17 @@
                 await db.SaveChangesAsync();
                 AppState.AddToast(_files.Count == 1 ? "تصویر اضافه شد." : _files.Count + " تصویر اضافه شد.", ToastLevel.Success);
             }
+            var added = _editingId is null;   // true when new pictures were uploaded (not an edit)
             _tab = "list";   // back to the list to see the result
             ResetForm();
             await LoadAsync();
+            if (added)
+            {
+                // New pictures go to the end of the order, so show the list without filters, in its normal order, on the last page, where they are.
+                ClearFilters();
+                (_sortBy, _sortDesc) = (null, false);
+                _page = Math.Max(1, (_images.Count + _pageSize - 1) / _pageSize);
+            }
         }
         catch (ArgumentException ex)
         {
