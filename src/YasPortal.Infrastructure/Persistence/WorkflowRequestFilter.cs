@@ -138,9 +138,13 @@ public sealed class WorkflowRequestFilter
         if (!string.IsNullOrWhiteSpace(Text))
         {
             // Field values are stored as JSON with non-ASCII characters escaped (\u0645…), so match the escaped form as well as the plain one.
+            // Digits may be stored as Latin or as Persian digits, so both forms are searched (each plain and escaped).
             var raw = PhoneBookText.ForDatabase(Text).Trim();
+            var rawPersian = PhoneBookText.ForDatabasePersian(Text).Trim();
             var escaped = JsonSerializer.Serialize(raw)[1..^1];
-            query = query.Where(x => x.FieldValuesJson.Contains(raw) || x.FieldValuesJson.Contains(escaped));
+            var escapedPersian = JsonSerializer.Serialize(rawPersian)[1..^1];
+            query = query.Where(x => x.FieldValuesJson.Contains(raw) || x.FieldValuesJson.Contains(escaped)
+                || x.FieldValuesJson.Contains(rawPersian) || x.FieldValuesJson.Contains(escapedPersian));
         }
         if (RequesterPositionId is Guid positionId)
             query = query.Where(x => x.RequesterPositionId == positionId);
@@ -161,8 +165,8 @@ public sealed class WorkflowRequestFilter
         // Requester name is part of the full name found through the requester's employee record.
         if (!string.IsNullOrWhiteSpace(RequesterName))
         {
-            var name = PhoneBookText.ForDatabase(RequesterName).Trim();
-            query = query.Where(x => db.Employees.Any(e => e.Id == x.RequesterEmployeeId && e.FullName.Contains(name)));
+            var name = PhoneBookText.ForDatabase(RequesterName).Trim(); var name2 = PhoneBookText.ForDatabasePersian(RequesterName).Trim();
+            query = query.Where(x => db.Employees.Any(e => e.Id == x.RequesterEmployeeId && (e.FullName.Contains(name) || e.FullName.Contains(name2))));
         }
         if (!string.IsNullOrWhiteSpace(StepName))
         {

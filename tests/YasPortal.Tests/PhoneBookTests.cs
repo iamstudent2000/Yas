@@ -259,12 +259,13 @@ public sealed class PhoneBookTests
     }
 
     [Fact]
-    public void Database_search_text_only_makes_the_look_alike_letters_uniform()
+    public void Database_search_text_makes_letters_uniform_and_writes_digits_in_one_form()
     {
         // Arabic ي and ك become the Persian ی and ک, so a search typed on an Arabic keyboard finds Persian text.
         Assert.Equal("علی کریمی", PhoneBookText.ForDatabase("علي كريمي"));
-        // Digits and half-spaces stay as typed, because the database holds them as saved.
-        Assert.Equal("کد ۱۲ و 34 می‌خواهم", PhoneBookText.ForDatabase("کد ۱۲ و 34 می‌خواهم"));
+        // Digits of every kind become Latin digits for one search and Persian digits for the other; half-spaces stay as typed.
+        Assert.Equal("کد 12 و 34 می‌خواهم", PhoneBookText.ForDatabase("کد ۱۲ و ٣٤ می‌خواهم"));
+        Assert.Equal("کد ۱۲ و ۳۴ می‌خواهم", PhoneBookText.ForDatabasePersian("کد 12 و ٣٤ می‌خواهم"));
         Assert.Equal("", PhoneBookText.ForDatabase(null));
     }
 }

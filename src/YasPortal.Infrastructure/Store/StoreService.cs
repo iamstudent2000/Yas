@@ -222,8 +222,8 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (f.CategoryId is Guid cid) q = q.Where(x => x.CategoryId == cid);
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
-            var s = PhoneBookText.ForDatabase(f.Search).Trim();
-            q = q.Where(x => x.Name.Contains(s) || x.Code.Contains(s));
+            var s = PhoneBookText.ForDatabase(f.Search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(f.Search).Trim();
+            q = q.Where(x => (x.Name.Contains(s) || x.Name.Contains(s2)) || (x.Code.Contains(s) || x.Code.Contains(s2)));
         }
         if (f.InStock is true) q = q.Where(x => x.Stock > 0);
         else if (f.InStock is false) q = q.Where(x => x.Stock <= 0);
@@ -414,8 +414,8 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (toUtcExclusive is DateTime t) q = q.Where(x => x.m.CreatedAtUtc < t);
         if (!string.IsNullOrWhiteSpace(text))
         {
-            var s = PhoneBookText.ForDatabase(text).Trim();
-            q = q.Where(x => (x.m.Reference != null && x.m.Reference.Contains(s)) || (x.m.Note != null && x.m.Note.Contains(s)));
+            var s = PhoneBookText.ForDatabase(text).Trim(); var s2 = PhoneBookText.ForDatabasePersian(text).Trim();
+            q = q.Where(x => (x.m.Reference != null && (x.m.Reference.Contains(s) || x.m.Reference.Contains(s2))) || (x.m.Note != null && (x.m.Note.Contains(s) || x.m.Note.Contains(s2))));
         }
         var total = await q.CountAsync(ct);
         // Default (and tie-break): newest first.

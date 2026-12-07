@@ -187,9 +187,10 @@
     /// <summary>Applies the position-name search and the status choice in SQL; the status rules mirror <see cref="PositionDelegation.StatusOn"/>.</summary>
     private static IQueryable<PositionDelegation> ApplyFilter(IQueryable<PositionDelegation> query, ApplicationDbContext db, DelegationFilterBar.FilterState filter)
     {
-        var search = PhoneBookText.ForDatabase(filter.AppliedSearch);
+        var search = PhoneBookText.ForDatabase(filter.AppliedSearch).Trim();
+        var searchPersian = PhoneBookText.ForDatabasePersian(filter.AppliedSearch).Trim();
         if (search.Length > 0)
-            query = query.Where(d => db.Positions.Any(p => (p.Id == d.PositionId || p.Id == d.DelegatePositionId) && p.Name.Contains(search)));
+            query = query.Where(d => db.Positions.Any(p => (p.Id == d.PositionId || p.Id == d.DelegatePositionId) && (p.Name.Contains(search) || p.Name.Contains(searchPersian))));
 
         var today = DateTime.Now.Date;
         return filter.AppliedStatus switch
