@@ -20,7 +20,8 @@ public static class GalleryThumbnail
     /// <summary>Returns the small copy as JPEG bytes (never larger than the original size), or null when none could be made.</summary>
     public static byte[]? TryMake(byte[] content)
     {
-        if (!OperatingSystem.IsWindows())
+        // The picture tools need Windows 7 or newer (version 6.1); the check also tells the compiler that the calls below are safe.
+        if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
             return null;
         try
         {
