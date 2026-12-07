@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @page "/admin/positions"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
@@ -227,7 +228,7 @@
 
         // Text search (name/code) and the occupied/vacant filter combine; ancestors of every match stay visible so the tree keeps its shape.
         var matches = _positions
-            .Where(x => q.Length == 0 || x.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || x.Code.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Where(x => PhoneBookText.ContainsAllWords(x.Name + " " + x.Code, q))
             .Where(x => _occupancyFilter == "" || (_occupancyFilter == "vacant" ? !x.IsOccupied : x.IsOccupied))
             .Where(x => _activeFilter == "" || (_activeFilter == "inactive" ? !x.IsActive : x.IsActive))
             .Where(x => _organizationFilterId is null || x.OrganizationId == _organizationFilterId)
@@ -277,7 +278,7 @@
     private bool PositionMatchesFilter(PositionRow x)
     {
         var q = _treeSearch.Trim();
-        return (q.Length == 0 || x.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || x.Code.Contains(q, StringComparison.OrdinalIgnoreCase))
+        return PhoneBookText.ContainsAllWords(x.Name + " " + x.Code, q)
             && (_occupancyFilter == "" || (_occupancyFilter == "vacant" ? !x.IsOccupied : x.IsOccupied))
             && (_activeFilter == "" || (_activeFilter == "inactive" ? !x.IsActive : x.IsActive))
             && (_organizationFilterId is null || x.OrganizationId == _organizationFilterId);

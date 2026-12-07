@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @page "/admin/links"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
@@ -447,10 +448,7 @@
         {
             var q = _search.Trim();
             var rows = _links.Where(x =>
-                (q.Length == 0 || x.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || x.Url.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || (x.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || GroupPath(x.GroupId).Contains(q, StringComparison.OrdinalIgnoreCase))
+                PhoneBookText.ContainsAllWords(string.Join(' ', x.Title, x.Url, x.Description, GroupPath(x.GroupId)), q)
                 && (_group is null || (_group == NoGroupKey ? x.GroupId is null : x.GroupId?.ToString() == _group))
                 && (_status is null || x.IsActive == (_status == "on")));
             return TableSort.Apply(rows, _sortBy, _sortDesc,

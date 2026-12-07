@@ -1,3 +1,4 @@
+@using YasPortal.Domain.PhoneBook
 @page "/admin/landing-slides"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Forms
@@ -229,9 +230,7 @@
         {
             var q = _search.Trim();
             var rows = _slides.Where(x =>
-                (q.Length == 0 || x.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) || x.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-                    || (x.LinkText?.Contains(q, StringComparison.CurrentCultureIgnoreCase) ?? false) || (x.LinkUrl?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (_files.TryGetValue(x.Id, out var f) && f.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)))
+                PhoneBookText.ContainsAllWords(string.Join(' ', x.Title, x.Text, x.LinkText, x.LinkUrl, _files.TryGetValue(x.Id, out var f) ? f.Name : ""), q)
                 && (_status is null || StatusOf(x).Text == _status));
             return TableSort.Apply(rows, _sortBy, _sortDesc,
                 ("order", x => x.SortOrder), ("title", x => x.Title), ("link", x => x.LinkUrl), ("file", x => _files.TryGetValue(x.Id, out var f) ? f.Name : null),

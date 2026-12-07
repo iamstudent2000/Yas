@@ -1,3 +1,4 @@
+using YasPortal.Domain.PhoneBook;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Application.Authorization;
 using YasPortal.Domain.Auditing;
@@ -215,9 +216,9 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
             return ([], 0);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = Recipients(db, audience, senderId, applyExclusions: false);
-        var text = (search ?? string.Empty).Trim();
+        var text = PhoneBookText.ForDatabase(search).Trim(); var text2 = PhoneBookText.ForDatabasePersian(search).Trim();
         if (text.Length > 0)
-            query = query.Where(e => e.FullName.Contains(text) || e.Username.Contains(text) || e.Code.Contains(text));
+            query = query.Where(e => (e.FullName.Contains(text) || e.FullName.Contains(text2)) || (e.Username.Contains(text) || e.Username.Contains(text2)) || (e.Code.Contains(text) || e.Code.Contains(text2)));
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(e => e.FullName).ThenBy(e => e.Id).Skip(Math.Max(0, skip)).Take(Math.Clamp(take, 1, 200))
             .Select(e => new LookupItem(e.Id, e.Code + " — " + e.FullName + " — " + e.Username + (e.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
@@ -517,8 +518,8 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
         if (filter.To is DateTime to) { var end = LocalDayStartUtc(to.AddDays(1)); query = query.Where(x => x.CreatedAtUtc < end); }
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var text = filter.Search.Trim();
-            query = query.Where(x => x.Message.Contains(text) || x.RequestType.Contains(text));
+            var text = PhoneBookText.ForDatabase(filter.Search).Trim(); var text2 = PhoneBookText.ForDatabasePersian(filter.Search).Trim();
+            query = query.Where(x => (x.Message.Contains(text) || x.Message.Contains(text2)) || (x.RequestType.Contains(text) || x.RequestType.Contains(text2)));
         }
         return query;
     }

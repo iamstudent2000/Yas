@@ -1,3 +1,4 @@
+using YasPortal.Domain.PhoneBook;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using YasPortal.Domain.Notifications;
@@ -286,8 +287,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (createdToUtcExclusive is DateTime to) q = q.Where(o => o.CreatedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim();
-            q = q.Where(o => o.Lines.Any(l => l.ItemName.Contains(s) || l.ItemCode.Contains(s)));
+            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            q = q.Where(o => o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         q = ApplyStatus(db, q, status);
         return await PageAsync(db, q, page, pageSize, ct, sort: sort, descending: descending);
@@ -315,8 +316,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (createdToUtcExclusive is DateTime to) q = q.Where(o => o.CreatedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim();
-            q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && e.FullName.Contains(s)) || o.Lines.Any(l => l.ItemName.Contains(s) || l.ItemCode.Contains(s)));
+            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && (e.FullName.Contains(s) || e.FullName.Contains(s2))) || o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         q = ApplyStatus(db, q, status);
         return await PageAsync(db, q, page, pageSize, ct, sort: sort, descending: descending);
@@ -334,8 +335,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (createdToUtcExclusive is DateTime to) q = q.Where(o => o.CreatedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim();
-            q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && e.FullName.Contains(s)) || o.Lines.Any(l => l.ItemName.Contains(s) || l.ItemCode.Contains(s)));
+            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && (e.FullName.Contains(s) || e.FullName.Contains(s2))) || o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         return await PageAsync(db, q, page, pageSize, ct, oldestFirst: true, sort: sort, descending: descending);
     }
@@ -349,8 +350,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (issuedToUtcExclusive is DateTime to) q = q.Where(o => o.IssuedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim();
-            q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && e.FullName.Contains(s)) || o.Lines.Any(l => l.ItemName.Contains(s) || l.ItemCode.Contains(s)));
+            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && (e.FullName.Contains(s) || e.FullName.Contains(s2))) || o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         return await PageAsync(db, q, page, pageSize, ct, byIssueDate: true, sort: sort, descending: descending);
     }

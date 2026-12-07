@@ -134,9 +134,9 @@
                     var open = _items.Count == 1 || _expandedPendingId == item.Request.Id;
                     var needsForm = WorkflowFieldCatalog.GetStepPart(item.Request.WorkflowType, item.CurrentStep.FillsPart) is not null;
                     <div class="request-card @(open ? "is-expanded" : "")">
-                        <div class="request-card-header is-clickable" @onclick="() => TogglePending(item.Request.Id)">
+                        <div class="request-card-header is-clickable" role="button" tabindex="0" @onclick="() => TogglePending(item.Request.Id)" @onkeydown="e => { if (KeyPress.Activates(e)) TogglePending(item.Request.Id); }">
                             <input type="checkbox" class="bulk-check" aria-label="انتخاب" disabled="@_bulkBusy" checked="@_bulkSelected.Contains(item.Request.Id)"
-                                   @onclick:stopPropagation="true" @onchange="e => ToggleBulk(item.Request.Id, e.Value is true)" />
+                                   @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" @onchange="e => ToggleBulk(item.Request.Id, e.Value is true)" />
                             <span class="request-card-icon"><i class="ti @WorkflowDisplay.IconFor(item.Request.WorkflowType)"></i></span>
                             <span class="request-card-title">
                                 <strong>@WorkflowFieldCatalog.GetDisplayName(item.Request.WorkflowType)@(SubjectOf(item.Request) is { } subject ? " — " + subject : "")</strong>
@@ -154,7 +154,7 @@
                             {
                                 @* Quick approve: only for requests with no form part to fill, and only after a second click. *@
                                 <AuthorizeView Policy="@Perm.RequestsDecisionApprove">
-                                    <span class="request-quick" @onclick:stopPropagation="true">
+                                    <span class="request-quick" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                                         @if (_quickApproveId == item.Request.Id)
                                         {
                                             <button type="button" class="btn btn-primary btn-sm" disabled="@busy" @onclick="() => QuickApproveAsync(item)"><i class="ti @Icons.Approve"></i> بله، تایید شود</button>
@@ -290,7 +290,7 @@
                 {
                     var expanded = _expandedHistoryId == item.Decision.Id;
                     <div class="request-card @(expanded ? "is-expanded" : "")">
-                        <div class="request-card-header is-clickable" @onclick="() => ToggleHistory(item.Decision.Id)">
+                        <div class="request-card-header is-clickable" role="button" tabindex="0" @onclick="() => ToggleHistory(item.Decision.Id)" @onkeydown="e => { if (KeyPress.Activates(e)) ToggleHistory(item.Decision.Id); }">
                             <span class="request-card-icon"><i class="ti @WorkflowDisplay.IconFor(item.Request.WorkflowType)"></i></span>
                             <span class="request-card-title">
                                 <strong>@WorkflowFieldCatalog.GetDisplayName(item.Request.WorkflowType)</strong>
