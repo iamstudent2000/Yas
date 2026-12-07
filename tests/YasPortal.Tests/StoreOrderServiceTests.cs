@@ -154,7 +154,7 @@ public sealed class StoreOrderServiceTests
 
         Assert.Equal(1000, checks[priced.Id].UnitPrice);
         Assert.Equal(2, checks.Count);
-        Assert.Single(checks.Values.Where(c => c.Problem is not null));
+        Assert.Single(checks.Values, c => c.Problem is not null);
     }
 
     [Fact]
