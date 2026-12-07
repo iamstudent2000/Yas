@@ -108,6 +108,9 @@ public sealed class GalleryImage
     /// <summary>The address that serves the picture itself. The version changes when the picture is replaced, so the new picture is fetched.</summary>
     public static string UrlFor(Guid id, int version) => "/gallery/images/" + id + "?v=" + version;
 
+    /// <summary>The address of the small copy for lists and grids (the original is sent when no small copy exists).</summary>
+    public static string ThumbUrlFor(Guid id, int version) => UrlFor(id, version) + "&thumb=1";
+
     /// <summary>The address that downloads the picture as a file (with its own file name) instead of showing it.</summary>
     public static string DownloadUrlFor(Guid id) => "/gallery/images/" + id + "?download=1";
 

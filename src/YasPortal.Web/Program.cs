@@ -357,6 +357,8 @@ if (app.Environment.IsDevelopment())
             EXEC(N'CREATE INDEX [IX_GalleryImages_GroupId] ON [dbo].[GalleryImages] ([GroupId])');
         IF OBJECT_ID(N'dbo.GalleryImageFiles', N'U') IS NULL
             CREATE TABLE [dbo].[GalleryImageFiles] ([ImageId] uniqueidentifier NOT NULL, [Content] varbinary(max) NOT NULL, CONSTRAINT [PK_GalleryImageFiles] PRIMARY KEY ([ImageId]), CONSTRAINT [FK_GalleryImageFiles_GalleryImages_ImageId] FOREIGN KEY ([ImageId]) REFERENCES [dbo].[GalleryImages] ([Id]) ON DELETE CASCADE);
+        IF COL_LENGTH(N'dbo.GalleryImageFiles', N'Thumbnail') IS NULL
+            EXEC(N'ALTER TABLE [dbo].[GalleryImageFiles] ADD [Thumbnail] varbinary(max) NULL');
         """);
     // Loads the demo organization, accounts and workflow definitions the first time (see the README for the accounts).
     await DevelopmentDataSeeder.SeedAsync(db, passwordHasher);
@@ -576,7 +578,8 @@ app.MapGet("/guides/files/{id:guid}", async (Guid id, HttpContext http, GuidePro
         return Results.NotFound();
     return DownloadFile(http, file.Content, file.ContentType, file.FileName);
 });
-// A gallery picture, shown inside the page (inline); with ?download=1 it is sent as a file to save instead. Open to everyone while the picture and its group are switched on;
+// A gallery picture, shown inside the page (inline); with ?download=1 it is sent as a file to save instead; with ?thumb=1 the small copy is sent
+// (or the original when no small copy exists). Open to everyone while the picture and its group are switched on;
 // otherwise it is only for people who may see the gallery list (so the admin list can still show it). The type is one of the safe picture types
 // and the browser is told not to guess another one.
 app.MapGet("/gallery/images/{id:guid}", async (Guid id, HttpContext http, IDbContextFactory<ApplicationDbContext> dbFactory, GalleryProvider gallery) =>
@@ -587,14 +590,23 @@ app.MapGet("/gallery/images/{id:guid}", async (Guid id, HttpContext http, IDbCon
     if (image is null)
         return Results.NotFound();
     await using var db = await dbFactory.CreateDbContextAsync();
-    var bytes = await db.GalleryImageFiles.AsNoTracking().Where(f => f.ImageId == id).Select(f => f.Content).SingleOrDefaultAsync();
+    // For ?thumb=1 only the small copy is read first, so the big file is not loaded when it is not needed.
+    byte[]? bytes = null;
+    var contentType = image.ContentType;
+    if (http.Request.Query.ContainsKey("thumb"))
+    {
+        bytes = await db.GalleryImageFiles.AsNoTracking().Where(f => f.ImageId == id).Select(f => f.Thumbnail).SingleOrDefaultAsync();
+        if (bytes is not null)
+            contentType = "image/jpeg";
+    }
+    bytes ??= await db.GalleryImageFiles.AsNoTracking().Where(f => f.ImageId == id).Select(f => f.Content).SingleOrDefaultAsync();
     if (bytes is null)
         return Results.NotFound();
     http.Response.Headers["X-Content-Type-Options"] = "nosniff";
     // A replaced picture gets a new address (the version in the address), so the browser may keep each address for a while and not ask again for every thumbnail.
     http.Response.Headers.CacheControl = "private, max-age=3600";
     // With ?download=1 the picture is sent as a file to save (under its own file name); otherwise it is shown inside the page.
-    return http.Request.Query.ContainsKey("download") ? Results.File(bytes, image.ContentType, image.FileName) : Results.File(bytes, image.ContentType);
+    return http.Request.Query.ContainsKey("download") ? Results.File(bytes, contentType, image.FileName) : Results.File(bytes, contentType);
 });
 // Download of the file uploaded for a home-page link. Anyone may download it (the home page is public), but only while the home page shows the link (it and the groups above it are switched on).
 // Always sent as a download, never rendered by the browser.
