@@ -25,8 +25,7 @@ public static class GalleryThumbnail
         try
         {
             using var input = new MemoryStream(content);
-            // The two false values skip extra checks of the picture data, which makes opening a big picture faster.
-            using var source = Image.FromStream(input, useEmbeddedColorManagement: false, validateImageData: false);
+            using var source = Image.FromStream(input);
             // Shrink to fit the limit, keep the shape, and never enlarge a picture that is already small.
             var scale = Math.Min(1.0, (double)MaxSide / Math.Max(source.Width, source.Height));
             var width = Math.Max(1, (int)Math.Round(source.Width * scale));
@@ -45,9 +44,10 @@ public static class GalleryThumbnail
             small.Save(output, ImageFormat.Jpeg);
             return output.ToArray();
         }
-        catch
+        catch (Exception ex)
         {
-            // Not a picture Windows can read: no small copy, the original is used.
+            // Not a picture Windows can read: no small copy, the original is used. The reason is printed for the developer.
+            Console.WriteLine("Gallery thumbnail not made: " + ex.Message);
             return null;
         }
     }

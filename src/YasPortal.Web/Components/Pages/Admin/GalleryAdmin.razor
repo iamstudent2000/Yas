@@ -549,8 +549,9 @@
         {
             AppState.AddToast(Explain(ex), ToastLevel.Error);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Console.WriteLine("Gallery save failed: " + ex);   // the detail stays in the server window; the person sees a short message
             AppState.AddToast("ذخیره تصویر انجام نشد.", ToastLevel.Error);
         }
         finally { _saving = false; }
