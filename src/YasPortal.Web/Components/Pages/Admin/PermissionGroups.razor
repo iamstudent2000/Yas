@@ -11,6 +11,7 @@
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject AdminQueryService AdminQueries
 @inject AppState AppState
+@inject ExportFilesService Files
 
 @* Admin page 'permission groups' (address /admin/permission-groups). A permission group is a named bundle of permissions *@
 @* that can be given to positions or to individual employees, so that access is managed in a few groups instead of one by one. *@
@@ -59,7 +60,8 @@
 
                 @* Search by group name; applied when the search button is pressed. *@
                 <ListFilterBar Busy="_groupLoading" ActiveCount="@(_groupSearch.Trim().Length > 0 ? 1 : 0)"
-                               CanClear="@(_groupSearch != "" || _draftGroupSearch != "")" OnSearch="SearchGroupsFilterAsync" OnClear="ClearGroupFilterAsync">
+                               CanClear="@(_groupSearch != "" || _draftGroupSearch != "")" OnSearch="SearchGroupsFilterAsync" OnClear="ClearGroupFilterAsync"
+                               OnExport="ExportGroupsAsync" ExportPermission="@Perm.AdminPermissionsView" Exporting="_exporting">
                     <div class="admin-filter"><label class="form-label">جستجو</label>
                         <input class="form-control" placeholder="نام گروه..." @bind="_draftGroupSearch" @bind:event="oninput" /></div>
                 </ListFilterBar>
@@ -248,6 +250,22 @@ _selectedPermissionIds.Contains(x.Id)).ToList(); _permissionTotal = _permissions
     DbFactory.CreateDbContextAsync(); _selectedPermissionIds = await
     db.PermissionGroupPermissions.AsNoTracking().Where(x => x.GroupId == id).Select(x => x.PermissionId).ToHashSetAsync();
     }
+    private bool _exporting;
+
+    // Export: every group the applied search finds (not only this page) with its number of permissions and of people it is given to (a CSV, or a PDF when chosen in the ⋯ menu).
+    private async Task ExportGroupsAsync()
+    {
+        _exporting = true;
+        try
+        {
+            var all = await AdminQueries.GetAllPermissionGroupsAsync(_groupSearch);
+            var rows = all.Select(g => (IReadOnlyList<string>)[g.Code, g.Name, g.Description ?? "",
+                PersianText.ToPersianDigits(g.PermissionCount.ToString()), PersianText.ToPersianDigits(g.AssignmentCount.ToString())]).ToList();
+            await Files.SaveAsync("گروه‌های مجوز", "permission-groups", ["کد", "نام گروه", "توضیح", "تعداد مجوز", "تعداد تخصیص"], rows);
+        }
+        finally { _exporting = false; }
+    }
+
     // The box edits the draft; "جستجو" copies it into _groupSearch, which every load (paging) uses.
     private string _draftGroupSearch = "";
     // Search button and clear button of the group search box.
