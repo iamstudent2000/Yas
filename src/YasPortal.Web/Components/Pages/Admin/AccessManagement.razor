@@ -27,6 +27,7 @@
             <p class="page-subtitle">دسترسی مستقیم، گروه و نتیجه نهایی در یک محل.</p>
         </div><a class="btn btn-secondary" href="/admin/users"><i class="ti @Icons.Users"></i> کاربران</a>
     </div>
+
     @* Step 1 card: pick the person (and, for employees, the position) whose access is being edited. *@
     @* Searches run against the database as the admin types, so only the matching names come back. *@
     <section class="card access-selector">
@@ -36,418 +37,515 @@
                 <h2>موضوع دسترسی</h2>
                 <p>برای کارمند، دسترسی دقیقاً متعلق به <strong>کارمند + سمت</strong> است. مدیر سامانه مستقل از سمت
                     مدیریت می‌شود.</p>
-                </div>
             </div>
-            <div class="selector-grid">
-                <div><label class="form-label">کاربر</label>
-                    <ServerSearchableGuidSelect Value="@_employeeId" ValueChanged="EmployeeChanged"
-                                                SearchAsync="SearchEmployeesAsync" Placeholder="کاربر را جستجو و انتخاب کنید..."
-                                                SearchPlaceholder="نام یا نام کاربری را تایپ کنید..." />
-                    <div class="selector-hint">جستجو مستقیماً روی پایگاه داده انجام می‌شود و فقط نتایج لازم برمی‌گردد.</div>
+        </div>
+        <div class="selector-grid">
+            <div>
+                <label class="form-label">کاربر</label>
+                <ServerSearchableGuidSelect Value="@_employeeId" ValueChanged="EmployeeChanged"
+                                            SearchAsync="SearchEmployeesAsync" Placeholder="کاربر را جستجو و انتخاب کنید..."
+                                            SearchPlaceholder="نام یا نام کاربری را تایپ کنید..." />
+                <div class="selector-hint">جستجو مستقیماً روی پایگاه داده انجام می‌شود و فقط نتایج لازم برمی‌گردد.</div>
+            </div>
+            @* The position picker is hidden for administrators because their access is not tied to any position. *@
+            @if (_selectedEmployee?.IsAdmin != true)
+            {
+                <div>
+                    <label class="form-label">سمت</label>
+                    <ServerSearchableGuidSelect Value="@_positionId" ValueChanged="PositionChanged"
+                                                SearchAsync="SearchEmployeePositionsAsync" SelectedText="@_positionName"
+                                                Placeholder="سمت را جستجو و انتخاب کنید..." SearchPlaceholder="نام سمت را تایپ کنید..."
+                                                Disabled="@(_employeeId is null)" />
+                    @if (_employeeId is not null)
+                    {
+                        <div class="selector-hint">فقط سمت‌های فعال همین کارمند قابل انتخاب است.</div>
+                    }
                 </div>
-                @* The position picker is hidden for administrators because their access is not tied to any position. *@
-                @if (_selectedEmployee?.IsAdmin != true)
-                {
-                    <div><label class="form-label">سمت</label>
-                        <ServerSearchableGuidSelect Value="@_positionId" ValueChanged="PositionChanged"
-                                                    SearchAsync="SearchEmployeePositionsAsync" SelectedText="@_positionName"
-                                                    Placeholder="سمت را جستجو و انتخاب کنید..." SearchPlaceholder="نام سمت را تایپ کنید..."
-                                                    Disabled="@(_employeeId is null)" />@if(_employeeId is not null){
-                        <div class="selector-hint">فقط
-                            سمت‌های فعال همین کارمند قابل انتخاب است.</div>
-                        }
-                    </div>
-                }
+            }
+        </div>
+    </section>
+
+    @* Everything below appears only once a person (and a position, for employees) has been chosen. *@
+    @if (_selectedEmployee is not null && (_selectedEmployee.IsAdmin || _positionId is not null))
+    {
+        @* Summary card: who is selected plus counts of groups, direct permissions and final (combined) permissions. *@
+        <section class="card subject-card">
+            <div class="subject-main">
+                <div class="subject-icon"><i class="ti @(_selectedEmployee.IsAdmin ? Icons.Admin : Icons.User)"></i></div>
+                <div><strong>@_selectedEmployee.FullName</strong><span>@(_selectedEmployee.IsAdmin ? "مدیر سامانه · حساب‌محور" : $"کارمند · {_positionName}")</span></div>
+            </div>
+            <div class="subject-stats">
+                <div><strong>@_assignedGroupIds.Count</strong><span>گروه</span></div>
+                <div><strong>@_directPermissionIds.Count</strong><span>مستقیم</span></div>
+                <div><strong>@_effectivePermissionIds.Count</strong><span>نهایی</span></div>
             </div>
         </section>
-        @* Everything below appears only once a person (and a position, for employees) has been chosen. *@
-        @if (_selectedEmployee is not null && (_selectedEmployee.IsAdmin || _positionId is not null))
-        {
-            @* Summary card: who is selected plus counts of groups, direct permissions and final (combined) permissions. *@
-            <section class="card subject-card">
-                <div class="subject-main">
-                    <div class="subject-icon"><i class="ti @(_selectedEmployee.IsAdmin ? Icons.Admin : Icons.User)"></i>
+
+        @* Step 2 card: direct permissions. Each checkbox saves immediately; permissions are grouped by area. *@
+        <section class="card access-panel">
+            <div class="panel-heading">
+                <div>
+                    <div class="panel-step">۲ · مجوز مستقیم</div>
+                    <h2><i class="ti @Icons.Permission"></i> مجوزهای مستقیم</h2>
+                    <p>مجوزهای اختصاصی این کاربر یا سمت.</p>
+                </div>
+                <div class="panel-heading-tools">
+                    <div class="admin-filter-chips"><span class="badge badge-muted"><i class="ti @Icons.List"></i>
+                        @_permissionTotal مجوز</span><span class="badge badge-success"><i class="ti @Icons.Confirm"></i>
+                        @_directPermissionIds.Count انتخاب شده</span></div>
+                    <div class="search-box">
+                        <i class="ti @Icons.Search"></i><input class="form-control" placeholder="جستجوی مجوز..."
+                                                               @bind="_permissionSearch" @bind:event="oninput"
+                                                               @onkeyup="PermissionSearchChanged" />
+                        @if (!string.IsNullOrEmpty(_permissionSearch))
+                        {
+                            <button type="button" class="search-clear" @onclick="ClearPermissionSearch"><i class="ti @Icons.Close"></i></button>
+                        }
                     </div>
-                    <div><strong>@_selectedEmployee.FullName</strong><span>@(_selectedEmployee.IsAdmin ? "مدیر سامانه · حساب‌محور" : $"کارمند · {_positionName}")</span></div>
+                    <div class="selection-actions"><button class="btn btn-secondary btn-sm" disabled="@(_saving || !_canManage)"
+                                                           @onclick="() => SetDirectResultsAsync(true)"><i class="ti @Icons.ConfirmAll"></i> انتخاب
+                        نتایج</button><button class="btn btn-secondary btn-sm" disabled="@(_saving || !_canManage)"
+                                              @onclick="() => SetDirectResultsAsync(false)"><i class="ti @Icons.Close"></i> حذف نتایج</button></div>
                 </div>
-                <div class="subject-stats">
-                    <div><strong>@_assignedGroupIds.Count</strong><span>گروه</span></div>
-                    <div><strong>@_directPermissionIds.Count</strong><span>مستقیم</span></div>
-                    <div><strong>@_effectivePermissionIds.Count</strong><span>نهایی</span></div>
+            </div>
+            @if (_permissionLoading)
+            {
+                <LoadingState Text="در حال بارگذاری مجوزها..." />
+            }
+            else if (_permissions.Count == 0)
+            {
+                <div class="empty-state">مجوزی پیدا نشد.</div>
+            }
+            else
+            {
+                <div class="permission-sections">
+                    @foreach (var area in _permissions.GroupBy(x => PermissionArea(x.Code)).OrderBy(x => x.Key))
+                    {
+                        var collapsed = _collapsedAreas.Contains(area.Key);
+                        <section class="permission-section @(collapsed ? "collapsed" : "")">
+                            <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleArea(area.Key)" @onkeydown="e => { if (KeyPress.Activates(e)) ToggleArea(area.Key); }">
+                                <div><i class="ti @Icons.Folder"></i><strong>@area.Key</strong></div><span
+                                class="badge badge-muted">@area.Count() مجوز</span><i class="ti @Icons.ChevronDown chevron"></i>
+                            </div>
+                            <div class="permission-grid">
+                                @foreach (var p in area)
+                                {
+                                    var selected = _directPermissionIds.Contains(p.Id);
+                                    <label class="permission-choice @(selected ? "selected" : "")"><input
+                                        type="checkbox" disabled="@(!_canManage)" checked="@selected"
+                                        @onchange="e => ToggleDirectAsync(p.Id, e.Value is bool v && v)" /><span
+                                        class="choice-box"><i class="ti @Icons.Confirm"></i></span><span
+                                        class="choice-text"><strong>@p.Name</strong><PermissionReachBadge Code="@(p.Code)" /></span></label>
+                                }
+                            </div>
+                        </section>
+                    }
                 </div>
-            </section>
-            @* Step 2 card: direct permissions. Each checkbox saves immediately; permissions are grouped by area. *@
+            }
+        </section>
+
+        @* Two side-by-side panels: step 3 (permission groups) and step 4 (the read-only final result). *@
+        <div class="access-columns">
+            @* Step 3 panel: tick the permission groups this person or position should inherit; each tick saves at once. *@
             <section class="card access-panel">
                 <div class="panel-heading">
                     <div>
-                        <div class="panel-step">۲ · مجوز مستقیم</div>
-                        <h2><i class="ti @Icons.Permission"></i> مجوزهای مستقیم</h2>
-                        <p>مجوزهای اختصاصی این کاربر یا سمت.</p>
+                        <div class="panel-step">۳ · گروه مجوز</div>
+                        <h2><i class="ti @Icons.PermissionGroup"></i> گروه‌های مجوز</h2>
+                        <p>همه گروه‌ها بدون صفحه‌بندی نمایش داده می‌شوند.</p>
                     </div>
-                    <div class="panel-heading-tools">
-                        <div class="admin-filter-chips"><span class="badge badge-muted"><i class="ti @Icons.List"></i>
-                            @_permissionTotal مجوز</span><span class="badge badge-success"><i class="ti @Icons.Confirm"></i>
-                            @_directPermissionIds.Count انتخاب شده</span></div>
-                            <div class="search-box"><i class="ti @Icons.Search"></i><input class="form-control"
-                                                                                           placeholder="جستجوی مجوز..." @bind="_permissionSearch" @bind:event="oninput"
-                                                                                           @onkeyup="PermissionSearchChanged" />@if(!string.IsNullOrEmpty(_permissionSearch)){<button
-                                type="button" class="search-clear" @onclick="ClearPermissionSearch"><i class="ti @Icons.Close"></i></button>}</div>
-                                <div class="selection-actions"><button class="btn btn-secondary btn-sm" disabled="@(_saving || !_canManage)"
-                                                                       @onclick="() => SetDirectResultsAsync(true)"><i class="ti @Icons.ConfirmAll"></i> انتخاب
-                                    نتایج</button><button class="btn btn-secondary btn-sm" disabled="@(_saving || !_canManage)"
-                                                          @onclick="() => SetDirectResultsAsync(false)"><i class="ti @Icons.Close"></i> حذف نتایج</button></div>
+                    <div class="search-box small-search">
+                        <i class="ti @Icons.Search"></i><input class="form-control" placeholder="جستجوی گروه..."
+                                                               @bind="_groupSearch" @bind:event="oninput"
+                                                               @onkeyup="GroupSearchChanged" />
+                        @if (!string.IsNullOrEmpty(_groupSearch))
+                        {
+                            <button type="button" class="search-clear" @onclick="ClearGroupSearch"><i class="ti @Icons.Close"></i></button>
+                        }
+                    </div>
+                </div>
+                <div class="selection-toolbar"><span><strong>@_assignedGroupIds.Count</strong> گروه انتخاب شده</span><span
+                    class="lookup-note">@_groupTotal گروه</span></div>
+                @if (_groupLoading)
+                {
+                    <div class="empty-state">در حال جستجو...</div>
+                }
+                else if (_groups.Count == 0)
+                {
+                    <div class="empty-state">گروهی پیدا نشد.</div>
+                }
+                else
+                {
+                    <div class="group-list">
+                        @foreach (var group in _groups)
+                        {
+                            var selected = _assignedGroupIds.Contains(group.Id);
+                            <label class="group-choice @(selected ? "selected" : "")"><input type="checkbox" disabled="@(!_canManage)" checked="@selected"
+                                                                                                 @onchange="e => ToggleGroupAsync(group.Id, e.Value is bool v && v)" /><span
+                                class="choice-box"><i class="ti @Icons.Confirm"></i></span><span
+                                class="choice-text"><strong>@group.Name</strong><small>@group.PermissionCount مجوز ·
+                                @group.AssignmentCount تخصیص</small></span></label>
+                        }
+                    </div>
+                }
+            </section>
+
+            @* Step 4 panel: read-only list of the final permissions, labelled by whether they come from direct or group. *@
+            <section class="card access-panel effective-panel">
+                <div class="panel-heading">
+                    <div>
+                        <div class="panel-step">۴ · نتیجه</div>
+                        <h2><i class="ti @Icons.AccessFinal"></i> مجوزهای نهایی</h2>
+                        <p>اجتماع مجوزهای مستقیم و تمام گروه‌های انتخاب‌شده.</p>
+                    </div>
+                    <div class="search-box small-search">
+                        <i class="ti @Icons.Search"></i><input class="form-control" placeholder="جستجوی نتیجه..."
+                                                               @bind="_effectiveSearch" @bind:event="oninput" />
+                        @if (!string.IsNullOrEmpty(_effectiveSearch))
+                        {
+                            <button type="button" class="search-clear" @onclick="ClearEffectiveSearch"><i class="ti @Icons.Close"></i></button>
+                        }
+                    </div>
+                </div>
+                <div class="effective-summary"><span>مستقیم: @_directPermissionIds.Count</span><span>از گروه:
+                    @_effectiveViaGroupIds.Count</span><span>نهایی: @_effectivePermissionIds.Count</span></div>
+                @if (_effectivePermissions.Count == 0)
+                {
+                    <div class="empty-state">هیچ مجوز نهایی وجود ندارد.</div>
+                }
+                else
+                {
+                    <div class="effective-list">
+                        @foreach (var p in _effectivePermissions.Where(x => string.IsNullOrWhiteSpace(_effectiveSearch) || x.Name.Contains(_effectiveSearch, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            <div class="effective-row">
+                                <div><i class="ti @Icons.Success"></i><strong>@p.Name</strong></div>
+                                <div class="source-badges">
+                                    @if (_directPermissionIds.Contains(p.Id))
+                                    {
+                                        <span class="source-badge direct">مستقیم</span>
+                                    }
+                                    @if (_effectiveViaGroupIds.Contains(p.Id))
+                                    {
+                                        <span class="source-badge group">گروه</span>
+                                    }
                                 </div>
                             </div>
-                            @if (_permissionLoading)
-                            {
-                                <LoadingState Text="در حال بارگذاری مجوزها..." />
-                            }
-                            else if (_permissions.Count == 0)
-                            {
-                                <div class="empty-state">مجوزی پیدا نشد.</div>
-                            }
-                            else
-                            {
-
-                                <div class="permission-sections">@foreach(var area in
-                                    _permissions.GroupBy(x => PermissionArea(x.Code)).OrderBy(x => x.Key)){
-                                        var collapsed = _collapsedAreas.Contains(area.Key);
-                                        <section class="permission-section @(collapsed ? "collapsed" : "")">
-                                            <div class="permission-section-heading" role="button" tabindex="0" @onclick="() => ToggleArea(area.Key)" @onkeydown="e => { if (KeyPress.Activates(e)) ToggleArea(area.Key); }">
-                                                <div><i class="ti @Icons.Folder"></i><strong>@area.Key</strong></div><span
-                                                class="badge badge-muted">@area.Count() مجوز</span><i class="ti @Icons.ChevronDown chevron"></i>
-                                            </div>
-                                            <div class="permission-grid">@foreach(var p in area){var
-                                                selected = _directPermissionIds.Contains(p.Id);
-                                                <label class="permission-choice @(selected ? "selected" : "")"><input
-                                                    type="checkbox" disabled="@(!_canManage)" checked="@selected"
-                                                    @onchange="e => ToggleDirectAsync(p.Id, e.Value is bool v && v)" /><span
-                                                    class="choice-box"><i class="ti @Icons.Confirm"></i></span><span
-                                                    class="choice-text"><strong>@p.Name</strong><PermissionReachBadge Code="@(p.Code)" /></span></label>
-                                                }
-                                            </div>
-                                        </section>
-                                    }
-                                </div>
-                            }
-                        </section>
-                        @* Two side-by-side panels: step 3 (permission groups) and step 4 (the read-only final result). *@
-                        <div class="access-columns">
-                            @* Step 3 panel: tick the permission groups this person or position should inherit; each tick saves at once. *@
-                            <section class="card access-panel">
-                                <div class="panel-heading">
-                                    <div>
-                                        <div class="panel-step">۳ · گروه مجوز</div>
-                                        <h2><i class="ti @Icons.PermissionGroup"></i> گروه‌های مجوز</h2>
-                                        <p>همه گروه‌ها بدون صفحه‌بندی نمایش داده می‌شوند.</p>
-                                    </div>
-                                    <div class="search-box small-search"><i class="ti @Icons.Search"></i><input class="form-control"
-                                                                                                                placeholder="جستجوی گروه..." @bind="_groupSearch" @bind:event="oninput"
-                                                                                                                @onkeyup="GroupSearchChanged" />@if(!string.IsNullOrEmpty(_groupSearch)){<button
-                                        type="button" class="search-clear" @onclick="ClearGroupSearch"><i class="ti @Icons.Close"></i></button>}</div>
-                                    </div>
-                                    <div class="selection-toolbar"><span><strong>@_assignedGroupIds.Count</strong> گروه انتخاب شده</span><span
-                                        class="lookup-note">@_groupTotal گروه</span></div>@if(_groupLoading){
-                                        <div class="empty-state">در حال
-                                            جستجو...</div>
-                                        }else if (_groups.Count == 0)
-                                        {
-
-                                            <div class="empty-state">گروهی پیدا نشد.</div>
-                                        }
-                                        else
-                                        {
-
-                                            <div class="group-list">@foreach(var group in _groups){var
-                                                selected = _assignedGroupIds.Contains(group.Id);
-                                                <label class="group-choice @(selected ? "selected" : "")"><input type="checkbox" disabled="@(!_canManage)" checked="@selected"
-                                                                                                                     @onchange="e => ToggleGroupAsync(group.Id, e.Value is bool v && v)" /><span
-                                                    class="choice-box"><i class="ti @Icons.Confirm"></i></span><span
-                                                    class="choice-text"><strong>@group.Name</strong><small>@group.PermissionCount مجوز ·
-                                                    @group.AssignmentCount تخصیص</small></span></label>
-                                                }
-                                            </div>
-                                        }
-                                    </section>
-                                    @* Step 4 panel: read-only list of the final permissions, labelled by whether they come from direct or group. *@
-                                    <section class="card access-panel effective-panel">
-                                        <div class="panel-heading">
-                                            <div>
-                                                <div class="panel-step">۴ · نتیجه</div>
-                                                <h2><i class="ti @Icons.AccessFinal"></i> مجوزهای نهایی</h2>
-                                                <p>اجتماع مجوزهای مستقیم و تمام گروه‌های انتخاب‌شده.</p>
-                                            </div>
-                                            <div class="search-box small-search"><i class="ti @Icons.Search"></i><input class="form-control"
-                                                                                                                        placeholder="جستجوی نتیجه..." @bind="_effectiveSearch" @bind:event="oninput" />@if(!string.IsNullOrEmpty(_effectiveSearch)){<button
-                                                type="button" class="search-clear" @onclick="ClearEffectiveSearch"><i class="ti @Icons.Close"></i></button>}</div>
-                                            </div>
-                                            <div class="effective-summary"><span>مستقیم: @_directPermissionIds.Count</span><span>از گروه:
-                                                @_effectiveViaGroupIds.Count</span><span>نهایی: @_effectivePermissionIds.Count</span></div>
-                                                @if (_effectivePermissions.Count == 0)
-                                                {
-                                                    <div class="empty-state">هیچ مجوز نهایی وجود ندارد.</div>
-                                                }
-                                                else
-                                                {
-
-                                                    <div class="effective-list">@foreach(var p in
-                                                        _effectivePermissions.Where(x => string.IsNullOrWhiteSpace(_effectiveSearch) ||
-                x.Name.Contains(_effectiveSearch, StringComparison.OrdinalIgnoreCase))){
-                                                            <div class="effective-row">
-                                                                <div><i class="ti @Icons.Success"></i><strong>@p.Name</strong></div>
-                                                                <div class="source-badges">@if(_directPermissionIds.Contains(p.Id)){
-                                                                    <span class="source-badge direct">مستقیم</span>
-                                                                }
-                                                                @if (_effectiveViaGroupIds.Contains(p.Id))
-                                                                {
-                                                                    <span class="source-badge group">گروه</span>
-                                                                }
-                                                            </div>
-                                                        </div>
-                                                    }
-                                                </div>
-                                            }
-                                        </section>
-                                    </div>
-                                }
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    }
     else
-                                {
+    {
+        @* Shown while nobody is selected yet: a hint to choose a user first. *@
+        <section class="card empty-state access-empty"><i class="ti @Icons.AccessManagement"></i><strong>ابتدا کاربر را
+            انتخاب کنید</strong><span>برای کارمند، سپس سمت موردنظر را انتخاب کنید.</span></section>
+    }
+</div>
 
-                                    @* Shown while nobody is selected yet: a hint to choose a user first. *@
-                                    <section class="card empty-state access-empty"><i class="ti @Icons.AccessManagement"></i><strong>ابتدا کاربر را
-                                        انتخاب کنید</strong><span>برای کارمند، سپس سمت موردنظر را انتخاب کنید.</span></section>
-                                    }
-                                </div>
 @code {
     // State of the screen: who is selected, their direct permissions, groups, and the combined result.
-    private Guid? _employeeId, _positionId; private AdminQueryService.EmployeeSummary? _selectedEmployee; private string
-_positionName = "";
-    private HashSet<Guid> _assignedGroupIds = [], _directPermissionIds = [], _effectivePermissionIds = [],
-_effectiveViaGroupIds = [];
-    private List<AdminQueryService.PermissionPageRow> _permissions = []; private
-    List<AdminQueryService.PermissionGroupPageRow> _groups = []; private List<EffectivePermission> _effectivePermissions =
-[];
-    private int _permissionTotal, _groupTotal; private string _permissionSearch = "", _groupSearch = "", _effectiveSearch =
-"";
+    private Guid? _employeeId, _positionId;
+    private AdminQueryService.EmployeeSummary? _selectedEmployee;
+    private string _positionName = "";
+    private HashSet<Guid> _assignedGroupIds = [], _directPermissionIds = [], _effectivePermissionIds = [], _effectiveViaGroupIds = [];
+    private List<AdminQueryService.PermissionPageRow> _permissions = [];
+    private List<AdminQueryService.PermissionGroupPageRow> _groups = [];
+    private List<EffectivePermission> _effectivePermissions = [];
+    private int _permissionTotal, _groupTotal;
+    private string _permissionSearch = "", _groupSearch = "", _effectiveSearch = "";
     private bool _permissionLoading, _groupLoading, _saving, _canManage;
+
     // On load, check whether the current admin may change access (otherwise all checkboxes are disabled).
     protected override async Task OnInitializedAsync() => _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminAccessManage);
+
     // Permission areas the admin has collapsed in the direct-permissions card.
     private HashSet<string> _collapsedAreas = [];
-    private void ToggleArea(string key) { if (!_collapsedAreas.Add(key)) _collapsedAreas.Remove(key); }
+
+    private void ToggleArea(string key)
+    {
+        if (!_collapsedAreas.Add(key)) _collapsedAreas.Remove(key);
+    }
+
     // Lookup used by the user picker: finds employees by name or username.
-    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken
-ct) => AdminQueries.SearchEmployeesAsync(search, ct);
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string search, CancellationToken ct) =>
+        AdminQueries.SearchEmployeesAsync(search, ct);
+
     // Lookup used by the position picker: only positions currently held by the chosen employee.
-    private Task<IReadOnlyList<LookupItem>> SearchEmployeePositionsAsync(string search, CancellationToken
-ct) => _employeeId is Guid
-id ? AdminQueries.SearchPositionsAsync(search, id, null, ct) :
-Task.FromResult<IReadOnlyList<LookupItem>>([]);
+    private Task<IReadOnlyList<LookupItem>> SearchEmployeePositionsAsync(string search, CancellationToken ct) =>
+        _employeeId is Guid id
+            ? AdminQueries.SearchPositionsAsync(search, id, null, ct)
+            : Task.FromResult<IReadOnlyList<LookupItem>>([]);
+
     // Called when a user is picked: resets the screen, then loads their access (an admin directly, an employee
     // for the position they last used, if it is still one of their active positions).
-    private async Task EmployeeChanged(Guid?
-id)
+    private async Task EmployeeChanged(Guid? id)
     {
-        _employeeId = id; _positionId = null; _positionName = ""; ClearAccessState(); _selectedEmployee =
-id is Guid
-eid ? await AdminQueries.GetEmployeeAsync(eid) : null; if (_selectedEmployee is
-null) return; if (_selectedEmployee.IsAdmin) { await LoadAdminAccessAsync(_selectedEmployee.Id); }
-        else
-            if (_selectedEmployee.LastActivePositionId is Guid pid)
+        _employeeId = id;
+        _positionId = null;
+        _positionName = "";
+        ClearAccessState();
+        _selectedEmployee = id is Guid eid ? await AdminQueries.GetEmployeeAsync(eid) : null;
+        if (_selectedEmployee is null) return;
+
+        if (_selectedEmployee.IsAdmin)
+        {
+            await LoadAdminAccessAsync(_selectedEmployee.Id);
+        }
+        else if (_selectedEmployee.LastActivePositionId is Guid pid)
+        {
+            var positions = await AdminQueries.SearchPositionsAsync("", _selectedEmployee.Id, null);
+            var selected = positions.FirstOrDefault(x => x.Id == pid);
+            if (selected is not null)
             {
-                var positions = await
-            AdminQueries.SearchPositionsAsync("", _selectedEmployee.Id, null); var
-            selected = positions.FirstOrDefault(x => x.Id == pid); if (selected is not
-            null)
-                {
-                    _positionId = pid; _positionName = selected.Text; await
-            LoadEmployeePositionAccessAsync(_selectedEmployee.Id, pid);
-                }
+                _positionId = pid;
+                _positionName = selected.Text;
+                await LoadEmployeePositionAccessAsync(_selectedEmployee.Id, pid);
             }
-        await LoadPermissionResultsAsync(); await
-            LoadGroupListAsync();
+        }
+        await LoadPermissionResultsAsync();
+        await LoadGroupListAsync();
     }
+
     // Called when a different position is picked for an employee: reloads the access for that pair.
     private async Task PositionChanged(Guid? id)
     {
-        _positionId = id; _positionName = ""; ClearAccessState(); if (_selectedEmployee is
-null || _selectedEmployee.IsAdmin || id is null) return; var positions = await
-AdminQueries.SearchPositionsAsync("", _selectedEmployee.Id, null); _positionName = positions.FirstOrDefault(x => x.Id ==
-id)?.Text ?? "سمت"; await
-LoadEmployeePositionAccessAsync(_selectedEmployee.Id, id.Value); await LoadPermissionResultsAsync(); await
-LoadGroupListAsync();
+        _positionId = id;
+        _positionName = "";
+        ClearAccessState();
+        if (_selectedEmployee is null || _selectedEmployee.IsAdmin || id is null) return;
+
+        var positions = await AdminQueries.SearchPositionsAsync("", _selectedEmployee.Id, null);
+        _positionName = positions.FirstOrDefault(x => x.Id == id)?.Text ?? "سمت";
+        await LoadEmployeePositionAccessAsync(_selectedEmployee.Id, id.Value);
+        await LoadPermissionResultsAsync();
+        await LoadGroupListAsync();
     }
+
     // Loads an administrator's direct permissions and groups (stored per account, not per position).
     private async Task LoadAdminAccessAsync(Guid employeeId)
     {
-        await using var db = await
-DbFactory.CreateDbContextAsync(); _directPermissionIds = await
-db.EmployeePermissions.AsNoTracking().Where(x => x.EmployeeId == employeeId).Select(x =>
-x.PermissionId).ToHashSetAsync(); _assignedGroupIds = await
-db.EmployeePermissionGroups.AsNoTracking().Where(x => x.EmployeeId == employeeId).Select(x =>
-x.GroupId).ToHashSetAsync(); await
-RebuildEffectiveAsync(db);
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _directPermissionIds = await db.EmployeePermissions.AsNoTracking()
+            .Where(x => x.EmployeeId == employeeId)
+            .Select(x => x.PermissionId)
+            .ToHashSetAsync();
+        _assignedGroupIds = await db.EmployeePermissionGroups.AsNoTracking()
+            .Where(x => x.EmployeeId == employeeId)
+            .Select(x => x.GroupId)
+            .ToHashSetAsync();
+        await RebuildEffectiveAsync(db);
     }
+
     // Loads an employee's direct permissions and groups for the chosen position only.
     private async Task LoadEmployeePositionAccessAsync(Guid employeeId, Guid positionId)
     {
-        await using var db = await
-DbFactory.CreateDbContextAsync(); _directPermissionIds = await
-db.UserPositionPermissions.AsNoTracking().Where(x => x.EmployeeId == employeeId && x.PositionId == positionId).Select(x
-=> x.PermissionId).ToHashSetAsync(); _assignedGroupIds = await
-db.UserPositionPermissionGroups.AsNoTracking().Where(x => x.EmployeeId == employeeId && x.PositionId ==
-positionId).Select(x => x.GroupId).ToHashSetAsync(); await
-RebuildEffectiveAsync(db);
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _directPermissionIds = await db.UserPositionPermissions.AsNoTracking()
+            .Where(x => x.EmployeeId == employeeId && x.PositionId == positionId)
+            .Select(x => x.PermissionId)
+            .ToHashSetAsync();
+        _assignedGroupIds = await db.UserPositionPermissionGroups.AsNoTracking()
+            .Where(x => x.EmployeeId == employeeId && x.PositionId == positionId)
+            .Select(x => x.GroupId)
+            .ToHashSetAsync();
+        await RebuildEffectiveAsync(db);
     }
+
     // Works out the final permission list: direct permissions plus every permission inside the assigned groups.
     private async Task RebuildEffectiveAsync(ApplicationDbContext db)
     {
-        var ids = _assignedGroupIds.Count == 0 ? [] : await
-db.PermissionGroupPermissions.AsNoTracking().Where(x => _assignedGroupIds.Contains(x.GroupId)).Select(x =>
-x.PermissionId).Distinct().ToListAsync(); _effectiveViaGroupIds = ids.ToHashSet(); _effectivePermissionIds =
-_directPermissionIds.Concat(ids).ToHashSet(); _effectivePermissions = await
-db.Permissions.AsNoTracking().Where(x => _effectivePermissionIds.Contains(x.Id)).OrderBy(x => x.Name).Select(x => new
-EffectivePermission(x.Id, x.Name)).ToListAsync();
+        var ids = _assignedGroupIds.Count == 0
+            ? []
+            : await db.PermissionGroupPermissions.AsNoTracking()
+                .Where(x => _assignedGroupIds.Contains(x.GroupId))
+                .Select(x => x.PermissionId)
+                .Distinct()
+                .ToListAsync();
+        _effectiveViaGroupIds = ids.ToHashSet();
+        _effectivePermissionIds = _directPermissionIds.Concat(ids).ToHashSet();
+        _effectivePermissions = await db.Permissions.AsNoTracking()
+            .Where(x => _effectivePermissionIds.Contains(x.Id))
+            .OrderBy(x => x.Name)
+            .Select(x => new EffectivePermission(x.Id, x.Name))
+            .ToListAsync();
     }
+
     // Loads the list of all permissions shown in the direct-permissions card, filtered by the search text.
     private async Task LoadPermissionResultsAsync()
     {
-        if (_selectedEmployee is
-null) return; _permissionLoading = true; try
+        if (_selectedEmployee is null) return;
+        _permissionLoading = true;
+        try
         {
-            _permissions = (await
-AdminQueries.GetAllPermissionsAsync(_permissionSearch)).ToList(); _permissionTotal = _permissions.Count;
+            _permissions = (await AdminQueries.GetAllPermissionsAsync(_permissionSearch)).ToList();
+            _permissionTotal = _permissions.Count;
         }
         finally { _permissionLoading = false; }
     }
+
     // Loads the list of all permission groups shown in the groups card, filtered by the search text.
     private async Task LoadGroupListAsync()
     {
-        if (_selectedEmployee is null) return; _groupLoading = true; try
+        if (_selectedEmployee is null) return;
+        _groupLoading = true;
+        try
         {
-            _groups = (await
-AdminQueries.GetAllPermissionGroupsAsync(_groupSearch)).ToList(); _groupTotal = _groups.Count;
+            _groups = (await AdminQueries.GetAllPermissionGroupsAsync(_groupSearch)).ToList();
+            _groupTotal = _groups.Count;
         }
         finally { _groupLoading = false; }
     }
+
     // Search boxes only reload the list on Enter, Tab or when emptied, to avoid a database query per keystroke.
     private async Task PermissionSearchChanged(KeyboardEventArgs e)
     {
-        if (e.Key is "Enter" or
-"Tab" || _permissionSearch.Length == 0) await LoadPermissionResultsAsync();
+        if (e.Key is "Enter" or "Tab" || _permissionSearch.Length == 0) await LoadPermissionResultsAsync();
     }
-    private async Task ClearPermissionSearch() { _permissionSearch = ""; await LoadPermissionResultsAsync(); }
-    private async Task
-GroupSearchChanged(KeyboardEventArgs e)
+
+    private async Task ClearPermissionSearch()
     {
-        if (e.Key is "Enter" or "Tab" || _groupSearch.Length == 0) await
-LoadGroupListAsync();
+        _permissionSearch = "";
+        await LoadPermissionResultsAsync();
     }
-    private async Task ClearGroupSearch() { _groupSearch = ""; await LoadGroupListAsync(); }
+
+    private async Task GroupSearchChanged(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or "Tab" || _groupSearch.Length == 0) await LoadGroupListAsync();
+    }
+
+    private async Task ClearGroupSearch()
+    {
+        _groupSearch = "";
+        await LoadGroupListAsync();
+    }
+
     private void ClearEffectiveSearch() => _effectiveSearch = "";
+
     // Ticks or unticks one direct permission and saves straight away.
     private async Task ToggleDirectAsync(Guid id, bool selected)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (_saving) return;
         if (selected) _directPermissionIds.Add(id);
-        else
-            _directPermissionIds.Remove(id); await PersistDirectAsync();
+        else _directPermissionIds.Remove(id);
+        await PersistDirectAsync();
     }
+
     // Bulk action: ticks or unticks every permission currently shown in the search results.
     private async Task SetDirectResultsAsync(bool selected)
-    { if (!_canManage) return;
-        foreach (var p in
-_permissions) { if (selected) _directPermissionIds.Add(p.Id); else _directPermissionIds.Remove(p.Id); }
-        await
-PersistDirectAsync();
+    {
+        if (!_canManage) return;
+        foreach (var p in _permissions)
+        {
+            if (selected) _directPermissionIds.Add(p.Id);
+            else _directPermissionIds.Remove(p.Id);
+        }
+        await PersistDirectAsync();
     }
+
     // Saves direct permissions. Only the differences are written (added or removed rows) so the audit log
     // records exactly what changed. Administrators and employees are stored in different tables.
     private async Task PersistDirectAsync()
     {
-        if (_selectedEmployee is null || (!_selectedEmployee.IsAdmin && _positionId is
-null)) return; _saving = true; try
+        if (_selectedEmployee is null || (!_selectedEmployee.IsAdmin && _positionId is null)) return;
+        _saving = true;
+        try
         {
-            await using var db = await
-DbFactory.CreateDbContextAsync(); if (_selectedEmployee.IsAdmin)
+            await using var db = await DbFactory.CreateDbContextAsync();
+            if (_selectedEmployee.IsAdmin)
             {
-                var old = await
-db.EmployeePermissions.Where(x => x.EmployeeId == _selectedEmployee.Id).ToListAsync();
-                db.EmployeePermissions.RemoveRange(old.Where(x => !_directPermissionIds.Contains(x.PermissionId)));   // only the changes, so the audit log shows just what was added or removed
-                db.EmployeePermissions.AddRange(_directPermissionIds.Where(id => !old.Any(x => x.PermissionId == id)).Select(id => new
-                EmployeePermission(_selectedEmployee.Id, id)));
+                var old = await db.EmployeePermissions.Where(x => x.EmployeeId == _selectedEmployee.Id).ToListAsync();
+                // only the changes, so the audit log shows just what was added or removed
+                db.EmployeePermissions.RemoveRange(old.Where(x => !_directPermissionIds.Contains(x.PermissionId)));
+                db.EmployeePermissions.AddRange(_directPermissionIds
+                    .Where(id => !old.Any(x => x.PermissionId == id))
+                    .Select(id => new EmployeePermission(_selectedEmployee.Id, id)));
             }
             else
             {
-                var old = await
-db.UserPositionPermissions.Where(x => x.EmployeeId == _selectedEmployee.Id && x.PositionId ==
-_positionId!.Value).ToListAsync(); db.UserPositionPermissions.RemoveRange(old.Where(x => !_directPermissionIds.Contains(x.PermissionId)));
-                db.UserPositionPermissions.AddRange(_directPermissionIds.Where(id => !old.Any(x => x.PermissionId == id)).Select(id => new
-                UserPositionPermission(_selectedEmployee.Id, _positionId!.Value, id)));
+                var old = await db.UserPositionPermissions
+                    .Where(x => x.EmployeeId == _selectedEmployee.Id && x.PositionId == _positionId!.Value)
+                    .ToListAsync();
+                db.UserPositionPermissions.RemoveRange(old.Where(x => !_directPermissionIds.Contains(x.PermissionId)));
+                db.UserPositionPermissions.AddRange(_directPermissionIds
+                    .Where(id => !old.Any(x => x.PermissionId == id))
+                    .Select(id => new UserPositionPermission(_selectedEmployee.Id, _positionId!.Value, id)));
             }
-            await db.SaveChangesAsync(); await
-RebuildEffectiveAsync(db); AppState.AddToast("مجوزهای مستقیم ذخیره شد.", ToastLevel.Success);
+            await db.SaveChangesAsync();
+            await RebuildEffectiveAsync(db);
+            AppState.AddToast("مجوزهای مستقیم ذخیره شد.", ToastLevel.Success);
         }
         finally { _saving = false; }
     }
+
     // Ticks or unticks one permission group and saves straight away.
     private async Task ToggleGroupAsync(Guid id, bool selected)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (_saving) return;
         if (selected) _assignedGroupIds.Add(id);
-        else
-            _assignedGroupIds.Remove(id); await PersistGroupsAsync();
+        else _assignedGroupIds.Remove(id);
+        await PersistGroupsAsync();
     }
+
     // Saves group assignments, again writing only the differences; admins and employees use different tables.
     private async Task PersistGroupsAsync()
     {
-        if (_selectedEmployee is null || (!_selectedEmployee.IsAdmin && _positionId is
-null)) return; _saving = true; try
+        if (_selectedEmployee is null || (!_selectedEmployee.IsAdmin && _positionId is null)) return;
+        _saving = true;
+        try
         {
-            await using var db = await
-DbFactory.CreateDbContextAsync(); if (_selectedEmployee.IsAdmin)
+            await using var db = await DbFactory.CreateDbContextAsync();
+            if (_selectedEmployee.IsAdmin)
             {
-                var old = await
-db.EmployeePermissionGroups.Where(x => x.EmployeeId == _selectedEmployee.Id).ToListAsync();
+                var old = await db.EmployeePermissionGroups.Where(x => x.EmployeeId == _selectedEmployee.Id).ToListAsync();
                 db.EmployeePermissionGroups.RemoveRange(old.Where(x => !_assignedGroupIds.Contains(x.GroupId)));
-                db.EmployeePermissionGroups.AddRange(_assignedGroupIds.Where(id => !old.Any(x => x.GroupId == id)).Select(id => new
-                EmployeePermissionGroup(_selectedEmployee.Id, id)));
+                db.EmployeePermissionGroups.AddRange(_assignedGroupIds
+                    .Where(id => !old.Any(x => x.GroupId == id))
+                    .Select(id => new EmployeePermissionGroup(_selectedEmployee.Id, id)));
             }
             else
             {
-                var old = await
-db.UserPositionPermissionGroups.Where(x => x.EmployeeId == _selectedEmployee.Id && x.PositionId ==
-_positionId!.Value).ToListAsync(); db.UserPositionPermissionGroups.RemoveRange(old.Where(x => !_assignedGroupIds.Contains(x.GroupId)));
-                db.UserPositionPermissionGroups.AddRange(_assignedGroupIds.Where(id => !old.Any(x => x.GroupId == id)).Select(id => new
-                UserPositionPermissionGroup(_selectedEmployee.Id, _positionId!.Value, id)));
+                var old = await db.UserPositionPermissionGroups
+                    .Where(x => x.EmployeeId == _selectedEmployee.Id && x.PositionId == _positionId!.Value)
+                    .ToListAsync();
+                db.UserPositionPermissionGroups.RemoveRange(old.Where(x => !_assignedGroupIds.Contains(x.GroupId)));
+                db.UserPositionPermissionGroups.AddRange(_assignedGroupIds
+                    .Where(id => !old.Any(x => x.GroupId == id))
+                    .Select(id => new UserPositionPermissionGroup(_selectedEmployee.Id, _positionId!.Value, id)));
             }
-            await db.SaveChangesAsync(); await
-RebuildEffectiveAsync(db); AppState.AddToast("گروه‌های مجوز ذخیره شد.", ToastLevel.Success);
+            await db.SaveChangesAsync();
+            await RebuildEffectiveAsync(db);
+            AppState.AddToast("گروه‌های مجوز ذخیره شد.", ToastLevel.Success);
         }
         finally { _saving = false; }
     }
+
     // Empties the permission lists when the selected person or position changes.
-    private void
-ClearAccessState()
+    private void ClearAccessState()
     {
-        _assignedGroupIds = []; _directPermissionIds = []; _effectivePermissionIds = []; _effectiveViaGroupIds = [];
+        _assignedGroupIds = [];
+        _directPermissionIds = [];
+        _effectivePermissionIds = [];
+        _effectiveViaGroupIds = [];
         _effectivePermissions = [];
     }
+
     // Turns the first part of a permission code (for example Requests.View) into a readable area heading.
-    private static string PermissionArea(string code) => code.Split('.', 2)[0]
-switch
+    private static string PermissionArea(string code) => code.Split('.', 2)[0] switch
     {
         "Dashboard" => "داشبورد",
         "Profile" => "پروفایل",
         "Requests" => "درخواست‌ها",
         "Workflow" => "گردش کار",
-        "Employees" =>
-"کارکنان",
+        "Employees" => "کارکنان",
         "Users" => "کاربران",
         "Organizations" => "سازمان و ساختار",
         "Positions" => "سمت‌ها",
-        "Permissions" =>
-"مجوزها",
+        "Permissions" => "مجوزها",
         "Reports" => "گزارش‌ها",
         "Forms" => "فرم‌های چاپی",
         "Delegation" or "Delegations" => "تفویض‌ها",
@@ -456,6 +554,7 @@ switch
         "Admin" => "مدیریت سامانه",
         _ => code.Split('.', 2)[0]
     };
+
     // Small read-only pair (id, name) used for the final permission list.
     private sealed record EffectivePermission(Guid Id, string Name);
 }
