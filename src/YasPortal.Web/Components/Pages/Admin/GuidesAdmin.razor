@@ -200,10 +200,10 @@
         @* Everything below is the list tab: the search card and the table of guides. *@
         @if (_tab == "list")
         {
-        @* Search card, like the other lists: nothing is filtered until "جستجو" is pressed. It looks at title, summary and group. *@
+        @* Search card, like the other lists: nothing is filtered until "جستجو" is pressed. It looks at title, summary, group and the text of the guide. *@
         <ListFilterBar Busy="_loading" ActiveCount="FilterCount" CanClear="@(FilterCount > 0 || HasDraft)" OnSearch="ApplyFilters" OnClear="ClearFilters">
             <div class="admin-filter"><label class="form-label">جستجو</label>
-                <input class="form-control" placeholder="عنوان، خلاصه یا گروه..." @bind="_dSearch" @bind:event="oninput" /></div>
+                <input class="form-control" placeholder="عنوان، خلاصه، گروه یا متن راهنما..." @bind="_dSearch" @bind:event="oninput" /></div>
             <div class="admin-filter"><label class="form-label">گروه</label>
                 <LookupSelect Options="GroupOptions" Value="@_dGroup" ValueChanged="k => _dGroup = string.IsNullOrEmpty(k) ? null : k" Placeholder="همه گروه‌ها" SearchPlaceholder="جستجوی گروه..." /></div>
             <div class="admin-filter"><label class="form-label">وضعیت</label>
@@ -508,7 +508,7 @@
     // The guides left after the applied filters (all of them when none are applied), in the chosen sort order
     // (the display order set by the administrator when no column is chosen).
     private IReadOnlyList<UserGuide> Shown => TableSort.Apply(_guides.Where(g =>
-        GuideSearch.Matches(g.Title, g.Summary, GroupNameOf(g.GroupId), _search)
+        GuideSearch.Matches(g.Title, g.Summary, GroupNameOf(g.GroupId), _search, string.IsNullOrWhiteSpace(_search) ? null : GuideSearch.PlainText(g.ContentHtml))
         && (_group is null || (_group == NoGroupKey ? g.GroupId is null : g.GroupId?.ToString() == _group))
         && (_status is null || g.IsActive == (_status == "on"))), _sortBy, _sortDesc,
         ("order", g => g.SortOrder), ("title", g => g.Title), ("group", g => GroupNameOf(g.GroupId)),

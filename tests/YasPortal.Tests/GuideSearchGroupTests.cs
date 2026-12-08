@@ -21,6 +21,20 @@ public sealed class GuideSearchGroupTests
     }
 
     [Fact]
+    public void Search_also_finds_words_inside_the_guide_text_but_not_inside_its_tags()
+    {
+        var body = GuideSearch.PlainText("<h2>شروع</h2><p>برای ثبت&nbsp;سفارش، <a href=\"/store\">فروشگاه</a> را باز کنید.</p>");
+        Assert.True(GuideSearch.Matches("راهنما", null, null, "سفارش فروشگاه", body));
+        // the same words are not found when the text was not loaded, and a tag name or link address is not part of the text
+        Assert.False(GuideSearch.Matches("راهنما", null, null, "سفارش", null));
+        Assert.False(GuideSearch.Matches("راهنما", null, null, "href", body));
+        Assert.False(GuideSearch.Matches("راهنما", null, null, "حقوق", body));
+        // a search list item carries its text and is found through it
+        var list = new[] { new GuideListItem(Guid.NewGuid(), "الف", null, GuideVisibility.SignedIn, BodyText: body), Item("ب", null) };
+        Assert.Equal(["الف"], GuideCatalog.Search(list, "سفارش", null).Select(g => g.Title));
+    }
+
+    [Fact]
     public void Search_can_also_pick_one_group_or_the_guides_without_a_group()
     {
         var list = new[] { Item("الف", "درخواست‌ها"), Item("ب", "فروشگاه"), Item("ج", null) };
