@@ -8,8 +8,11 @@ namespace YasPortal.Infrastructure.Guides;
 /// <summary>The guides a reader may see (public ones for a visitor, public and signed-in ones for a signed-in person). An unreadable database gives no guides.</summary>
 public sealed class GuideProvider(IDbContextFactory<ApplicationDbContext> dbFactory, ILogger<GuideProvider> logger)
 {
-    /// <summary>The readable guides in display order, without their text.</summary>
-    public async Task<IReadOnlyList<GuideListItem>> ListAsync(bool signedIn, CancellationToken ct = default)
+    /// <summary>
+    /// The readable guides in display order. The text of each guide is left out, unless <paramref name="includeBodies"/> is set
+    /// (the guides page, so its search can find words inside the guides); then <see cref="GuideListItem.BodyText"/> holds the plain words of the text.
+    /// </summary>
+    public async Task<IReadOnlyList<GuideListItem>> ListAsync(bool signedIn, bool includeBodies = false, CancellationToken ct = default)
     {
         try
         {
@@ -25,9 +28,11 @@ public sealed class GuideProvider(IDbContextFactory<ApplicationDbContext> dbFact
                          from gr in groups.DefaultIfEmpty()
                          where gr == null || gr.IsActive
                          orderby g.SortOrder, g.CreatedAtUtc
-                         select new GuideListItem(g.Id, g.Title, g.Summary, g.Visibility, gr == null ? null : gr.Name, gr == null ? null : (int?)gr.SortOrder);
+                         select new { Item = new GuideListItem(g.Id, g.Title, g.Summary, g.Visibility, gr == null ? null : gr.Name, gr == null ? null : (int?)gr.SortOrder, null), Html = includeBodies ? g.ContentHtml : null };
             // Display order set by the administrator, then oldest first.
-            return await joined.ToListAsync(ct);
+            var rows = await joined.ToListAsync(ct);
+            // The stored page is HTML; keep only its readable words, once, here.
+            return rows.Select(r => includeBodies ? r.Item with { BodyText = GuideSearch.PlainText(r.Html) } : r.Item).ToList();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -105,5 +110,8 @@ public sealed class GuideProvider(IDbContextFactory<ApplicationDbContext> dbFact
 /// <summary>One file attached to a guide, without its contents.</summary>
 public sealed record GuideFileItem(Guid Id, string FileName, long SizeBytes);
 
-/// <summary>One guide in the list, without its text. <paramref name="GroupName"/> is the heading it is listed under and <paramref name="GroupOrder"/> that group's order number (both empty = no group).</summary>
-public sealed record GuideListItem(Guid Id, string Title, string? Summary, GuideVisibility Visibility, string? GroupName = null, int? GroupOrder = null);
+/// <summary>
+/// One guide in the list, without its page. <paramref name="GroupName"/> is the heading it is listed under and <paramref name="GroupOrder"/> that group's order number (both empty = no group).
+/// <paramref name="BodyText"/> is the plain words of the guide's text, only filled when the list was asked to include bodies (for searching).
+/// </summary>
+public sealed record GuideListItem(Guid Id, string Title, string? Summary, GuideVisibility Visibility, string? GroupName = null, int? GroupOrder = null, string? BodyText = null);

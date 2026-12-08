@@ -21,7 +21,7 @@ public static class GuideCatalog
     /// </summary>
     public static IReadOnlyList<GuideListItem> Search(IEnumerable<GuideListItem> guides, string? query, string? groupName) =>
         guides.Where(g => (groupName is null || (groupName.Length == 0 ? g.GroupName is null : g.GroupName == groupName))
-                          && GuideSearch.Matches(g.Title, g.Summary, g.GroupName, query)).ToList();
+                          && GuideSearch.Matches(g.Title, g.Summary, g.GroupName, query, g.BodyText)).ToList();
 
     /// <summary>
     /// The guides in sections, one per group. Groups come in the order the administrators gave them (the group's order number); groups with the

@@ -47,10 +47,10 @@
     }
     else
     {
-        @* The search box looks at the title, the summary and the group name. *@
+        @* The search box looks at the title, the summary, the group name and the text of the guide. *@
         <div class="guide-search">
             <i class="ti @Icons.Search"></i>
-            <input class="form-control" type="search" placeholder="جستجو در عنوان، خلاصه و گروه راهنماها..." @bind="_query" @bind:event="oninput" />
+            <input class="form-control" type="search" placeholder="جستجو در عنوان، خلاصه، گروه و متن راهنماها..." @bind="_query" @bind:event="oninput" />
         </div>
         @* One button per group (only when at least one guide has a group); the chosen button is highlighted, and "همه" shows everything. *@
         @if (_groupNames.Count > 0)
@@ -124,7 +124,8 @@
     protected override async Task OnInitializedAsync()
     {
         _signedIn = (await AuthState.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
-        _guides = await Provider.ListAsync(_signedIn);
+        // the guide texts come too, so the search can find words inside them
+        _guides = await Provider.ListAsync(_signedIn, includeBodies: true);
         _groupNames = _guides.Where(g => g.GroupName is not null).Select(g => g.GroupName!).Distinct().ToList();
         _hasUngrouped = _guides.Any(g => g.GroupName is null);
         _loading = false;
