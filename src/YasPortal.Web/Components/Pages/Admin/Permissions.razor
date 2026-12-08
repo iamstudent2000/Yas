@@ -12,6 +12,7 @@
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject AdminQueryService AdminQueries
 @inject AppState AppState
+@inject ExportFilesService Files
 
 @* Admin page 'permissions' (address /admin/permissions). A permission is one single right, for example 'view all requests'. *@
 @* The permissions themselves are defined by the application, so this page is mostly a reference list: for every permission it shows *@
@@ -82,7 +83,8 @@
 
                         @* Filters: search by name or code, and used or unused permissions. They apply when the search button is pressed. *@
                         <ListFilterBar Busy="_loading" ActiveCount="@((_search.Trim().Length > 0 ? 1 : 0) + (_usageFilter != "" ? 1 : 0))"
-                                       CanClear="@(_search != "" || _usageFilter != "" || _draftSearch != "" || _draftUsage != "")" OnSearch="SearchFiltersAsync" OnClear="ClearFiltersAsync">
+                                       CanClear="@(_search != "" || _usageFilter != "" || _draftSearch != "" || _draftUsage != "")" OnSearch="SearchFiltersAsync" OnClear="ClearFiltersAsync"
+                                       OnExport="ExportAsync" ExportPermission="@Perm.AdminPermissionsView" Exporting="_exporting">
                             <div class="admin-filter"><label class="form-label">جستجو</label>
                                 <input class="form-control" placeholder="نام یا کد مجوز..." @bind="_draftSearch" @bind:event="oninput" /></div>
                             <div class="admin-filter"><label class="form-label">مصرف</label>
@@ -336,6 +338,21 @@
             _groupMembershipCount = await db.PermissionGroupPermissions.CountAsync();
         }
         finally { _loading = false; }
+    }
+
+    private bool _exporting;
+
+    // Export: the permissions the applied filters found, with how many direct grants and groups use each one (a CSV, or a PDF when chosen in the ⋯ menu).
+    private async Task ExportAsync()
+    {
+        _exporting = true;
+        try
+        {
+            var rows = _permissions.Select(x => (IReadOnlyList<string>)[PermissionCategory(x.Code), x.Name, x.Code,
+                PersianText.ToPersianDigits(x.DirectAssignmentCount.ToString()), PersianText.ToPersianDigits(x.GroupMembershipCount.ToString())]).ToList();
+            await Files.SaveAsync("مجوزها", "permissions", ["بخش", "نام مجوز", "کد", "تعداد تخصیص مستقیم", "تعداد گروه‌ها"], rows);
+        }
+        finally { _exporting = false; }
     }
 
     // Expand or collapse the usage of one permission; opening it loads who and what uses it.

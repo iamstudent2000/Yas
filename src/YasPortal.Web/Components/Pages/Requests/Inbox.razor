@@ -15,6 +15,7 @@
 @inject WorkflowService Workflows
 @inject NotificationService NotificationSvc
 @inject AppState AppState
+@inject ExportFilesService Files
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
 @* The approver's inbox (address /requests/inbox). It lists the requests that are waiting for a decision from the position the *@
@@ -56,7 +57,8 @@
         @if (!_historyMode)
         {
             <RequestFilterBar Filter="_pendingFilter" Busy="_pendingLoading" Changed="OnPendingFilterChangedAsync"
-                              SortOptions="_pendingSortOptions" Sort="@(_pendingSort)" DefaultSort="created:asc" SortChanged="OnPendingSortChangedAsync" />
+                              SortOptions="_pendingSortOptions" Sort="@(_pendingSort)" DefaultSort="created:asc" SortChanged="OnPendingSortChangedAsync"
+                              OnExport="ExportPendingAsync" ExportPermission="@Perm.RequestsOwnView" Exporting="_exporting" />
             @* Result of the last bulk decision: one line per request saying whether it succeeded. *@
             @if (_bulkReport.Count > 0)
             {
@@ -262,6 +264,7 @@
             <ListFilterBar Busy="_historyLoading" ActiveCount="HistoryActiveCount"
                            CanClear="@(HistoryActiveCount > 0 || _dHistoryType is not null || _dHistoryStatus is not null || _dHistoryFrom is not null || _dHistoryTo is not null)"
                            OnSearch="SearchHistoryAsync" OnClear="ClearHistoryAsync"
+                           OnExport="ExportHistoryAsync" ExportPermission="@Perm.RequestsOwnView" Exporting="_exporting"
                            SortOptions="_historySortOptions" Sort="@(_historySort)" DefaultSort="acted:desc" SortChanged="OnHistorySortChangedAsync">
                 <div class="admin-filter">
                     <label class="form-label">نوع درخواست</label>
@@ -829,29 +832,7 @@
             // not WorkflowRequestStep: Reopen() wipes a step's ActedBy/ActedAt when a later step
             // sends the request back to it, which used to make that approval vanish from here.
             // Superseded steps never produce a decision, so they can't appear as one either.
-            var matchQuery = db.WorkflowStepDecisions.AsNoTracking()
-                .Where(d => (positionId != null && d.ApproverPositionId == positionId) || (actorId != null && d.ActedByEmployeeId == actorId))
-                .Join(
-                    db.WorkflowRequests.AsNoTracking(),
-                    d => d.RequestId,
-                    r => r.Id,
-                    (d, r) => new { DecisionId = d.Id, RequestId = r.Id, r.WorkflowType, d.Outcome, d.ActedAtUtc });
-
-            if (_historyTypeFilter is WorkflowTypeCode typeFilter)
-                matchQuery = matchQuery.Where(x => x.WorkflowType == typeFilter);
-            if (_historyStatusFilter is WorkflowStepStatus statusFilter)
-                matchQuery = matchQuery.Where(x => x.Outcome == statusFilter);
-            // The picked days are local days; decision times are stored in UTC, so the day limits are converted first.
-            if (_historyFrom is DateTime from)
-            {
-                var fromUtc = from.Date.ToUniversalTime();
-                matchQuery = matchQuery.Where(x => x.ActedAtUtc >= fromUtc);
-            }
-            if (_historyTo is DateTime to)
-            {
-                var toUtc = to.Date.AddDays(1).ToUniversalTime();
-                matchQuery = matchQuery.Where(x => x.ActedAtUtc < toUtc);
-            }
+            var matchQuery = HistoryMatches(db, positionId, actorId);
 
             _historyTotalCount = await matchQuery.CountAsync();
             if (_historyPage > 1 && (_historyPage - 1) * _historyPageSize >= _historyTotalCount)
@@ -911,6 +892,112 @@
                 .ToList();
         }
         finally { _historyLoading = false; }
+    }
+
+    // One matching past decision: just enough to filter, count, sort and page in the database.
+    private sealed class HistoryMatch
+    {
+        public Guid DecisionId { get; init; }
+        public Guid RequestId { get; init; }
+        public WorkflowTypeCode WorkflowType { get; init; }
+        public WorkflowStepStatus Outcome { get; init; }
+        public DateTime ActedAtUtc { get; init; }
+    }
+
+    // The decisions of this person's history that match the applied filters (type, outcome and dates). The list and the export both use it.
+    private IQueryable<HistoryMatch> HistoryMatches(ApplicationDbContext db, Guid? positionId, Guid? actorId)
+    {
+        var matchQuery = db.WorkflowStepDecisions.AsNoTracking()
+            .Where(d => (positionId != null && d.ApproverPositionId == positionId) || (actorId != null && d.ActedByEmployeeId == actorId))
+            .Join(
+                db.WorkflowRequests.AsNoTracking(),
+                d => d.RequestId,
+                r => r.Id,
+                (d, r) => new HistoryMatch { DecisionId = d.Id, RequestId = r.Id, WorkflowType = r.WorkflowType, Outcome = d.Outcome, ActedAtUtc = d.ActedAtUtc });
+
+        if (_historyTypeFilter is WorkflowTypeCode typeFilter)
+            matchQuery = matchQuery.Where(x => x.WorkflowType == typeFilter);
+        if (_historyStatusFilter is WorkflowStepStatus statusFilter)
+            matchQuery = matchQuery.Where(x => x.Outcome == statusFilter);
+        // The picked days are local days; decision times are stored in UTC, so the day limits are converted first.
+        if (_historyFrom is DateTime from)
+        {
+            var fromUtc = from.Date.ToUniversalTime();
+            matchQuery = matchQuery.Where(x => x.ActedAtUtc >= fromUtc);
+        }
+        if (_historyTo is DateTime to)
+        {
+            var toUtc = to.Date.AddDays(1).ToUniversalTime();
+            matchQuery = matchQuery.Where(x => x.ActedAtUtc < toUtc);
+        }
+        return matchQuery;
+    }
+
+    private bool _exporting;
+
+    // Export of the "waiting for me" view: every request that waits for this person and fits the applied filters (not only this page, up to the export limit),
+    // in the order chosen on screen. A CSV, or a PDF when chosen in the ⋯ menu.
+    private async Task ExportPendingAsync()
+    {
+        if (_approverPositionId is not Guid positionId) return;
+        _exporting = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var delegations = await Workflows.GetActiveDelegationsAsync(_employeeId, DateTime.Now);
+            var query = _pendingFilter.Apply(WorkflowService.PendingFor(db, positionId, delegations).AsNoTracking(), db);
+            var total = await query.CountAsync();
+            var (key, desc) = SortSelect.Split(_pendingSort);
+            var requests = await WorkflowRequestSort.Apply(query, key, desc, db).Include(x => x.Steps).AsSplitQuery().Take(ExportFilesService.CsvMaxRows).ToListAsync();
+            var requesterIds = requests.Select(x => x.RequesterEmployeeId).Distinct().ToList();
+            var names = requesterIds.Count == 0 ? [] : await db.Employees.AsNoTracking().Where(x => requesterIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.FullName);
+            var rows = requests.Select(r => (IReadOnlyList<string>)[r.Id.ToString("N")[..8], WorkflowFieldCatalog.GetDisplayName(r.WorkflowType),
+                names.GetValueOrDefault(r.RequesterEmployeeId, "—"), PersianText.ToPersianDateTime(r.CreatedAtUtc),
+                string.Join(" / ", r.CurrentSteps.Where(s => s.Status == WorkflowStepStatus.Pending).Select(s => s.Name))]).ToList();
+            await Files.SaveAsync("کارتابل تاییدات", "inbox-waiting", ["شماره درخواست", "نوع", "درخواست‌کننده", "تاریخ ثبت", "مرحله منتظر تصمیم"], rows);
+            if (total > requests.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
+        }
+        finally { _exporting = false; }
+    }
+
+    // Export of the history view: every decision this person made that fits the applied filters (not only this page, up to the export limit),
+    // in the order chosen on screen. A CSV, or a PDF when chosen in the ⋯ menu.
+    private async Task ExportHistoryAsync()
+    {
+        if (_approverPositionId is null && _employeeId is null) return;
+        _exporting = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var matchQuery = HistoryMatches(db, _approverPositionId, _employeeId);
+            var total = await matchQuery.CountAsync();
+            var (historyKey, historyDesc) = SortSelect.Split(_historySort);
+            var ordered = historyKey switch
+            {
+                "type" => WorkflowRequestSort.OrderByType(matchQuery, nameof(WorkflowRequest.WorkflowType), historyDesc),
+                "outcome" => historyDesc ? matchQuery.OrderByDescending(x => x.Outcome) : matchQuery.OrderBy(x => x.Outcome),
+                _ => historyDesc ? matchQuery.OrderByDescending(x => x.ActedAtUtc) : matchQuery.OrderBy(x => x.ActedAtUtc),
+            };
+            var matches = await ordered.ThenBy(x => x.DecisionId).Take(ExportFilesService.CsvMaxRows).ToListAsync();
+            var decisionIds = matches.Select(x => x.DecisionId).ToList();
+            var decisions = await db.WorkflowStepDecisions.AsNoTracking().Where(d => decisionIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id);
+            var requestIds = matches.Select(x => x.RequestId).Distinct().ToList();
+            var requests = (await db.WorkflowRequests.AsNoTracking().Include(x => x.Steps).Where(x => requestIds.Contains(x.Id)).ToListAsync()).ToDictionary(x => x.Id);
+            var requesterIds = requests.Values.Select(x => x.RequesterEmployeeId).Distinct().ToList();
+            var names = requesterIds.Count == 0 ? [] : await db.Employees.AsNoTracking().Where(e => requesterIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.FullName);
+            var rows = matches.Where(m => requests.ContainsKey(m.RequestId) && decisions.ContainsKey(m.DecisionId)).Select(m =>
+            {
+                var request = requests[m.RequestId];
+                var decision = decisions[m.DecisionId];
+                var stepName = request.Steps.FirstOrDefault(s => s.Id == decision.StepId)?.Name ?? "—";
+                return (IReadOnlyList<string>)[request.Id.ToString("N")[..8], WorkflowFieldCatalog.GetDisplayName(request.WorkflowType),
+                    names.GetValueOrDefault(request.RequesterEmployeeId, "—"), stepName, WorkflowDisplay.StepLabel(decision.Outcome, isCurrent: false),
+                    PersianText.ToPersianDateTime(decision.ActedAtUtc)];
+            }).ToList();
+            await Files.SaveAsync("تاریخچه تصمیمات من", "inbox-history", ["شماره درخواست", "نوع", "درخواست‌کننده", "مرحله", "نتیجه", "زمان تصمیم"], rows);
+            if (total > matches.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
+        }
+        finally { _exporting = false; }
     }
 
     private static readonly IReadOnlyList<(string Key, string Text)> _typeOptions =

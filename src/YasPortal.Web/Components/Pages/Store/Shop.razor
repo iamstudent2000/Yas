@@ -10,6 +10,7 @@
 @inject StoreService Store
 @inject StoreOrderService Orders
 @inject StoreLotteryService Lottery
+@inject ExportFilesService Files
 @inject WorkflowService Workflows
 @inject IPermissionChecker PermissionChecker
 @inject AuthenticationStateProvider AuthState
@@ -55,7 +56,8 @@
     @* Search form: item name or code, and item category. As elsewhere in the portal, nothing is searched until the search button is pressed. *@
     <ListFilterBar Busy="_loading" ActiveCount="@((string.IsNullOrWhiteSpace(_search) ? 0 : 1) + (_categoryId is null ? 0 : 1))"
                    CanClear="@(!string.IsNullOrWhiteSpace(_search) || _categoryId is not null || !string.IsNullOrWhiteSpace(_draftSearch) || _draftCategory is not null)"
-                   OnSearch="ApplyFiltersAsync" OnClear="ClearFiltersAsync" FilterSnapshot="@(() => new { Search = _search, CategoryId = _categoryId })">
+                   OnSearch="ApplyFiltersAsync" OnClear="ClearFiltersAsync" FilterSnapshot="@(() => new { Search = _search, CategoryId = _categoryId })"
+                   OnExport="ExportAsync" ExportPermission="@Perm.StoreShopView" Exporting="_exporting">
         <div class="admin-filter"><label class="form-label">جستجو</label>
             <input class="form-control" placeholder="نام یا کد کالا..." @bind="_draftSearch" @bind:event="oninput" /></div>
         <div class="admin-filter"><label class="form-label">گروه کالا</label>
@@ -358,6 +360,28 @@
         _draftCategory = null;
         await ApplyFiltersAsync();
     }
+    private bool _exporting;
+
+    // Export: a file of every item the applied filters find (not only this page, up to the export limit): a CSV, or a PDF when chosen in the ⋯ menu.
+    private async Task ExportAsync()
+    {
+        _exporting = true;
+        try
+        {
+            var found = await Store.SearchItemsAsync(new StoreItemFilter { Search = _search, CategoryId = _categoryId, Active = true, Visible = true, ActiveCategoriesOnly = true }, 1, ExportFilesService.CsvMaxRows);
+            var rows = found.Rows.Select(i => (IReadOnlyList<string>)[i.Code, i.Name, i.CategoryName, i.Unit,
+                i.Price is decimal price ? StoreMoney.Plain(price) : "",
+                PersianText.ToPersianDigits(i.Stock.ToString("0.###")),
+                i.MaxPerRequest > 0 ? PersianText.ToPersianDigits(i.MaxPerRequest.ToString("0.###")) : "",
+                i.IsLottery ? "قرعه‌کشی" : "درخواست مستقیم",
+                i.RequestOpensOn is DateTime opens ? PersianText.ToPersianDate(opens) : "",
+                i.RequestClosesOn is DateTime closes ? PersianText.ToPersianDate(closes) : ""]).ToList();
+            await Files.SaveAsync("فروشگاه", "store-shop", ["کد", "نام کالا", "گروه", "واحد", "قیمت هر واحد (تومان)", "موجودی", "حداکثر برای هر نفر", "روش توزیع", "شروع درخواست", "پایان درخواست"], rows);
+            if (found.Total > found.Rows.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
+        }
+        finally { _exporting = false; }
+    }
+
     // Page navigation handlers: go to another page, or change how many items are shown per page.
     private async Task PageChangedAsync(int p) { _pageNo = p; await LoadAsync(); }
     private async Task PageSizeChangedAsync(int s) { _pageSize = s; _pageNo = 1; await LoadAsync(); }

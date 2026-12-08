@@ -10,6 +10,7 @@
 @inject StoreLotteryService Lottery
 @inject AuthenticationStateProvider AuthState
 @inject AppState AppState
+@inject ExportFilesService Files
 @* The storekeeper's lottery desk: lottery items with applications waiting, the list of applicants (valid and invalid), a summary before drawing, one button that draws, and the result of the last draw. *@
 
 @* Store admin: lottery desk (address /admin/store/lottery), for storekeepers who can issue goods. *@
@@ -24,6 +25,14 @@
             <h1 class="page-title"><i class="ti @Icons.Box"></i> قرعه‌کشی کالاها</h1>
             <p class="page-subtitle">بعد از پایان دوره درخواست، قرعه‌کشی را انجام دهید. برندگان به‌اندازهٔ موجودی انتخاب می‌شوند، سفارش آن‌ها برای تایید می‌رود و بقیه با اعلان مطلع می‌شوند. هر کالا فقط یک بار قرعه‌کشی می‌شود.</p>
         </div>
+        @* Export of the items waiting for a draw, as shown in the table below (this page has its own two buttons, so it has no ⋯ menu). *@
+        @if (_items.Count > 0)
+        {
+            <div class="form-actions no-print">
+                <button type="button" class="btn btn-secondary" disabled="@_exporting" @onclick="() => ExportAsync(false)"><i class="ti @Icons.ExportData"></i> خروجی CSV</button>
+                <button type="button" class="btn btn-secondary" disabled="@_exporting" @onclick="() => ExportAsync(true)"><i class="ti @Icons.ExportData"></i> خروجی PDF</button>
+            </div>
+        }
     </div>
 
     @* Result of the draw that was just run: counts and the names of winners, valid people not drawn, and invalid applicants. It stays until closed. *@
@@ -158,6 +167,25 @@
         ("name", a => a.EmployeeName), ("position", a => a.PositionName), ("qty", a => a.Quantity), ("date", a => a.AppliedAtUtc));
     private void SortBy(string col) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col); _page = 1; }
     private void ApplicantSortBy(string col) => (_aSort, _aDesc) = TableSort.Toggle(_aSort, _aDesc, col);
+
+    private bool _exporting;
+
+    // Export: the items waiting for a draw in the order shown on screen, with the numbers the summary shows (applicants, valid applicants, quantities, stock).
+    // pdf = true makes a PDF of the same rows instead of a CSV.
+    private async Task ExportAsync(bool pdf)
+    {
+        _exporting = true;
+        try
+        {
+            string Status(LotteryItemRow i) => i.Window == StoreRequestWindow.Closed ? "آماده قرعه‌کشی" : i.ClosesOn is null ? "تاریخ پایان ندارد" : "ثبت‌نام باز است";
+            var rows = SortedItems.Select(i => (IReadOnlyList<string>)[i.Code, i.Name, i.Unit, i.ClosesOn is DateTime c ? StoreWhen.Format(c) : "",
+                PersianText.ToPersianDigits(i.Applicants.ToString()), PersianText.ToPersianDigits(i.ValidApplicants.ToString()),
+                PersianText.ToPersianDigits(i.TotalQuantity.ToString("0.###")), PersianText.ToPersianDigits(i.ValidQuantity.ToString("0.###")),
+                PersianText.ToPersianDigits(i.Stock.ToString("0.###")), Status(i)]).ToList();
+            await Files.SaveAsync("قرعه‌کشی کالاها", "store-lottery", ["کد", "کالا", "واحد", "پایان ثبت‌نام", "متقاضیان", "متقاضیان معتبر", "مجموع درخواست", "درخواست معتبر", "موجودی", "وضعیت"], rows, pdf: pdf);
+        }
+        finally { _exporting = false; }
+    }
 
     // On opening, load the items that have registrations waiting.
     protected override async Task OnInitializedAsync() => await LoadAsync();
