@@ -564,7 +564,8 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
     }
 
     // One page of a person's own notifications (removed ones are hidden), optionally unread only or one kind, in the chosen order.
-    public async Task<(List<Notification> Items, int Total)> ListAsync(Guid employeeId, bool unreadOnly, int page, int pageSize, NotificationKind? kind = null, bool oldestFirst = false, bool unreadFirst = false, CancellationToken ct = default)
+    // recordView = false is for the silent background refresh of an open list: the person did not open anything, so no audit row is written.
+    public async Task<(List<Notification> Items, int Total)> ListAsync(Guid employeeId, bool unreadOnly, int page, int pageSize, NotificationKind? kind = null, bool oldestFirst = false, bool unreadFirst = false, bool recordView = true, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Notifications.AsNoTracking().Where(x => x.RecipientEmployeeId == employeeId && x.RemovedAtUtc == null);
@@ -580,7 +581,7 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
         var items = await ordered.ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         // Opening the list is itself recorded in the audit log, at most once a minute for the same page view.
         // The person is looking at these notifications now. One row per page of the list (not per reload within a minute).
-        if (audit is not null && await audit.ShouldLogAsync($"notifications:{page}:{pageSize}:{unreadOnly}:{kind}:{oldestFirst}:{unreadFirst}", TimeSpan.FromMinutes(1), employeeId))
+        if (recordView && audit is not null && await audit.ShouldLogAsync($"notifications:{page}:{pageSize}:{unreadOnly}:{kind}:{oldestFirst}:{unreadFirst}", TimeSpan.FromMinutes(1), employeeId))
             await audit.WriteAsync(AuditActions.NotificationsViewed, AuditEntityTypes.Notification, null,
                 new { Page = page, Shown = items.Count, UnreadShown = items.Count(x => !x.IsRead), UnreadOnly = unreadOnly, Ids = string.Join(", ", items.Select(x => x.Id)) },
                 employeeId: employeeId);

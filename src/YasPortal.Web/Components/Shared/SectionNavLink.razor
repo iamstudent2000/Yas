@@ -48,7 +48,17 @@
 
     // Re-draw whenever the address changes so the highlight follows navigation.
     private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
-        => await InvokeAsync(StateHasChanged);
+    {
+        // An "async void" handler must never throw, so a session that ended meanwhile is ignored.
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The session ended; nothing to draw any more.
+        }
+    }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 }

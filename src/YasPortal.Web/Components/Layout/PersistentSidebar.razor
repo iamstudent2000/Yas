@@ -125,14 +125,27 @@
 
     private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        await RefreshBadgesAsync();
-        await InvokeAsync(StateHasChanged);
+        await RefreshAndRenderAsync();
     }
 
     private async void OnAppStateChanged()
     {
-        await RefreshBadgesAsync();
-        await InvokeAsync(StateHasChanged);
+        await RefreshAndRenderAsync();
+    }
+
+    // Re-reads the counters and redraws. If the browser session has already ended, the redraw is quietly skipped
+    // (an "async void" handler has nobody to receive an error, so it must never throw).
+    private async Task RefreshAndRenderAsync()
+    {
+        try
+        {
+            await RefreshBadgesAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The session ended while the work was running; nothing to draw any more.
+        }
     }
 
     // Reads the three counters for the signed-in person. A failure just resets them to zero so the menu never breaks.
