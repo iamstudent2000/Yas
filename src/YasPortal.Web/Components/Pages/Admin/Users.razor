@@ -87,7 +87,7 @@
                                 <small class="help-text">@string.Join(" · ", _policy.Describe())</small>
                             </div>
                         }
-                        <div class="form-field admin-row-check"><label class="check-row"><input type="checkbox" @bind="_isAdmin" /> <span>مدیر سامانه باشد</span></label></div>
+                        <div class="form-field admin-row-check"><label class="check-row"><input type="checkbox" @bind="_isAdmin" disabled="@(!_actorIsAdmin)" /> <span>مدیر سامانه باشد</span></label></div>
                         <div class="form-field admin-row-submit">
                             <div class="form-actions">
                                 <button class="btn btn-primary" @onclick="SaveEmployee"><i class="ti @Icons.Save"></i> @(_editingId is null ? "ایجاد کاربر" : "ذخیره")</button>
@@ -237,7 +237,7 @@
 @code {
     // State of the page: what the person may do (manage users, set passwords), the current page of users,
     // and the values typed in the add/edit form.
-    private bool _canManage, _canSetPassword;
+    private bool _canManage, _canSetPassword, _actorIsAdmin;   // _actorIsAdmin: only a system administrator may change the administrator tick
     private Guid? _myId, _confirmOffId;   // the signed-in person, and the row waiting for the second "deactivate" click
     private List<AdminQueryService.EmployeePageRow> _employees = [];
     private Guid? _editingId, _organizationId;
@@ -283,6 +283,7 @@
     {
         var principal = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
         _myId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var myId) ? myId : null;
+        _actorIsAdmin = principal.HasClaim("yas_is_admin", "True");
         _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersManage);
         _canSetPassword = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersPasswordSet);
         _policy = await PolicyService.GetAsync();
@@ -402,9 +403,10 @@
     private YasPortal.Domain.Security.PasswordPolicy _policy = YasPortal.Domain.Security.PasswordPolicy.CreateDefault();
 
     // Save button of the form. Checks, in order: code, username, name and organisation are filled in; the code is not used by
-    // someone else; only people allowed to set passwords may change one; the password follows the password policy; a new user
-    // must have a password and a unique username. When an existing user becomes a system administrator, their active
-    // position assignments are ended, because administrators hold no positions. A password reset is written to the audit log.
+    // someone else; only people allowed to set passwords may set one (also for a new user); only a system administrator may
+    // change the administrator tick; the password follows the password policy; a new user must have a password and a unique
+    // username. When an existing user becomes a system administrator, their active position assignments are ended,
+    // because administrators hold no positions. A password reset is written to the audit log.
     private async Task SaveEmployee()
     {
         if (!_canManage) return;
@@ -420,7 +422,8 @@
             AppState.AddToast("کارمندی با این کد قبلاً ثبت شده است.", ToastLevel.Error);
             return;
         }
-        if (_editingId is not null && !_canSetPassword && !string.IsNullOrWhiteSpace(_password))
+        // A new user always gets a password, so setting one needs the same permission as changing one.
+        if (!_canSetPassword && (_editingId is null || !string.IsNullOrWhiteSpace(_password)))
         {
             AppState.AddToast("شما مجوز تغییر رمز عبور کاربران را ندارید.", ToastLevel.Error);
             return;
@@ -434,6 +437,15 @@
                 AppState.AddToast(string.Join(" ", passwordErrors), ToastLevel.Error);
                 return;
             }
+        }
+        // The administrator tick is the system administrator's alone (checked against the stored value, not the page's copy).
+        var currentlyAdmin = false;
+        if (_editingId is Guid editedId)
+            currentlyAdmin = await db.Employees.Where(x => x.Id == editedId).Select(x => x.IsAdmin).SingleAsync();
+        if (OwnAccountRule.AdminFlagRefusal(_actorIsAdmin, currentlyAdmin, _isAdmin) is { } adminRefusal)
+        {
+            AppState.AddToast(adminRefusal, ToastLevel.Error);
+            return;
         }
         var resettingPassword = _editingId is not null && !string.IsNullOrWhiteSpace(_password);
         Employee employee;

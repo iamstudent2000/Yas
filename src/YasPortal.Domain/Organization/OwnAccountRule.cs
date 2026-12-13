@@ -13,4 +13,14 @@ public static class OwnAccountRule
         if (deactivating) return "نمی‌توانید حساب خودتان را غیرفعال کنید.";
         return removingAdmin ? "نمی‌توانید دسترسی مدیر سامانه را از خودتان بردارید." : null;
     }
+
+    /// <summary>
+    /// A Persian reason the "system administrator" tick may not be changed, or null when it is allowed.
+    /// Only a system administrator may make someone an administrator or take that away; a user manager who is not an administrator may not.
+    /// </summary>
+    public static string? AdminFlagRefusal(bool actorIsAdmin, bool currentlyAdmin, bool wantsAdmin)
+    {
+        if (actorIsAdmin || currentlyAdmin == wantsAdmin) return null;
+        return "فقط مدیر سامانه می‌تواند مدیر سامانه تعیین کند یا بردارد.";
+    }
 }
