@@ -2,7 +2,8 @@ namespace YasPortal.Web.Services;
 
 // Holds the small pieces of screen state that belong to one signed-in browser session: the pop-up "toast" messages
 // (short success or error notes that vanish by themselves) and the unread-notification count shown in the top bar.
-// Pages and layout parts subscribe to the change event so the screen refreshes when something here changes.
+// Pages and layout parts subscribe to the events so the screen refreshes when something here changes.
+// There are two events: one for toasts only, and one for the counters (badges) only, so a toast never makes the menus re-read the database.
 /// <summary>
 /// Blazor Server scoped state for application-wide UI notifications and toast messages.
 /// One instance is created per Blazor circuit/user.
@@ -15,8 +16,11 @@ public sealed class AppState : IDisposable
     private readonly Dictionary<Guid, Timer> _toastTimers = [];
     private bool _disposed;
 
-    // Raised whenever anything on this object changes, so listening components redraw themselves.
+    // Raised when a counter changes (unread notifications, request or inbox badges), so the bell, the menu and the tabs re-read their numbers.
     public event Action? OnChange;
+
+    // Raised only when a toast is added or removed, so just the toast pop-ups redraw themselves.
+    public event Action? OnToastsChanged;
 
     /// <summary>
     /// Newest toast is always first. A snapshot is returned so the renderer never
@@ -92,7 +96,7 @@ public sealed class AppState : IDisposable
                 Timeout.Infinite);
         }
 
-        NotifyStateChanged();
+        NotifyToastsChanged();
     }
 
     // Removes one toast, either because its timer ran out or because it was closed.
@@ -113,13 +117,20 @@ public sealed class AppState : IDisposable
         }
 
         if (removed)
-            NotifyStateChanged();
+            NotifyToastsChanged();
     }
 
     private void NotifyStateChanged()
     {
         if (!_disposed)
             OnChange?.Invoke();
+    }
+
+    // Tells the toast pop-ups (and nothing else) that the list of toasts changed.
+    private void NotifyToastsChanged()
+    {
+        if (!_disposed)
+            OnToastsChanged?.Invoke();
     }
 
     // Called when the session ends: stops every toast timer and forgets all listeners so nothing keeps running.
@@ -134,6 +145,7 @@ public sealed class AppState : IDisposable
 
             _disposed = true;
             OnChange = null;
+            OnToastsChanged = null;
             _toasts.Clear();
             timers = _toastTimers.Values.ToArray();
             _toastTimers.Clear();

@@ -68,8 +68,16 @@
     // Called when something changes elsewhere in the app (for example a request is decided), so the counters stay current.
     private async void OnAppStateChanged()
     {
-        await RefreshBadgesAsync();
-        await InvokeAsync(StateHasChanged);
+        // An "async void" handler must never throw, so a session that ended meanwhile is ignored.
+        try
+        {
+            await RefreshBadgesAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The session ended while the work was running; nothing to draw any more.
+        }
     }
 
     // Stop listening for changes when the tab bar goes away.

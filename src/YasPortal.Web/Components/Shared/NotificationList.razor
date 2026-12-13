@@ -158,14 +158,15 @@
                 return;
             }
 
+            // The silent 30-second refresh (quiet) is not a person opening the list, so it must not add audit rows.
             var (sortKey, sortDesc) = SortSelect.Split(_sort);
             var oldestFirst = sortKey == "created" && !sortDesc;
             var unreadFirst = sortKey == "unread";
-            (_items, _total) = await NotificationSvc.ListAsync(employeeId, _unreadOnly, _page, _pageSize, _kind, oldestFirst, unreadFirst);
+            (_items, _total) = await NotificationSvc.ListAsync(employeeId, _unreadOnly, _page, _pageSize, _kind, oldestFirst, unreadFirst, recordView: !quiet);
             if (_items.Count == 0 && _page > 1)
             {
                 _page = Math.Max(1, (int)Math.Ceiling(_total / (double)_pageSize));
-                (_items, _total) = await NotificationSvc.ListAsync(employeeId, _unreadOnly, _page, _pageSize, _kind, oldestFirst, unreadFirst);
+                (_items, _total) = await NotificationSvc.ListAsync(employeeId, _unreadOnly, _page, _pageSize, _kind, oldestFirst, unreadFirst, recordView: !quiet);
             }
             _unread = await NotificationSvc.CountUnreadAsync(employeeId);
         }

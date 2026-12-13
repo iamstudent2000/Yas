@@ -57,10 +57,19 @@
 
     private async void OnAppStateChanged() => await RefreshAndRenderAsync();
 
+    // Re-reads the count and redraws. If the browser session has already ended, the redraw is quietly skipped
+    // (an "async void" handler has nobody to receive an error, so it must never throw).
     private async Task RefreshAndRenderAsync()
     {
-        await RefreshAsync();
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await RefreshAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The session ended while the work was running; nothing to draw any more.
+        }
     }
 
     // Reads the unread count and decides which notifications page the bell links to. A failure just shows no badge.
