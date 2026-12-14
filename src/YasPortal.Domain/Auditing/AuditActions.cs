@@ -38,6 +38,7 @@ public static class AuditActions
     public const string NotificationsMarkedRead = "NotificationsMarkedRead";
     public const string AuditEntryViewed = "AuditEntryViewed";
     public const string AuditArchived = "AuditArchived";
+    public const string AccountUnlocked = "AccountUnlocked";   // an administrator removed a sign-in lock
 
     // The list below is used to fill the event filter on the audit page.
     /// <summary>The explicit events, in the order the audit page offers them.</summary>
@@ -47,7 +48,7 @@ public static class AuditActions
         PasswordChanged, PasswordReset, ReportExported, Searched, PageViewed, AccessDenied,
         RequestViewed, RequestPdfDownloaded, RequestFormPrinted, PhoneBookPrinted,
         NotificationSent, NotificationRetracted, NotificationRemoved, NotificationRestored,
-        NotificationsViewed, NotificationRead, NotificationsMarkedRead, AuditEntryViewed, AuditArchived,
+        NotificationsViewed, NotificationRead, NotificationsMarkedRead, AuditEntryViewed, AuditArchived, AccountUnlocked,
     ];
 }
 
@@ -78,5 +79,6 @@ public static class AuditReasons
     public const string UnknownOrInactive = "UnknownOrInactive";
     public const string BadPassword = "BadPassword";
     public const string NoPosition = "NoPosition";
+    public const string TooManyAttempts = "TooManyAttempts";
     public const string IdentityInvalid = "IdentityInvalid";
 }

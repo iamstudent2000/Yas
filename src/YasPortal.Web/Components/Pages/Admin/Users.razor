@@ -7,6 +7,8 @@
 @using Microsoft.AspNetCore.Components.Web
 @using YasPortal.Domain.Auditing
 @using YasPortal.Domain.Organization
+@using YasPortal.Infrastructure.Authorization
+@using YasPortal.Infrastructure.Formatting
 @using YasPortal.Infrastructure.Persistence
 @using YasPortal.Web.Services
 @using YasPortal.Web.Components.Shared
@@ -19,12 +21,14 @@
 @inject ReportExportService Reports
 @inject PasswordPolicyService PolicyService
 @inject AuditEventWriter Audit
+@inject LoginThrottle Throttle
 @inject AuthenticationStateProvider AuthStateProvider
 
 @* Admin page 'users and employees' (address /admin/users). A user is an employee who can sign in. People with the view *@
 @* permission can search the list; people with the manage permission can add, edit, activate or deactivate users. *@
 @* Users are never deleted, only deactivated, so history and audit records stay complete. Positions are not assigned here *@
 @* but on the positions page. Deactivating asks for a second click, and nobody can deactivate or demote their own account. *@
+@* A box at the top lists sign-ins locked after too many wrong passwords and lets people with the manage permission unlock them. *@
 <PageTitle>کاربران - یاس پورتال</PageTitle>
 
 <div class="admin-page">
@@ -56,6 +60,42 @@
             سامانه</span><strong class="stat-value">@_adminCount</strong>
         </div>
     </div>
+
+    @* Sign-ins that are locked right now (too many wrong passwords). People who may manage users can unlock them here; *@
+    @* a password reset unlocks the person too. The box is only drawn while at least one username is locked. *@
+    @if (_locked.Count > 0)
+    {
+        <section class="card">
+            <div class="card-toolbar">
+                <div>
+                    <h2 class="section-title"><i class="ti @Icons.Restricted"></i> ورودهای قفل‌شده <span class="badge badge-muted">@PersianText.ToPersianDigits(_locked.Count.ToString()) مورد</span></h2>
+                    <p class="muted">این نام‌های کاربری به‌دلیل رمز عبور اشتباه تکراری موقتاً قفل شده‌اند. قفل پس از پایان زمان خودکار باز می‌شود.</p>
+                </div>
+            </div>
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>نام کاربری</th><th>نام</th><th>تلاش ناموفق</th><th>پایان قفل</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in _locked)
+                        {
+                            <tr>
+                                <td dir="ltr">@l.Username</td>
+                                <td>@(_lockedNames.TryGetValue(l.Username.ToLowerInvariant(), out var person) ? person.FullName : "—")</td>
+                                <td>@PersianText.ToPersianDigits(l.FailedAttempts.ToString())</td>
+                                <td>@PersianText.ToPersianDateTime(l.LockedUntil.UtcDateTime) (@PersianText.ToPersianDigits(MinutesLeft(l).ToString()) دقیقه دیگر)</td>
+                                <td>
+                                    @if (_canManage)
+                                    {
+                                        <button type="button" class="btn btn-secondary btn-sm" @onclick="() => UnlockAsync(l.Username)"><i class="ti @Icons.Unlock"></i> باز کردن قفل</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 
     <div class="admin-stack">
         @* Form to add a new user (in the page) or edit the selected one (in a window): employee code, username, full name, organisation, password and *@
@@ -290,12 +330,49 @@
         await LoadAsync();
     }
 
+    // The sign-ins locked right now, with the full names of the people they belong to (when the username is known).
+    private IReadOnlyList<LockedAccount> _locked = [];
+    private Dictionary<string, (Guid Id, string FullName)> _lockedNames = [];
+
+    private async Task LoadLockedAsync()
+    {
+        _locked = Throttle.LockedAccounts();
+        _lockedNames = [];
+        if (_locked.Count == 0)
+            return;
+
+        var names = _locked.Select(x => x.Username.ToLower()).ToList();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var people = await db.Employees.AsNoTracking().Where(x => names.Contains(x.Username.ToLower())).Select(x => new { x.Id, x.Username, x.FullName }).ToListAsync();
+        _lockedNames = people.ToDictionary(x => x.Username.ToLowerInvariant(), x => (x.Id, x.FullName));
+    }
+
+    // Whole minutes left until the lock ends (at least one while it is still locked).
+    private static int MinutesLeft(LockedAccount account) => Math.Max(1, (int)Math.Ceiling((account.LockedUntil - DateTimeOffset.UtcNow).TotalMinutes));
+
+    // Removes the lock of one username, records who did it in the audit history, and refreshes the page.
+    private async Task UnlockAsync(string username)
+    {
+        if (!_canManage)
+            return;
+
+        if (Throttle.Unlock(username))
+        {
+            string? employeeId = _lockedNames.TryGetValue(username.ToLowerInvariant(), out var person) ? person.Id.ToString() : null;
+            await Audit.WriteAsync(AuditActions.AccountUnlocked, nameof(Employee), employeeId, new { Username = username });
+            AppState.AddToast("قفل ورود باز شد.", ToastLevel.Success);
+        }
+
+        await LoadAsync();
+    }
+
     // Load one page of users for the applied filters, plus the total numbers of active users and administrators shown in the header.
     private async Task LoadAsync()
     {
         _loading = true;
         try
         {
+            await LoadLockedAsync();
             var result = await AdminQueries.GetEmployeesAsync(_page, _pageSize, _applied.Search, _sortBy, _sortDesc, default,
                 _applied.Status == "" ? null : _applied.Status == "active", _applied.OrganizationId, _applied.PositionId);
             _employees = result.Items.ToList();
@@ -494,7 +571,11 @@
         }
         await db.SaveChangesAsync();
         if (resettingPassword)
+        {
             await Audit.WriteAsync(AuditActions.PasswordReset, nameof(Employee), employee.Id.ToString(), new { employee.Username });
+            // A new password also removes a sign-in lock, so the person can use it at once.
+            Throttle.Unlock(employee.Username);
+        }
         AppState.AddToast(_editingId is null ? "کاربر جدید ایجاد شد." : "کاربر ویرایش شد.", ToastLevel.Success);
         CancelEdit();
         await LoadAsync();

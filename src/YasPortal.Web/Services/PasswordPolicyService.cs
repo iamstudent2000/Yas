@@ -41,4 +41,19 @@ public sealed class PasswordPolicyService(IDbContextFactory<ApplicationDbContext
             db.PasswordPolicies.Add(policy);
         await db.SaveChangesAsync(ct);
     }
+
+    // Saves the sign-in lock settings (wrong passwords allowed, lock time). Same permission and same single row as the rules above.
+    public async Task SaveLoginLockAsync(int maxFailedLogins, int lockoutMinutes, CancellationToken ct = default)
+    {
+        if (!await permissions.HasPermissionAsync(Perm.AdminPasswordPolicyManage, ct))
+            throw new UnauthorizedAccessException("Changing the sign-in lock needs " + Perm.AdminPasswordPolicyManage + ".");
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var policy = await db.PasswordPolicies.SingleOrDefaultAsync(x => x.Id == PasswordPolicy.SingletonId, ct);
+        var isNew = policy is null;
+        policy ??= PasswordPolicy.CreateDefault();
+        policy.UpdateLoginLock(maxFailedLogins, lockoutMinutes);
+        if (isNew)
+            db.PasswordPolicies.Add(policy);
+        await db.SaveChangesAsync(ct);
+    }
 }

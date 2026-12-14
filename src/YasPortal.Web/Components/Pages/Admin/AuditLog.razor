@@ -542,17 +542,17 @@
         AuditActions.NotificationSent=>"ارسال اعلان",AuditActions.NotificationRetracted=>"بازپس‌گیری اعلان",
         AuditActions.NotificationRemoved=>"حذف اعلان",AuditActions.NotificationRestored=>"بازگردانی اعلان",
         AuditActions.NotificationsViewed=>"مشاهده فهرست اعلان‌ها",AuditActions.NotificationRead=>"خواندن اعلان",
-        AuditActions.NotificationsMarkedRead=>"خوانده‌شدن گروهی اعلان‌ها",AuditActions.AuditEntryViewed=>"مشاهده جزئیات رویداد",AuditActions.AuditArchived=>"بایگانی رویدادهای قدیمی",_=>a};
+        AuditActions.NotificationsMarkedRead=>"خوانده‌شدن گروهی اعلان‌ها",AuditActions.AuditEntryViewed=>"مشاهده جزئیات رویداد",AuditActions.AuditArchived=>"بایگانی رویدادهای قدیمی",AuditActions.AccountUnlocked=>"باز شدن قفل ورود",_=>a};
     private static string GetActionClass(string a)=>a switch{
         AuditActions.Created or AuditActions.LoginSucceeded or AuditActions.NotificationRestored=>"admin-action--success",
         AuditActions.Deleted or AuditActions.LoginFailed or AuditActions.AccessDenied=>"admin-action--danger",
-        AuditActions.Updated or AuditActions.SessionEnded or AuditActions.PasswordChanged or AuditActions.PasswordReset or AuditActions.NotificationRetracted or AuditActions.NotificationRemoved=>"admin-action--warning",
+        AuditActions.Updated or AuditActions.SessionEnded or AuditActions.PasswordChanged or AuditActions.PasswordReset or AuditActions.AccountUnlocked or AuditActions.NotificationRetracted or AuditActions.NotificationRemoved=>"admin-action--warning",
         _=>"admin-action--neutral"};
     private static string GetActionIcon(string a)=>a switch{
         AuditActions.Created=>Icons.Add,AuditActions.Deleted=>Icons.Delete,
         AuditActions.LoginSucceeded=>Icons.LogIn,AuditActions.LoginFailed or AuditActions.AccessDenied=>Icons.AccessDenied,
         AuditActions.LoggedOut or AuditActions.SessionEnded=>Icons.LogOut,AuditActions.PositionSwitched=>Icons.SwitchPosition,
-        AuditActions.PasswordChanged or AuditActions.PasswordReset=>Icons.ChangePassword,AuditActions.ReportExported=>Icons.ExportData,
+        AuditActions.PasswordChanged or AuditActions.PasswordReset or AuditActions.AccountUnlocked=>Icons.ChangePassword,AuditActions.ReportExported=>Icons.ExportData,
         AuditActions.Searched=>Icons.Search,AuditActions.PageViewed or AuditActions.RequestViewed=>Icons.Details,
         AuditActions.RequestPdfDownloaded=>Icons.Pdf,AuditActions.RequestFormPrinted or AuditActions.PhoneBookPrinted=>Icons.Print,
         AuditActions.NotificationSent=>Icons.Send,AuditActions.NotificationRetracted=>Icons.Retract,
@@ -611,7 +611,7 @@
                     _=>null};
                 if(named is not null)return named;
             }
-            if(propertyName=="Reason"&&s is not null)return s switch{AuditReasons.UnknownOrInactive=>"کاربر ناشناس یا غیرفعال",AuditReasons.BadPassword=>"رمز عبور نادرست",AuditReasons.NoPosition=>"بدون سمت فعال",AuditReasons.IdentityInvalid=>"هویت دیگر معتبر نیست (کاربر غیرفعال یا نقش/سمت تغییر کرده)",_=>s};
+            if(propertyName=="Reason"&&s is not null)return s switch{AuditReasons.UnknownOrInactive=>"کاربر ناشناس یا غیرفعال",AuditReasons.BadPassword=>"رمز عبور نادرست",AuditReasons.NoPosition=>"بدون سمت فعال",AuditReasons.TooManyAttempts=>"تلاش‌های ناموفق بیش از حد (ورود موقتاً مسدود)",AuditReasons.IdentityInvalid=>"هویت دیگر معتبر نیست (کاربر غیرفعال یا نقش/سمت تغییر کرده)",_=>s};
             return s??"-";
         }
         // Enums are stored as numbers; show the same wording the request pages use.

@@ -121,6 +121,8 @@ builder.Services.AddScoped<PermissionChecker>();
 builder.Services.AddScoped<IPermissionChecker>(sp => sp.GetRequiredService<PermissionChecker>());
 // Password hashing: passwords are stored only as one-way hashes.
 builder.Services.AddScoped<IPasswordHasher<Employee>, PasswordHasher<Employee>>();
+// Counts wrong passwords per username (in memory) so guessing is slowed down; one shared instance for the whole application.
+builder.Services.AddSingleton<LoginThrottle>();
 // Business-logic services: admin queries, request workflow, attachments, notifications, store, reports, dashboard, PDFs.
 builder.Services.AddScoped<AdminQueryService>();
 builder.Services.AddScoped<WorkflowService>();
@@ -226,7 +228,9 @@ if (app.Environment.IsDevelopment())
         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.RecipientGroupMembers') AND name = N'IX_RecipientGroupMembers_EmployeeId')
             EXEC(N'CREATE INDEX [IX_RecipientGroupMembers_EmployeeId] ON [dbo].[RecipientGroupMembers] ([EmployeeId])');
         IF OBJECT_ID(N'dbo.PasswordPolicies', N'U') IS NULL
-            CREATE TABLE [dbo].[PasswordPolicies] ([Id] int NOT NULL, [MinLength] int NOT NULL, [MaxLength] int NOT NULL, [RequireUppercase] bit NOT NULL, [RequireLowercase] bit NOT NULL, [RequireDigit] bit NOT NULL, [RequireSymbol] bit NOT NULL, [DisallowUsername] bit NOT NULL, [DisallowCommonPasswords] bit NOT NULL, [DisallowReuseOfCurrent] bit NOT NULL, [UpdatedAtUtc] datetime2 NOT NULL, CONSTRAINT [PK_PasswordPolicies] PRIMARY KEY ([Id]));
+            CREATE TABLE [dbo].[PasswordPolicies] ([Id] int NOT NULL, [MinLength] int NOT NULL, [MaxLength] int NOT NULL, [RequireUppercase] bit NOT NULL, [RequireLowercase] bit NOT NULL, [RequireDigit] bit NOT NULL, [RequireSymbol] bit NOT NULL, [DisallowUsername] bit NOT NULL, [DisallowCommonPasswords] bit NOT NULL, [DisallowReuseOfCurrent] bit NOT NULL, [MaxFailedLogins] int NOT NULL DEFAULT 5, [LockoutMinutes] int NOT NULL DEFAULT 10, [UpdatedAtUtc] datetime2 NOT NULL, CONSTRAINT [PK_PasswordPolicies] PRIMARY KEY ([Id]));
+        IF COL_LENGTH(N'dbo.PasswordPolicies', N'MaxFailedLogins') IS NULL ALTER TABLE [dbo].[PasswordPolicies] ADD [MaxFailedLogins] int NOT NULL CONSTRAINT [DF_PasswordPolicies_MaxFailedLogins] DEFAULT 5;
+        IF COL_LENGTH(N'dbo.PasswordPolicies', N'LockoutMinutes') IS NULL ALTER TABLE [dbo].[PasswordPolicies] ADD [LockoutMinutes] int NOT NULL CONSTRAINT [DF_PasswordPolicies_LockoutMinutes] DEFAULT 10;
         """);
     // Patch 4: audit archive columns and settings, home slides, portal links, phone book, waiting reminders, request
     // attachments, the store (items, stock, orders, lottery) and user guides, each created only if missing.
@@ -380,7 +384,7 @@ app.MapStaticAssets();
 
 // Sign-in form handler. Checks the username and password, refuses unknown or inactive accounts, and records
 // every failed or successful attempt in the audit history. The typed password is never stored anywhere.
-app.MapPost("/account/login", async (HttpContext http, ApplicationDbContext db, IPasswordHasher<Employee> passwordHasher, IAntiforgery antiforgery, AuditEventWriter audit) => {
+app.MapPost("/account/login", async (HttpContext http, ApplicationDbContext db, IPasswordHasher<Employee> passwordHasher, IAntiforgery antiforgery, AuditEventWriter audit, LoginThrottle throttle) => {
     await antiforgery.ValidateRequestAsync(http);
     var form = await http.Request.ReadFormAsync();
     var username = form["username"].ToString().Trim();
@@ -389,10 +393,22 @@ app.MapPost("/account/login", async (HttpContext http, ApplicationDbContext db, 
     if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         return Results.Redirect("/login?error=1");
     var ip = http.Connection.RemoteIpAddress?.ToString();
+    // The lock settings the administrator chose (0 wrong passwords means the lock is switched off).
+    var lockPolicy = await db.PasswordPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.Id == YasPortal.Domain.Security.PasswordPolicy.SingletonId)
+        ?? YasPortal.Domain.Security.PasswordPolicy.CreateDefault();
+    var lockTime = TimeSpan.FromMinutes(lockPolicy.LockoutMinutes);
+    // Too many wrong passwords for this username lately: refuse before even looking at the password.
+    if (lockPolicy.MaxFailedLogins > 0 && throttle.IsLocked(username))
+    {
+        await audit.WriteAsync(AuditActions.LoginFailed, AuditEntityTypes.Session, null,
+            new { Username = username.Length > 100 ? username[..100] : username, Reason = AuditReasons.TooManyAttempts, Ip = ip }, anonymous: true);
+        return Results.Redirect("/login?error=locked");
+    }
     // Usernames are matched ignoring upper and lower case, and only active employees can sign in.
     var employee = await db.Employees.Include(x => x.Positions).SingleOrDefaultAsync(x => x.Username.ToLower() == username.ToLower() && x.IsActive);
     if (employee is null || string.IsNullOrWhiteSpace(employee.PasswordHash))
     {
+        throttle.RecordFailure(username, lockPolicy.MaxFailedLogins, lockTime);
         // The typed username is kept (cut short) so repeated guesses can be spotted; the password never is.
         await audit.WriteAsync(AuditActions.LoginFailed, AuditEntityTypes.Session, null,
             new { Username = username.Length > 100 ? username[..100] : username, Reason = AuditReasons.UnknownOrInactive, Ip = ip }, anonymous: true);
@@ -402,10 +418,13 @@ app.MapPost("/account/login", async (HttpContext http, ApplicationDbContext db, 
     var passwordResult = passwordHasher.VerifyHashedPassword(employee, employee.PasswordHash, password);
     if (passwordResult == PasswordVerificationResult.Failed)
     {
+        throttle.RecordFailure(username, lockPolicy.MaxFailedLogins, lockTime);
         await audit.WriteAsync(AuditActions.LoginFailed, AuditEntityTypes.Session, employee.Id.ToString(),
             new { employee.Username, Reason = AuditReasons.BadPassword, Ip = ip }, employeeId: employee.Id, anonymous: true);
         return Results.Redirect("/login?error=1");
     }
+    // The password was right, so the wrong guesses counted so far are forgotten.
+    throttle.Unlock(username);
     // If the hashing method has been upgraded, the stored hash is quietly replaced with a stronger one.
     if (passwordResult == PasswordVerificationResult.SuccessRehashNeeded)
         employee.SetPasswordHash(passwordHasher.HashPassword(employee, password));

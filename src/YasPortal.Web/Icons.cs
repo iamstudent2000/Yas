@@ -104,6 +104,7 @@ public static class Icons
     public const string ThemeDark = "ti-moon";
     public const string ChangePassword = "ti-lock-password";
     public const string PasswordField = "ti-lock";
+    public const string Unlock = "ti-lock-open";
     public const string Restricted = "ti-lock";
     public const string PasswordPolicy = "ti-lock-cog";
     public const string PasswordRules = "ti-adjustments";
