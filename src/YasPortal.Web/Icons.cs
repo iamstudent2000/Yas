@@ -12,6 +12,7 @@ public static class Icons
     public const string Confirm = "ti-check";
     public const string ConfirmAll = "ti-checks";
     public const string Save = "ti-device-floppy";
+    public const string Reload = "ti-refresh";
     public const string Delete = "ti-trash";
     public const string Attachment = "ti-paperclip";
     public const string Search = "ti-search";

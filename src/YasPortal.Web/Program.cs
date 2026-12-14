@@ -439,7 +439,9 @@ app.MapPost("/account/login", async (HttpContext http, ApplicationDbContext db, 
     {
         new(ClaimTypes.NameIdentifier, employee.Id.ToString()),
         new(ClaimTypes.Name, employee.Username),
-        new(AuthClaimNames.IsAdmin, employee.IsAdmin.ToString())
+        new(AuthClaimNames.IsAdmin, employee.IsAdmin.ToString()),
+        // Fingerprint of the password: when it changes, older sign-ins of this person end.
+        new(AuthClaimNames.PasswordStamp, PasswordStamp.Of(employee))
     };
     if (activePositionId is Guid positionId)
         claims.Add(new Claim(AuthClaimNames.ActivePositionId, positionId.ToString()));
@@ -532,7 +534,7 @@ app.MapGet("/account/reauth-check", async (HttpContext http, IDbContextFactory<A
     var claimedIsAdmin = bool.TryParse(principal.FindFirstValue(AuthClaimNames.IsAdmin), out var isAdminValue) && isAdminValue;
     Guid? claimedPositionId = Guid.TryParse(principal.FindFirstValue(AuthClaimNames.ActivePositionId), out var positionValue) ? positionValue : null;
 
-    if (!IdentitySnapshotValidator.IsStillValid(employee, claimedIsAdmin, claimedPositionId))
+    if (!IdentitySnapshotValidator.IsStillValid(employee, claimedIsAdmin, claimedPositionId, principal.FindFirstValue(AuthClaimNames.PasswordStamp)))
     {
         await audit.WriteAsync(AuditActions.SessionEnded, AuditEntityTypes.Session, employeeId.ToString(),
             new { Reason = AuditReasons.IdentityInvalid }, employeeId: employeeId, activePositionId: claimedPositionId, anonymous: true);
@@ -662,10 +664,10 @@ static async Task ValidateAndRefreshPrincipalAsync(CookieValidatePrincipalContex
     var claimedIsAdmin = bool.TryParse(principal.FindFirstValue(AuthClaimNames.IsAdmin), out var isAdminValue) && isAdminValue;
     Guid? claimedPositionId = Guid.TryParse(principal.FindFirstValue(AuthClaimNames.ActivePositionId), out var positionValue) ? positionValue : null;
 
-    // Deactivated employee, or their admin state changed, or (for a non-admin) the position they
+    // Deactivated employee, or their admin state changed, or their password was changed or reset, or (for a non-admin) the position they
     // are claiming is no longer their active one: none of these can be fixed by reissuing claims,
     // since the identity itself is no longer valid the way the cookie describes it.
-    if (!IdentitySnapshotValidator.IsStillValid(employee, claimedIsAdmin, claimedPositionId))
+    if (!IdentitySnapshotValidator.IsStillValid(employee, claimedIsAdmin, claimedPositionId, principal.FindFirstValue(AuthClaimNames.PasswordStamp)))
     {
         await context.HttpContext.RequestServices.GetRequiredService<AuditEventWriter>().WriteAsync(
             AuditActions.SessionEnded, AuditEntityTypes.Session, employeeId.ToString(),

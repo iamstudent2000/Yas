@@ -289,7 +289,8 @@ employeeId);
                 positionId = activePosition;
             await Audit.WriteAsync(AuditActions.PasswordChanged, nameof(Employee), id.ToString(), new { employee.Username }, employeeId: id, activePositionId: positionId);
             _currentPassword = _newPassword = _confirmPassword = "";
-            AppState.AddToast("رمز عبور تغییر کرد.", ToastLevel.Success);
+            // The password fingerprint in the sign-in cookie no longer matches, so every sign-in (this one too) ends at the next check.
+            AppState.AddToast("رمز عبور تغییر کرد؛ برای ادامه دوباره وارد شوید.", ToastLevel.Success);
         }
         finally
         {
