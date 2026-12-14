@@ -1,6 +1,9 @@
 @* Session guard: an invisible safety check placed on every signed-in screen. *@
 @* It re-checks every 45 seconds that the person is still allowed in (account still active, same admin status, *@
-@* same active position) and, if not, sends them through a full page reload so they are signed out or refreshed. *@
+@* same active position, same password, no permission taken away). *@
+@* When the account is no longer valid (deactivated, role, password or position changed) or a permission was taken away, *@
+@* a banner with the reason covers the page and the only way on is its button (no automatic reload, so nothing is lost without warning). *@
+@* A permission that was only added is ignored; it arrives at the next sign-in or reload. *@
 @implements IAsyncDisposable
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
@@ -11,18 +14,31 @@
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject NavigationManager NavigationManager
 
-@* No markup: this component only runs a background check for as long as it stays mounted. *@
+@* Normally nothing is drawn: this component runs a background check for as long as it stays mounted. *@
+@* The only thing it can show is the blocking banner below, with the reason in _blockMessage. *@
+@if (_blockMessage is not null)
+{
+    <div class="session-banner-block no-print" role="alertdialog" aria-modal="true">
+        <div class="session-banner">
+            <span>@_blockMessage</span>
+            <button type="button" class="btn btn-primary" @onclick="Reload"><i class="ti @Icons.Reload"></i> ادامه</button>
+        </div>
+    </div>
+}
 
 @code {
     // The cookie's own revalidation (Program.cs, OnValidatePrincipal) only runs on a real HTTP
     // request. A Blazor Server circuit can sit on one page, or move only between pages within the
     // app, for hours without making another one — the whole session stays on the same SignalR
     // connection. This is what actually closes that gap: it periodically re-checks the same
-    // identity facts independently, from inside the circuit, and forces a real page load through
-    // /account/reauth-check (which does hit the full HTTP pipeline) the moment something no longer
-    // matches. Shorter than the cookie's own throttle window on purpose, since detecting an admin
+    // identity facts independently, from inside the circuit, and the moment something no longer matches it covers
+    // the page with a banner; the banner's button makes a real page load through /account/reauth-check
+    // (which does hit the full HTTP pipeline) that signs the person out or refreshes the permissions. Shorter than the cookie's own throttle window on purpose, since detecting an admin
     // deactivating someone quickly is the point of this component.
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(45);
+
+    // The reason shown in the blocking banner; null while everything is fine. Once set, it stays until the page is reloaded.
+    private string? _blockMessage;
 
     // The repeating clock that triggers each check, and the switch used to stop it when the page is closed.
     private PeriodicTimer? _timer;
@@ -36,19 +52,16 @@
         _ = RunAsync(_cts.Token);
     }
 
-    // The loop: wait for the next tick, check the person, and force a reload as soon as something no longer matches.
+    // The loop: wait for the next tick and check the person; the check shows the blocking banner as soon as something no longer matches.
     private async Task RunAsync(CancellationToken ct)
     {
         try
         {
             while (await _timer!.WaitForNextTickAsync(ct))
             {
-                if (await IsStillValidAsync(ct))
-                    continue;
-
-                var returnUrl = Uri.EscapeDataString(new Uri(NavigationManager.Uri).PathAndQuery);
-                NavigationManager.NavigateTo($"/account/reauth-check?returnUrl={returnUrl}", forceLoad: true);
-                return;
+                await CheckAsync(ct);
+                if (_blockMessage is not null)
+                    return;
             }
         }
         catch (OperationCanceledException)
@@ -57,15 +70,27 @@
         }
     }
 
-    // Compares what the sign-in cookie claims (who, admin or not, which position) with the current database record.
-    // Returns false when they differ, for example because an administrator deactivated the account or moved the person.
-    private async Task<bool> IsStillValidAsync(CancellationToken ct)
+    // Full page load through the re-check address, which signs the person out or hands them a fresh set of permissions, then returns here.
+    // Used by the button of the blocking banner.
+    private void Reload()
+    {
+        var returnUrl = Uri.EscapeDataString(new Uri(NavigationManager.Uri).PathAndQuery);
+        NavigationManager.NavigateTo($"/account/reauth-check?returnUrl={returnUrl}", forceLoad: true);
+    }
+
+    // Compares what the sign-in cookie claims (who, admin or not, which position, which password, which permissions) with the
+    // current database record. When they differ, for example because an administrator deactivated the account, moved the person,
+    // reset the password or took a permission away, the blocking banner is shown with the reason.
+    private async Task CheckAsync(CancellationToken ct)
     {
         var principal = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         if (principal.Identity?.IsAuthenticated != true)
-            return true; // Nothing to enforce on an anonymous view.
+            return; // Nothing to enforce on an anonymous view.
         if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var employeeId))
-            return false;
+        {
+            await ShowBannerAsync("اطلاعات ورود شما معتبر نیست.");
+            return;
+        }
 
         await using var db = await DbFactory.CreateDbContextAsync(ct);
         var employee = await db.Employees.AsNoTracking().Include(x => x.Positions)
@@ -73,7 +98,26 @@
         var claimedIsAdmin = bool.TryParse(principal.FindFirstValue(AuthClaimNames.IsAdmin), out var isAdminValue) && isAdminValue;
         Guid? claimedPositionId = Guid.TryParse(principal.FindFirstValue(AuthClaimNames.ActivePositionId), out var positionValue) ? positionValue : null;
 
-        return IdentitySnapshotValidator.IsStillValid(employee, claimedIsAdmin, claimedPositionId);
+        var reason = IdentitySnapshotValidator.InvalidReason(employee, claimedIsAdmin, claimedPositionId, principal.FindFirstValue(AuthClaimNames.PasswordStamp));
+        if (reason is not null)
+        {
+            await ShowBannerAsync(reason);
+            return;
+        }
+
+        // A permission that was taken away must stop being usable: the banner covers the page until it is reloaded.
+        // A permission that was only added is ignored (nothing unsafe about waiting for it).
+        var freshPermissions = await PermissionSnapshot.BuildAsync(db, employee!.Id, claimedPositionId, employee.IsAdmin);
+        var claimedPermissions = principal.FindAll(AuthClaimNames.Permission).Select(c => c.Value);
+        if (IdentitySnapshotValidator.AnyPermissionRemoved(claimedPermissions, freshPermissions))
+            await ShowBannerAsync("بعضی از دسترسی‌های شما برداشته شده است.");
+    }
+
+    // Covers the page with the banner and the given reason.
+    private async Task ShowBannerAsync(string message)
+    {
+        _blockMessage = message;
+        await InvokeAsync(StateHasChanged);
     }
 
     // Stops the timer when the guard is removed so nothing keeps running in the background.
