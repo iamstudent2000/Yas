@@ -119,7 +119,7 @@
             else
             {
                 <div class="permission-sections">
-                    @foreach (var area in _permissions.GroupBy(x => PermissionArea(x.Code)).OrderBy(x => x.Key))
+                    @foreach (var area in _permissions.GroupBy(x => PermissionCatalog.AreaName(x.Code)).OrderBy(x => x.Key))
                     {
                         var collapsed = _collapsedAreas.Contains(area.Key);
                         <section class="permission-section @(collapsed ? "collapsed" : "")">
@@ -533,27 +533,6 @@
         _effectiveViaGroupIds = [];
         _effectivePermissions = [];
     }
-
-    // Turns the first part of a permission code (for example Requests.View) into a readable area heading.
-    private static string PermissionArea(string code) => code.Split('.', 2)[0] switch
-    {
-        "Dashboard" => "داشبورد",
-        "Profile" => "پروفایل",
-        "Requests" => "درخواست‌ها",
-        "Workflow" => "گردش کار",
-        "Employees" => "کارکنان",
-        "Users" => "کاربران",
-        "Organizations" => "سازمان و ساختار",
-        "Positions" => "سمت‌ها",
-        "Permissions" => "مجوزها",
-        "Reports" => "گزارش‌ها",
-        "Forms" => "فرم‌های چاپی",
-        "Delegation" or "Delegations" => "تفویض‌ها",
-        "Guides" => "راهنمای کاربری",
-        "Store" => "فروشگاه",
-        "Admin" => "مدیریت سامانه",
-        _ => code.Split('.', 2)[0]
-    };
 
     // Small read-only pair (id, name) used for the final permission list.
     private sealed record EffectivePermission(Guid Id, string Name);

@@ -179,6 +179,30 @@ public static class PermissionCatalog
 
     public static IReadOnlyList<PermissionDefinition> All { get; } = Build();
 
+    // The Persian heading for each area (the first word of a permission code, for example Store in Store.Items.Manage).
+    // This is the one list every permission page uses, so the same area is never worded two ways.
+    private static readonly Dictionary<string, string> AreaNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Dashboard"] = "داشبورد",
+        ["Profile"] = "پروفایل",
+        ["Requests"] = "درخواست‌ها و گردش‌کار",
+        ["Reports"] = "گزارش‌ها",
+        ["Forms"] = "فرم‌های چاپی",
+        ["Delegations"] = "تفویض‌ها",
+        ["Guides"] = "راهنمای کاربری",
+        ["Notifications"] = "اعلان‌ها",
+        ["PhoneBook"] = "دفترچه تلفن",
+        ["Store"] = "فروشگاه",
+        ["Admin"] = "مدیریت سامانه",
+    };
+
+    /// <summary>The Persian area heading for a permission code; an area without a name shows its own first word.</summary>
+    public static string AreaName(string code)
+    {
+        var area = code.Split('.', 2)[0];
+        return AreaNames.TryGetValue(area, out var name) ? name : area;
+    }
+
     public static IEnumerable<string> Codes => All.Select(x => x.Code);
 
     // Builds the complete list: first the hand-written permissions, then the generated ones.

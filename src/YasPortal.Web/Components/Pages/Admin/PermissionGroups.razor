@@ -159,7 +159,7 @@
             {
 
                 <div class="permission-sections">@foreach(var area in
-                    _permissions.GroupBy(x => PermissionCategory(x.Code)).OrderBy(x => x.Key)){
+                    _permissions.GroupBy(x => PermissionCatalog.AreaName(x.Code)).OrderBy(x => x.Key)){
                         var collapsed = _collapsedAreas.Contains(area.Key);
                         @* Permissions are grouped by area (for example requests, reports, store); each area can be collapsed. *@
                         <section class="permission-section @(collapsed ? "collapsed" : "")">
@@ -383,24 +383,4 @@ ToastLevel.Error); return;
         }
         finally { _saving = false; }
     }
-    // Maps the first word of a permission code to the area name shown as a heading (for example Store becomes the store area).
-    private static string PermissionCategory(string code) => code.Split('.', 2)[0]
-    switch
-    {
-        "Dashboard" => "داشبورد",
-        "Profile" => "پروفایل",
-        "Requests" => "درخواست‌ها و گردش‌کار",
-        "Employees" => "کارکنان",
-        "Organizations" => "سازمان‌ها",
-        "Positions" => "سمت‌ها",
-        "Permissions" => "مجوزها",
-        "Reports" => "گزارش‌ها",
-        "Forms" => "فرم‌های چاپی",
-        "Delegation" or "Delegations" => "تفویض‌ها",
-        "Guides" => "راهنمای کاربری",
-        "Store" => "فروشگاه",
-        "Admin" => "مدیریت سامانه",
-        _ =>
-        code.Split('.', 2)[0]
-    };
 }
