@@ -1,0 +1,140 @@
+@page "/admin/permission-holders"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using YasPortal.Domain.Authorization
+@using YasPortal.Infrastructure.Authorization
+@using YasPortal.Infrastructure.Persistence
+@using YasPortal.Web.Services
+@using YasPortal.Web.Components.Shared
+@attribute [Authorize(Policy = Perm.AdminPermissionsView)]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject AdminQueryService AdminQueries
+@inject ExportFilesService Files
+
+@* Admin page 'permission holders' (address /admin/permission-holders; the component is named PermissionHoldersPage so it does not clash with the PermissionHolders query class). Pick one permission and see, in one list, *@
+@* every active person who really holds it and how: directly, through a group, or through the matching Manage permission. *@
+@* The rules are the same as at sign-in (PermissionHolders), so the list shows what people can actually do. Read-only. *@
+<PageTitle>دارندگان مجوز - یاس پورتال</PageTitle>
+
+<div class="admin-page">
+    <SectionTabs Group="access" />
+    <div class="page-header">
+        <div>
+            <div class="page-kicker">مدیریت سامانه / کنترل دسترسی</div>
+            <h1 class="page-title">دارندگان مجوز</h1>
+            <p class="page-subtitle">یک مجوز را انتخاب کنید تا فهرست یکجای افرادی که واقعاً آن را دارند، همراه با روش دریافت، نمایش داده شود.</p>
+        </div>
+    </div>
+
+    @* One filter: the permission. It applies when the search button is pressed. *@
+    <ListFilterBar Busy="_loading" ActiveCount="@(_permissionId is null ? 0 : 1)"
+                   CanClear="@(_permissionId is not null || _draftPermissionId is not null)" OnSearch="SearchAsync" OnClear="ClearAsync"
+                   OnExport="ExportAsync" ExportPermission="@Perm.AdminPermissionsView" Exporting="_exporting">
+        <div class="admin-filter"><label class="form-label">مجوز</label>
+            <ServerSearchableGuidSelect Value="@_draftPermissionId" ValueChanged="id => _draftPermissionId = id"
+                                        SearchAsync="SearchPermissionsAsync" Placeholder="مجوز را جستجو و انتخاب کنید..."
+                                        SearchPlaceholder="نام یا کد مجوز را تایپ کنید..." /></div>
+    </ListFilterBar>
+
+    <section class="card">
+        @if (_loading)
+        {
+            <div class="admin-loading"><i class="ti @Icons.Spinner"></i><span>در حال بارگذاری...</span></div>
+        }
+        else if (_permissionId is null)
+        {
+            <div class="admin-empty"><i class="ti @Icons.SearchEmpty"></i><strong>مجوزی انتخاب نشده است</strong><span>یک مجوز را انتخاب و جستجو کنید.</span></div>
+        }
+        else
+        {
+            <div class="card-toolbar">
+                <h2 class="section-title">@_permissionTitle <span class="badge badge-muted">@PersianText.ToPersianDigits(_holders.Count.ToString()) نفر</span></h2>
+            </div>
+            @if (_holders.Count == 0)
+            {
+                <div class="admin-empty"><i class="ti @Icons.SearchEmpty"></i><strong>کسی این مجوز را ندارد</strong><span>هیچ کاربر فعالی از طریق سمت فعال خود یا حساب مدیر، این مجوز را ندارد.</span></div>
+            }
+            else
+            {
+                <div class="data-table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>نام</th><th>نام کاربری</th><th>سمت</th><th>روش دریافت</th></tr></thead>
+                        <tbody>
+                            @* One row per person and position; the last column lists every way the person holds the permission. *@
+                            @foreach (var h in _holders)
+                            {
+                                <tr>
+                                    <td><strong>@h.FullName</strong></td>
+                                    <td dir="ltr">@h.Username</td>
+                                    <td>@PositionText(h)</td>
+                                    <td>@h.Via</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    // The permission picked in the filter (draft) and the one that was searched (applied), with the result.
+    private Guid? _draftPermissionId;
+    private Guid? _permissionId;
+    private string _permissionTitle = "";
+    private List<PermissionHolder> _holders = [];
+    private bool _loading;
+    private bool _exporting;
+
+    // Lookup for the permission picker (by name or code).
+    private Task<IReadOnlyList<LookupItem>> SearchPermissionsAsync(string search, CancellationToken ct) =>
+        AdminQueries.SearchPermissionsAsync(search, ct);
+
+    // The position column: an administrator has none.
+    private static string PositionText(PermissionHolder holder) => holder.IsAdmin ? "مدیر سامانه (بدون سمت)" : holder.PositionName;
+
+    // Applies the picked permission and loads its holders.
+    private async Task SearchAsync()
+    {
+        _permissionId = _draftPermissionId;
+        await LoadAsync();
+    }
+
+    // Forgets the picked permission and empties the list.
+    private async Task ClearAsync()
+    {
+        _permissionId = _draftPermissionId = null;
+        await LoadAsync();
+    }
+
+    // Reads the holders of the applied permission from the database.
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _holders = [];
+            _permissionTitle = "";
+            if (_permissionId is Guid id)
+            {
+                await using var db = await DbFactory.CreateDbContextAsync();
+                _holders = await PermissionHolders.ListAsync(db, id);
+                _permissionTitle = await db.Permissions.Where(x => x.Id == id).Select(x => x.Name).SingleOrDefaultAsync() ?? "";
+            }
+        }
+        finally { _loading = false; }
+    }
+
+    // Export: the holders shown (a CSV, or a PDF when chosen in the ⋯ menu).
+    private async Task ExportAsync()
+    {
+        _exporting = true;
+        try
+        {
+            var rows = _holders.Select(x => (IReadOnlyList<string>)[x.FullName, x.Username, PositionText(x), x.Via]).ToList();
+            await Files.SaveAsync("دارندگان مجوز", "permission-holders", ["نام", "نام کاربری", "سمت", "روش دریافت"], rows, _permissionTitle);
+        }
+        finally { _exporting = false; }
+    }
+}

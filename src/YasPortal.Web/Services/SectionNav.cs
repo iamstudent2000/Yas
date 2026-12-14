@@ -34,7 +34,7 @@ public static class SectionNav
     // Helper for the common case of a tab that needs one single permission.
     private static string[][] One(string policy) => [[policy]];
 
-    // Section: users, access management, password policy and permissions (administrators).
+    // Section: users, access management, password policy, permissions, permission groups and who holds a permission (administrators).
     public static readonly SectionDef Access = new("access", "مدیریت کاربران و دسترسی‌ها", Icons.AccessGroup,
     [
         new("/admin/users", "کاربران", Icons.Users, One(Perm.AdminUsersView)),
@@ -42,6 +42,7 @@ public static class SectionNav
         new("/admin/password-policy", "سیاست رمز عبور", Icons.PasswordPolicy, One(Perm.AdminPasswordPolicyView)),
         new("/admin/permissions", "مجوزها", Icons.Permission, One(Perm.AdminPermissionsView)),
         new("/admin/permission-groups", "گروه‌های مجوز", Icons.PermissionGroup, One(Perm.AdminPermissionsView)),
+        new("/admin/permission-holders", "دارندگان مجوز", Icons.Users, One(Perm.AdminPermissionsView)),
     ]);
 
     // Section: organization structure (positions, organizations, assignment history) and delegation of authority.
