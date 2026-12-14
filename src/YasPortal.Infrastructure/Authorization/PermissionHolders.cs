@@ -23,7 +23,7 @@ public static class PermissionHolders
             return [];
 
         // The permission itself, plus its Manage permission when it is a View permission.
-        var manageCode = PermissionCatalog.ManageFor(code);
+        var manageCode = Perm.ManageFor(code);
         var wanted = await db.Permissions.AsNoTracking().Where(x => x.Code == code || x.Code == manageCode).Select(x => x.Id).ToListAsync(ct);
         var groups = await db.PermissionGroupPermissions.AsNoTracking().Where(x => wanted.Contains(x.PermissionId))
             .Select(x => new { x.GroupId, x.PermissionId, GroupName = x.Group.Name }).ToListAsync(ct);
