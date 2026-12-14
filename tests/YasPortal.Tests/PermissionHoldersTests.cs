@@ -12,8 +12,8 @@ public sealed class PermissionHoldersTests : IAsyncDisposable
 {
     private readonly ApplicationDbContext _db = new(new DbContextOptionsBuilder<ApplicationDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-    private readonly Position _position = new("POS-A", "Position A");
     private readonly Guid _organizationId = Guid.NewGuid();
+    private readonly Dictionary<Guid, Position> _positionOf = [];   // the position each test person holds
 
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 
@@ -25,13 +25,25 @@ public sealed class PermissionHoldersTests : IAsyncDisposable
         return permission;
     }
 
-    // A person; a non-admin also holds the test position right now.
-    private Employee AddPerson(string username, bool isAdmin = false, bool holdsPosition = true)
+    // A position in the database (a position can have only one current holder, so every person gets their own).
+    private Position AddPosition(string name)
+    {
+        var position = new Position("POS-" + name, "Position " + name);
+        _db.Positions.Add(position);
+        return position;
+    }
+
+    // A person; a non-admin also holds a position of their own right now.
+    private Employee AddPerson(string username, bool isAdmin = false)
     {
         var employee = new Employee("EMP-" + username, username, "Name " + username, _organizationId, isAdmin);
         _db.Employees.Add(employee);
-        if (!isAdmin && holdsPosition)
-            _db.EmployeePositions.Add(new EmployeePosition(employee.Id, _position.Id));
+        if (!isAdmin)
+        {
+            var position = AddPosition(username);
+            _positionOf[employee.Id] = position;
+            _db.EmployeePositions.Add(new EmployeePosition(employee.Id, position.Id));
+        }
         return employee;
     }
 
@@ -43,14 +55,14 @@ public sealed class PermissionHoldersTests : IAsyncDisposable
         _db.PermissionGroups.Add(group);
         _db.PermissionGroupPermissions.Add(new PermissionGroupPermission(group.Id, permission.Id));
         var person = AddPerson("ali");
-        _db.UserPositionPermissions.Add(new UserPositionPermission(person.Id, _position.Id, permission.Id));
-        _db.UserPositionPermissionGroups.Add(new UserPositionPermissionGroup(person.Id, _position.Id, group.Id));
+        _db.UserPositionPermissions.Add(new UserPositionPermission(person.Id, _positionOf[person.Id].Id, permission.Id));
+        _db.UserPositionPermissionGroups.Add(new UserPositionPermissionGroup(person.Id, _positionOf[person.Id].Id, group.Id));
         await _db.SaveChangesAsync();
 
         var holder = Assert.Single(await PermissionHolders.ListAsync(_db, permission.Id));
 
         Assert.Equal(person.Id, holder.EmployeeId);
-        Assert.Equal("Position A", holder.PositionName);
+        Assert.Equal("Position ali", holder.PositionName);
         Assert.Contains("مستقیم", holder.Via);
         Assert.Contains("Group One", holder.Via);
     }
@@ -62,7 +74,8 @@ public sealed class PermissionHoldersTests : IAsyncDisposable
         var admin = AddPerson("root", isAdmin: true);
         _db.EmployeePermissions.Add(new EmployeePermission(admin.Id, permission.Id));
         var otherAdmin = AddPerson("root2", isAdmin: true);
-        _db.UserPositionPermissions.Add(new UserPositionPermission(otherAdmin.Id, _position.Id, permission.Id));   // must not count
+        var spare = AddPosition("spare");
+        _db.UserPositionPermissions.Add(new UserPositionPermission(otherAdmin.Id, spare.Id, permission.Id));   // must not count
         await _db.SaveChangesAsync();
 
         var holder = Assert.Single(await PermissionHolders.ListAsync(_db, permission.Id));
@@ -73,14 +86,21 @@ public sealed class PermissionHoldersTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Inactive_people_and_ended_positions_do_not_count()
+    public async Task Deactivated_people_and_ended_positions_do_not_count()
     {
         var permission = AddPermission("Requests.Own.View");
-        var inactive = AddPerson("inactive");
-        inactive.Deactivate();
-        var notHolding = AddPerson("gone", holdsPosition: false);   // still has the grant, but no longer holds the position
-        _db.UserPositionPermissions.Add(new UserPositionPermission(inactive.Id, _position.Id, permission.Id));
-        _db.UserPositionPermissions.Add(new UserPositionPermission(notHolding.Id, _position.Id, permission.Id));
+        var deactivated = AddPerson("deactivated");
+        var moved = AddPerson("moved");
+        _db.UserPositionPermissions.Add(new UserPositionPermission(deactivated.Id, _positionOf[deactivated.Id].Id, permission.Id));
+        _db.UserPositionPermissions.Add(new UserPositionPermission(moved.Id, _positionOf[moved.Id].Id, permission.Id));
+        await _db.SaveChangesAsync();
+        Assert.Equal(2, (await PermissionHolders.ListAsync(_db, permission.Id)).Count);   // both count while they hold their position
+
+        // One person is deactivated (which ends their position), the other simply leaves the position; the grants stay.
+        var loaded = await _db.Employees.Include(x => x.Positions).SingleAsync(x => x.Id == deactivated.Id);
+        loaded.Deactivate();
+        var movedAssignment = await _db.EmployeePositions.SingleAsync(x => x.EmployeeId == moved.Id);
+        movedAssignment.End();
         await _db.SaveChangesAsync();
 
         Assert.Empty(await PermissionHolders.ListAsync(_db, permission.Id));
