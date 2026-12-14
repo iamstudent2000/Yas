@@ -115,7 +115,7 @@
             else
                                     {
                                         <div class="permission-sections-list">@foreach (var area in
-                                            _permissions.GroupBy(x => PermissionCategory(x.Code)).OrderBy(x => x.Key))
+                                            _permissions.GroupBy(x => PermissionCatalog.AreaName(x.Code)).OrderBy(x => x.Key))
                                             {
                                                 var collapsed = _collapsedAreas.Contains(area.Key) && string.IsNullOrWhiteSpace(_search);
                                                 @* Permissions are grouped by area (for example requests, reports, store); each area can be collapsed. *@
@@ -321,7 +321,7 @@
     private async Task CollapseAllAreas()
     {
         if (!string.IsNullOrWhiteSpace(_search)) { _search = _draftSearch = string.Empty; await LoadAsync(); }
-        _collapsedAreas = _permissions.Select(x => PermissionCategory(x.Code)).ToHashSet();
+        _collapsedAreas = _permissions.Select(x => PermissionCatalog.AreaName(x.Code)).ToHashSet();
     }
 
     // Load the permissions for the applied filters.
@@ -348,7 +348,7 @@
         _exporting = true;
         try
         {
-            var rows = _permissions.Select(x => (IReadOnlyList<string>)[PermissionCategory(x.Code), x.Name, x.Code,
+            var rows = _permissions.Select(x => (IReadOnlyList<string>)[PermissionCatalog.AreaName(x.Code), x.Name, x.Code,
                 PersianText.ToPersianDigits(x.DirectAssignmentCount.ToString()), PersianText.ToPersianDigits(x.GroupMembershipCount.ToString())]).ToList();
             await Files.SaveAsync("مجوزها", "permissions", ["بخش", "نام مجوز", "کد", "تعداد تخصیص مستقیم", "تعداد گروه‌ها"], rows);
         }
@@ -411,25 +411,6 @@
     }
 
     private static readonly IReadOnlyList<(string Key, string Text)> _usageOptions = [("used", "در حال استفاده"), ("unused", "بدون استفاده")];
-
-    // Maps the first word of a permission code to the area heading shown on the page.
-    private static string PermissionCategory(string code) => code.Split('.', 2)[0] switch
-    {
-        "Dashboard" => "داشبورد",
-        "Profile" => "پروفایل",
-        "Requests" => "درخواست‌ها و گردش‌کار",
-        "Employees" => "کارکنان",
-        "Organizations" => "سازمان‌ها",
-        "Positions" => "سمت‌ها",
-        "Permissions" => "مجوزها",
-        "Reports" => "گزارش‌ها",
-        "Forms" => "فرم‌های چاپی",
-        "Delegation" or "Delegations" => "تفویض‌ها",
-        "Guides" => "راهنمای کاربری",
-        "Store" => "فروشگاه",
-        "Admin" => "مدیریت سامانه",
-        _ => code.Split('.', 2)[0]
-    };
 
     // Edit button: copy the permission into the rename form. Cancel closes the form.
     private void Edit(AdminQueryService.PermissionPageRow x) { if (!_canManage) return; _editingId = x.Id; _code = x.Code; _name = x.Name; }
