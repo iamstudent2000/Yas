@@ -183,7 +183,13 @@
                             <label class="group-choice @(selected ? "selected" : "")"><input type="checkbox" disabled="@(!_canManage)" checked="@selected"
                                                                                                  @onchange="e => ToggleGroupAsync(group.Id, e.Value is bool v && v)" /><span
                                 class="choice-box"><i class="ti @Icons.Confirm"></i></span><span
-                                class="choice-text"><strong>@group.Name</strong><small>@group.PermissionCount مجوز ·
+                                class="choice-text"><strong>@group.Name</strong>
+                                @* The group's description tells what the group is for, so it is shown under the name. *@
+                                @if (!string.IsNullOrWhiteSpace(group.Description))
+                                {
+                                    <small>@group.Description</small>
+                                }
+                                <small>@group.PermissionCount مجوز ·
                                 @group.AssignmentCount تخصیص</small></span></label>
                         }
                     </div>
