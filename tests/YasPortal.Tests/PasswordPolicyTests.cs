@@ -83,6 +83,22 @@ public class PasswordPolicyTests
     }
 
     [Fact]
+    public void Generated_temporary_passwords_follow_the_policy()
+    {
+        var strict = Make(min: 20, upper: true, lower: true, digit: true, symbol: true);
+        for (var i = 0; i < 50; i++)
+        {
+            var password = strict.GenerateTemporary("ali.rezaei");
+            Assert.Empty(strict.Validate(password, "ali.rezaei"));
+            Assert.True(password.Length >= 20);
+        }
+
+        var normal = PasswordPolicy.CreateDefault();
+        Assert.Empty(normal.Validate(normal.GenerateTemporary("reza"), "reza"));
+        Assert.NotEqual(normal.GenerateTemporary(), normal.GenerateTemporary());   // random every time
+    }
+
+    [Fact]
     public void Describe_lists_the_active_rules()
     {
         var lines = Make(min: 10, digit: true, symbol: true).Describe();

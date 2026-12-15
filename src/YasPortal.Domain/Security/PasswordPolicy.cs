@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace YasPortal.Domain.Security;
 
 // Business meaning: the administrator decides how strong passwords must be (length, character kinds, banned words)
@@ -127,4 +129,43 @@ public sealed class PasswordPolicy
             errors.Add("این رمز عبور بسیار رایج است؛ رمز دیگری انتخاب کنید.");
         return errors;
     }
+
+    /// <summary>
+    /// Makes a random temporary password that follows every active rule (length, required kinds of characters, not containing
+    /// the username). Easily confused characters (such as 0 and O) are left out so it can be read out or typed without mistakes.
+    /// </summary>
+    // Builds a candidate from the required kinds of characters plus random filler, shuffles it, and keeps the first one that passes
+    // Validate; a candidate that happens to contain the username is simply replaced by a new one.
+    public string GenerateTemporary(string? username = null)
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "!@#$%&*?";
+        var pool = upper + lower + digits + (RequireSymbol ? symbols : "");
+        var length = Math.Clamp(12, MinLength, MaxLength);
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            // One of each kind first (a symbol only when required), then random characters up to the length.
+            var chars = new List<char> { Pick(upper), Pick(lower), Pick(digits) };
+            if (RequireSymbol)
+                chars.Add(Pick(symbols));
+            while (chars.Count < length)
+                chars.Add(Pick(pool));
+            // Shuffle so the required characters are not always at the start.
+            for (var i = chars.Count - 1; i > 0; i--)
+            {
+                var j = RandomNumberGenerator.GetInt32(i + 1);
+                (chars[i], chars[j]) = (chars[j], chars[i]);
+            }
+            var candidate = new string(chars.ToArray());
+            if (Validate(candidate, username).Count == 0)
+                return candidate;
+        }
+
+        throw new InvalidOperationException("Could not make a temporary password that follows the password policy.");
+    }
+
+    // One random character from the given set (using a secure random source).
+    private static char Pick(string set) => set[RandomNumberGenerator.GetInt32(set.Length)];
 }

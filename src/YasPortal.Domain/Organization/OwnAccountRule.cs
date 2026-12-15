@@ -23,4 +23,15 @@ public static class OwnAccountRule
         if (actorIsAdmin || currentlyAdmin == wantsAdmin) return null;
         return "فقط مدیر سامانه می‌تواند مدیر سامانه تعیین کند یا بردارد.";
     }
+
+    /// <summary>
+    /// A Persian reason a password may not be changed, or null when it is allowed.
+    /// The password of a system administrator can only be changed by a system administrator; otherwise a user manager
+    /// could take over an administrator's account.
+    /// </summary>
+    public static string? PasswordResetRefusal(bool actorIsAdmin, bool targetIsAdmin)
+    {
+        if (actorIsAdmin || !targetIsAdmin) return null;
+        return "فقط مدیر سامانه می‌تواند رمز عبور یک مدیر سامانه را تغییر دهد.";
+    }
 }
