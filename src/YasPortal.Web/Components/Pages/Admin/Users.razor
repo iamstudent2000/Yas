@@ -7,6 +7,8 @@
 @using Microsoft.AspNetCore.Components.Web
 @using YasPortal.Domain.Auditing
 @using YasPortal.Domain.Organization
+@using YasPortal.Infrastructure.Authorization
+@using YasPortal.Infrastructure.Formatting
 @using YasPortal.Infrastructure.Persistence
 @using YasPortal.Web.Services
 @using YasPortal.Web.Components.Shared
@@ -19,12 +21,14 @@
 @inject ReportExportService Reports
 @inject PasswordPolicyService PolicyService
 @inject AuditEventWriter Audit
+@inject LoginThrottle Throttle
 @inject AuthenticationStateProvider AuthStateProvider
 
 @* Admin page 'users and employees' (address /admin/users). A user is an employee who can sign in. People with the view *@
 @* permission can search the list; people with the manage permission can add, edit, activate or deactivate users. *@
 @* Users are never deleted, only deactivated, so history and audit records stay complete. Positions are not assigned here *@
 @* but on the positions page. Deactivating asks for a second click, and nobody can deactivate or demote their own account. *@
+@* A box at the top lists sign-ins locked after too many wrong passwords and lets people with the manage permission unlock them. *@
 <PageTitle>کاربران - یاس پورتال</PageTitle>
 
 <div class="admin-page">
@@ -56,6 +60,42 @@
             سامانه</span><strong class="stat-value">@_adminCount</strong>
         </div>
     </div>
+
+    @* Sign-ins that are locked right now (too many wrong passwords). People who may manage users can unlock them here; *@
+    @* a password reset unlocks the person too. The box is only drawn while at least one username is locked. *@
+    @if (_locked.Count > 0)
+    {
+        <section class="card">
+            <div class="card-toolbar">
+                <div>
+                    <h2 class="section-title"><i class="ti @Icons.Restricted"></i> ورودهای قفل‌شده <span class="badge badge-muted">@PersianText.ToPersianDigits(_locked.Count.ToString()) مورد</span></h2>
+                    <p class="muted">این نام‌های کاربری به‌دلیل رمز عبور اشتباه تکراری موقتاً قفل شده‌اند. قفل پس از پایان زمان خودکار باز می‌شود.</p>
+                </div>
+            </div>
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>نام کاربری</th><th>نام</th><th>تلاش ناموفق</th><th>پایان قفل</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in _locked)
+                        {
+                            <tr>
+                                <td dir="ltr">@l.Username</td>
+                                <td>@(_lockedNames.TryGetValue(l.Username.ToLowerInvariant(), out var person) ? person.FullName : "—")</td>
+                                <td>@PersianText.ToPersianDigits(l.FailedAttempts.ToString())</td>
+                                <td>@PersianText.ToPersianDateTime(l.LockedUntil.UtcDateTime) (@PersianText.ToPersianDigits(MinutesLeft(l).ToString()) دقیقه دیگر)</td>
+                                <td>
+                                    @if (_canManage)
+                                    {
+                                        <button type="button" class="btn btn-secondary btn-sm" @onclick="() => UnlockAsync(l.Username)"><i class="ti @Icons.Unlock"></i> باز کردن قفل</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 
     <div class="admin-stack">
         @* Form to add a new user (in the page) or edit the selected one (in a window): employee code, username, full name, organisation, password and *@
@@ -95,6 +135,35 @@
                                 {
                                     <button class="btn btn-secondary" @onclick="CancelEdit">انصراف</button>
                                 }
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </FormHost>
+        }
+
+        @* Reset password window: shows a generated temporary password (follows the password policy) that the administrator may change *@
+        @* or regenerate before saving. The person is signed out everywhere and any sign-in lock is removed. *@
+        @* It is drawn only while a person is being reset: outside a window FormHost would show the card in the page itself. *@
+        @if (_canSetPassword && _resetId is not null)
+        {
+            <FormHost Modal="true" OnClose="CancelReset" Size="medium" CloseOnOutsideClick="true">
+                <section class="card admin-form-row">
+                    <div class="admin-form-row-head">
+                        <h2 class="section-title"><i class="ti @Icons.ChangePassword"></i> بازنشانی رمز عبور</h2>
+                        <p class="muted">کاربر: <strong>@_resetFullName</strong> (<span dir="ltr">@_resetUsername</span>). رمز موقت را به کاربر اعلام کنید؛ ورودهای فعلی او پایان می‌یابد.</p>
+                    </div>
+                    <div class="admin-row-grid">
+                        <div class="form-field is-grow">
+                            <label class="form-label">رمز عبور جدید</label>
+                            <input class="form-control" dir="ltr" autocomplete="off" @bind="_resetPassword" />
+                            <small class="help-text">@string.Join(" · ", _policy.Describe())</small>
+                        </div>
+                        <div class="form-field admin-row-submit">
+                            <div class="form-actions">
+                                <button class="btn btn-primary" disabled="@_resetSaving" @onclick="SaveResetAsync"><i class="ti @Icons.Save"></i> ذخیره رمز جدید</button>
+                                <button class="btn btn-secondary" @onclick="NewTemporaryPassword"><i class="ti @Icons.Reload"></i> رمز جدید تصادفی</button>
+                                <button class="btn btn-secondary" @onclick="CancelReset">انصراف</button>
                             </div>
                         </div>
                     </div>
@@ -179,31 +248,53 @@
                                     </td>
                                     <td><span class="badge @(x.IsActive ? "badge-success" : "badge-muted")">@(x.IsActive ? "فعال" : "غیرفعال")</span></td>
                                     <td class="action-cell">
-                                        @if (_canManage)
-                                        {
-                                            <button class="btn btn-secondary btn-sm" @onclick="() => BeginEdit(x)" title="ویرایش"><i class="ti @Icons.Edit"></i></button>
-                                        }
-                                        @* Activating is one click. Deactivating asks for a second click, and is not offered on your own row. *@
-                                        @if (_canManage && !x.IsActive)
-                                        {
-                                            <button class="btn btn-primary btn-sm" @onclick="() => ToggleEmployee(x.Id)" title="فعال کردن"><i class="ti @Icons.UserActivate"></i></button>
-                                        }
-                                        else if (_canManage && x.Id != _myId && _confirmOffId == x.Id)
+                                        @* One ⋯ menu per row holds every action. Deactivating asks for a second click: the confirm buttons show next to the ⋯ button. *@
+                                        @if (_canManage && x.Id != _myId && x.IsActive && _confirmOffId == x.Id)
                                         {
                                             <button class="btn btn-danger btn-sm" @onclick="() => ToggleEmployee(x.Id)"><i class="ti @Icons.UserDeactivate"></i> تایید غیرفعال کردن</button>
                                             <button class="btn btn-secondary btn-sm" @onclick="() => _confirmOffId = null">انصراف</button>
                                         }
-                                        else if (_canManage && x.Id != _myId)
-                                        {
-                                            <button class="btn btn-danger btn-sm" @onclick="() => _confirmOffId = x.Id" title="غیرفعال کردن"><i class="ti @Icons.UserDeactivate"></i></button>
+                                        @{
+                                            // What this person may do on this row; items they may not use are left out of the menu.
+                                            var canReset = _canSetPassword && (_actorIsAdmin || !x.IsAdmin);
+                                            var canToggle = _canManage && (!x.IsActive || x.Id != _myId);
                                         }
-                                        @if (!x.IsAdmin)
-                                        {
-                                            <a class="btn btn-secondary btn-sm" href="/admin/positions?employee=@x.Id"><i
-                                                class="ti @Icons.PositionTree"></i> سمت‌ها</a>
-                                        }
-                                        <a class="btn btn-secondary btn-sm" href="/admin/access?employee=@x.Id"><i
-                                            class="ti @Icons.AccessManagement"></i> دسترسی</a>
+                                        @* The access link is always allowed here, so the menu always has at least one item. *@
+                                        <div class="list-more">
+                                            <button type="button" class="btn btn-secondary btn-sm list-more-btn" aria-haspopup="menu" aria-expanded="@(_menuId == x.Id ? "true" : "false")" title="عملیات" @onclick="() => _menuId = _menuId == x.Id ? null : x.Id">
+                                                <i class="ti @Icons.More"></i>
+                                            </button>
+                                            @if (_menuId == x.Id)
+                                            {
+                                                <div class="list-more-backdrop" @onclick="() => _menuId = null"></div>
+                                                <div class="list-more-menu" role="menu">
+                                                    @if (_canManage)
+                                                    {
+                                                        <button type="button" role="menuitem" @onclick="() => BeginEdit(x)"><i class="ti @Icons.Edit"></i> ویرایش</button>
+                                                    }
+                                                    @* Activating is one click. Deactivating asks for a second click, and is not offered on your own row. *@
+                                                    @if (canToggle && !x.IsActive)
+                                                    {
+                                                        <button type="button" role="menuitem" @onclick="() => ToggleEmployee(x.Id)"><i class="ti @Icons.UserActivate"></i> فعال کردن</button>
+                                                    }
+                                                    else if (canToggle)
+                                                    {
+                                                        <button type="button" role="menuitem" @onclick="() => AskDeactivate(x.Id)"><i class="ti @Icons.UserDeactivate"></i> غیرفعال کردن</button>
+                                                    }
+                                                    @* Reset password: needs the password permission; the password of an administrator only an administrator may change. *@
+                                                    @if (canReset)
+                                                    {
+                                                        <button type="button" role="menuitem" @onclick="() => BeginResetAsync(x)"><i class="ti @Icons.ChangePassword"></i> بازنشانی رمز عبور</button>
+                                                    }
+                                                    @* The positions link is only offered to a person who holds at least one active position. *@
+                                                    @if (!x.IsAdmin && x.ActivePositions is { Count: > 0 })
+                                                    {
+                                                        <a role="menuitem" href="/admin/positions?employee=@x.Id"><i class="ti @Icons.PositionTree"></i> سمت‌ها</a>
+                                                    }
+                                                    <a role="menuitem" href="/admin/access?employee=@x.Id"><i class="ti @Icons.AccessManagement"></i> دسترسی</a>
+                                                </div>
+                                            }
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -238,6 +329,7 @@
     // State of the page: what the person may do (manage users, set passwords), the current page of users,
     // and the values typed in the add/edit form.
     private bool _canManage, _canSetPassword, _actorIsAdmin;   // _actorIsAdmin: only a system administrator may change the administrator tick
+    private Guid? _menuId;   // the row whose ⋯ menu is open
     private Guid? _myId, _confirmOffId;   // the signed-in person, and the row waiting for the second "deactivate" click
     private List<AdminQueryService.EmployeePageRow> _employees = [];
     private Guid? _editingId, _organizationId;
@@ -290,12 +382,122 @@
         await LoadAsync();
     }
 
+    // The sign-ins locked right now, with the full names of the people they belong to (when the username is known).
+    private IReadOnlyList<LockedAccount> _locked = [];
+    private Dictionary<string, (Guid Id, string FullName)> _lockedNames = [];
+
+    private async Task LoadLockedAsync()
+    {
+        _locked = Throttle.LockedAccounts();
+        _lockedNames = [];
+        if (_locked.Count == 0)
+            return;
+
+        var names = _locked.Select(x => x.Username.ToLower()).ToList();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var people = await db.Employees.AsNoTracking().Where(x => names.Contains(x.Username.ToLower())).Select(x => new { x.Id, x.Username, x.FullName }).ToListAsync();
+        _lockedNames = people.ToDictionary(x => x.Username.ToLowerInvariant(), x => (x.Id, x.FullName));
+    }
+
+    // State of the reset password window: who it is for and the password being prepared.
+    private Guid? _resetId;
+    private string _resetUsername = "", _resetFullName = "", _resetPassword = "";
+    private bool _resetSaving;
+
+    // Closes the menu and shows the confirm buttons for deactivating this person.
+    private void AskDeactivate(Guid id)
+    {
+        _menuId = null;
+        _confirmOffId = id;
+    }
+
+    // Opens the reset window for one user with a freshly generated temporary password (the administrator may edit it).
+    private async Task BeginResetAsync(AdminQueryService.EmployeePageRow x)
+    {
+        _menuId = null;
+        _policy = await PolicyService.GetAsync();
+        _resetId = x.Id;
+        _resetUsername = x.Username;
+        _resetFullName = x.FullName;
+        _resetPassword = _policy.GenerateTemporary(x.Username);
+    }
+
+    // Replaces the password in the window with another generated one.
+    private void NewTemporaryPassword() => _resetPassword = _policy.GenerateTemporary(_resetUsername);
+
+    // Closes the reset window without changing anything.
+    private void CancelReset()
+    {
+        _resetId = null;
+        _resetPassword = "";
+    }
+
+    // Saves the new password: needs the password permission, only an administrator may change an administrator's password,
+    // the password must follow the policy. It also removes a sign-in lock and is written to the audit history.
+    private async Task SaveResetAsync()
+    {
+        if (!_canSetPassword || _resetId is not Guid id)
+            return;
+
+        _policy = await PolicyService.GetAsync();
+        var errors = _policy.Validate(_resetPassword, _resetUsername);
+        if (errors.Count > 0)
+        {
+            AppState.AddToast(string.Join(" ", errors), ToastLevel.Error);
+            return;
+        }
+
+        _resetSaving = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var employee = await db.Employees.SingleAsync(x => x.Id == id);
+            if (OwnAccountRule.PasswordResetRefusal(_actorIsAdmin, employee.IsAdmin) is { } refusal)
+            {
+                AppState.AddToast(refusal, ToastLevel.Error);
+                return;
+            }
+
+            employee.SetPasswordHash(PasswordHasher.HashPassword(employee, _resetPassword));
+            await db.SaveChangesAsync();
+            await Audit.WriteAsync(AuditActions.PasswordReset, nameof(Employee), employee.Id.ToString(), new { employee.Username });
+            Throttle.Unlock(employee.Username);
+            AppState.AddToast("رمز عبور بازنشانی شد.", ToastLevel.Success);
+            CancelReset();
+            await LoadAsync();
+        }
+        finally
+        {
+            _resetSaving = false;
+        }
+    }
+
+    // Whole minutes left until the lock ends (at least one while it is still locked).
+    private static int MinutesLeft(LockedAccount account) => Math.Max(1, (int)Math.Ceiling((account.LockedUntil - DateTimeOffset.UtcNow).TotalMinutes));
+
+    // Removes the lock of one username, records who did it in the audit history, and refreshes the page.
+    private async Task UnlockAsync(string username)
+    {
+        if (!_canManage)
+            return;
+
+        if (Throttle.Unlock(username))
+        {
+            string? employeeId = _lockedNames.TryGetValue(username.ToLowerInvariant(), out var person) ? person.Id.ToString() : null;
+            await Audit.WriteAsync(AuditActions.AccountUnlocked, nameof(Employee), employeeId, new { Username = username });
+            AppState.AddToast("قفل ورود باز شد.", ToastLevel.Success);
+        }
+
+        await LoadAsync();
+    }
+
     // Load one page of users for the applied filters, plus the total numbers of active users and administrators shown in the header.
     private async Task LoadAsync()
     {
         _loading = true;
         try
         {
+            await LoadLockedAsync();
             var result = await AdminQueries.GetEmployeesAsync(_page, _pageSize, _applied.Search, _sortBy, _sortDesc, default,
                 _applied.Status == "" ? null : _applied.Status == "active", _applied.OrganizationId, _applied.PositionId);
             _employees = result.Items.ToList();
@@ -369,6 +571,7 @@
     private void BeginEdit(AdminQueryService.EmployeePageRow x)
     {
         if (!_canManage) return;
+        _menuId = null;
         _editingId = x.Id;
         _code = x.Code;
         _username = x.Username;
@@ -460,6 +663,12 @@
                 AppState.AddToast(refusal, ToastLevel.Error);
                 return;
             }
+            // Only a system administrator may set the password of a system administrator.
+            if (resettingPassword && OwnAccountRule.PasswordResetRefusal(_actorIsAdmin, wasAdmin) is { } passwordRefusal)
+            {
+                AppState.AddToast(passwordRefusal, ToastLevel.Error);
+                return;
+            }
             employee.ChangeCode(code);
             employee.SetFullName(_fullName);
             employee.ChangeOrganization(_organizationId.Value);
@@ -494,7 +703,11 @@
         }
         await db.SaveChangesAsync();
         if (resettingPassword)
+        {
             await Audit.WriteAsync(AuditActions.PasswordReset, nameof(Employee), employee.Id.ToString(), new { employee.Username });
+            // A new password also removes a sign-in lock, so the person can use it at once.
+            Throttle.Unlock(employee.Username);
+        }
         AppState.AddToast(_editingId is null ? "کاربر جدید ایجاد شد." : "کاربر ویرایش شد.", ToastLevel.Success);
         CancelEdit();
         await LoadAsync();
@@ -505,6 +718,7 @@
     private async Task ToggleEmployee(Guid id)
     {
         if (!_canManage) return;
+        _menuId = null;
         _confirmOffId = null;
         await using var db = await DbFactory.CreateDbContextAsync();
         var employee = await db.Employees.SingleAsync(x => x.Id == id);

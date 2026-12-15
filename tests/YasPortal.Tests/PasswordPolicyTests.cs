@@ -66,6 +66,39 @@ public class PasswordPolicyTests
     }
 
     [Fact]
+    public void Login_lock_settings_have_defaults_and_refuse_values_outside_the_limits()
+    {
+        var p = PasswordPolicy.CreateDefault();
+        Assert.Equal(5, p.MaxFailedLogins);
+        Assert.Equal(10, p.LockoutMinutes);
+
+        p.UpdateLoginLock(0, 30);   // 0 wrong passwords switches the lock off
+        Assert.Equal(0, p.MaxFailedLogins);
+        Assert.Equal(30, p.LockoutMinutes);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.UpdateLoginLock(-1, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.UpdateLoginLock(PasswordPolicy.HighestMaxFailedLogins + 1, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.UpdateLoginLock(5, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.UpdateLoginLock(5, PasswordPolicy.HighestLockoutMinutes + 1));
+    }
+
+    [Fact]
+    public void Generated_temporary_passwords_follow_the_policy()
+    {
+        var strict = Make(min: 20, upper: true, lower: true, digit: true, symbol: true);
+        for (var i = 0; i < 50; i++)
+        {
+            var password = strict.GenerateTemporary("ali.rezaei");
+            Assert.Empty(strict.Validate(password, "ali.rezaei"));
+            Assert.True(password.Length >= 20);
+        }
+
+        var normal = PasswordPolicy.CreateDefault();
+        Assert.Empty(normal.Validate(normal.GenerateTemporary("reza"), "reza"));
+        Assert.NotEqual(normal.GenerateTemporary(), normal.GenerateTemporary());   // random every time
+    }
+
+    [Fact]
     public void Describe_lists_the_active_rules()
     {
         var lines = Make(min: 10, digit: true, symbol: true).Describe();

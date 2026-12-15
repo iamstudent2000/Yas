@@ -30,4 +30,13 @@ public sealed class OwnAccountRuleTests
         Assert.Null(OwnAccountRule.AdminFlagRefusal(actorIsAdmin: true, currentlyAdmin: false, wantsAdmin: true));
         Assert.Null(OwnAccountRule.AdminFlagRefusal(actorIsAdmin: true, currentlyAdmin: true, wantsAdmin: false));
     }
+
+    [Fact]
+    public void Only_a_system_administrator_may_change_the_password_of_a_system_administrator()
+    {
+        Assert.NotNull(OwnAccountRule.PasswordResetRefusal(actorIsAdmin: false, targetIsAdmin: true));
+        Assert.Null(OwnAccountRule.PasswordResetRefusal(actorIsAdmin: false, targetIsAdmin: false));
+        Assert.Null(OwnAccountRule.PasswordResetRefusal(actorIsAdmin: true, targetIsAdmin: true));
+        Assert.Null(OwnAccountRule.PasswordResetRefusal(actorIsAdmin: true, targetIsAdmin: false));
+    }
 }

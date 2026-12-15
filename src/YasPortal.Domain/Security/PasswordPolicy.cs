@@ -1,7 +1,10 @@
+using System.Security.Cryptography;
+
 namespace YasPortal.Domain.Security;
 
 // Business meaning: the administrator decides how strong passwords must be (length, character kinds, banned words)
 // on the password policy admin page. Everyone's new password is checked against this single shared rule set.
+// The same row also holds the sign-in lock settings (wrong passwords allowed and lock time in minutes).
 /// <summary>
 /// The system-wide password rules an administrator can configure. There is exactly one row
 /// (<see cref="SingletonId"/>); it is created with the defaults the first time it is read.
@@ -15,6 +18,9 @@ public sealed class PasswordPolicy
     public const int LowestMinLength = 4;
     public const int HighestMinLength = 64;
     public const int HardMaxLength = 128;
+    // Fixed limits for the sign-in lock: how many wrong passwords may be configured, and how many minutes a lock may last.
+    public const int HighestMaxFailedLogins = 20;
+    public const int HighestLockoutMinutes = 1440;
 
     // Instances are created only through CreateDefault, or loaded from the database; nothing else can build one.
     private PasswordPolicy()
@@ -37,7 +43,23 @@ public sealed class PasswordPolicy
     public bool DisallowCommonPasswords { get; private set; } = true;
     /// <summary>Reject a new password that is identical to the current one (change-password only).</summary>
     public bool DisallowReuseOfCurrent { get; private set; } = true;
+    /// <summary>How many wrong passwords in a row lock a username. 0 switches the lock off.</summary>
+    public int MaxFailedLogins { get; private set; } = 5;
+    /// <summary>How many minutes a locked username must wait (also the time in which the wrong passwords are counted).</summary>
+    public int LockoutMinutes { get; private set; } = 10;
     public DateTime UpdatedAtUtc { get; private set; } = DateTime.UtcNow;
+
+    // Saves the sign-in lock settings from the admin form, refusing values outside the fixed limits.
+    public void UpdateLoginLock(int maxFailedLogins, int lockoutMinutes)
+    {
+        if (maxFailedLogins < 0 || maxFailedLogins > HighestMaxFailedLogins)
+            throw new ArgumentOutOfRangeException(nameof(maxFailedLogins), $"Wrong passwords before a lock must be between 0 and {HighestMaxFailedLogins}.");
+        if (lockoutMinutes < 1 || lockoutMinutes > HighestLockoutMinutes)
+            throw new ArgumentOutOfRangeException(nameof(lockoutMinutes), $"Lock time must be between 1 and {HighestLockoutMinutes} minutes.");
+        MaxFailedLogins = maxFailedLogins;
+        LockoutMinutes = lockoutMinutes;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
 
     // Saves new rules from the admin form, refusing impossible values such as a maximum shorter than the minimum.
     public void Update(int minLength, int maxLength, bool requireUppercase, bool requireLowercase, bool requireDigit,
@@ -107,4 +129,43 @@ public sealed class PasswordPolicy
             errors.Add("این رمز عبور بسیار رایج است؛ رمز دیگری انتخاب کنید.");
         return errors;
     }
+
+    /// <summary>
+    /// Makes a random temporary password that follows every active rule (length, required kinds of characters, not containing
+    /// the username). Easily confused characters (such as 0 and O) are left out so it can be read out or typed without mistakes.
+    /// </summary>
+    // Builds a candidate from the required kinds of characters plus random filler, shuffles it, and keeps the first one that passes
+    // Validate; a candidate that happens to contain the username is simply replaced by a new one.
+    public string GenerateTemporary(string? username = null)
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "!@#$%&*?";
+        var pool = upper + lower + digits + (RequireSymbol ? symbols : "");
+        var length = Math.Clamp(12, MinLength, MaxLength);
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            // One of each kind first (a symbol only when required), then random characters up to the length.
+            var chars = new List<char> { Pick(upper), Pick(lower), Pick(digits) };
+            if (RequireSymbol)
+                chars.Add(Pick(symbols));
+            while (chars.Count < length)
+                chars.Add(Pick(pool));
+            // Shuffle so the required characters are not always at the start.
+            for (var i = chars.Count - 1; i > 0; i--)
+            {
+                var j = RandomNumberGenerator.GetInt32(i + 1);
+                (chars[i], chars[j]) = (chars[j], chars[i]);
+            }
+            var candidate = new string(chars.ToArray());
+            if (Validate(candidate, username).Count == 0)
+                return candidate;
+        }
+
+        throw new InvalidOperationException("Could not make a temporary password that follows the password policy.");
+    }
+
+    // One random character from the given set (using a secure random source).
+    private static char Pick(string set) => set[RandomNumberGenerator.GetInt32(set.Length)];
 }
