@@ -307,8 +307,7 @@
     private static string DateText(DateTime? date)
     {
         if (date is not DateTime d) return "—";
-        var pc = new System.Globalization.PersianCalendar();
-        return $"{pc.GetYear(d):0000}/{pc.GetMonth(d):00}/{pc.GetDayOfMonth(d):00}".Replace("0", "۰").Replace("1", "۱").Replace("2", "۲").Replace("3", "۳").Replace("4", "۴").Replace("5", "۵").Replace("6", "۶").Replace("7", "۷").Replace("8", "۸").Replace("9", "۹");
+        return PersianText.ToPersianDate(d);
     }
 
     // Fill the form with an existing slide so it can be changed. The page stays on the list; the form opens in a window over it.
@@ -424,7 +423,7 @@
         "title" => $"عنوان لازم است و حداکثر {HomeSlide.TitleMax} نویسه باشد.",
         "text" => $"متن حداکثر {HomeSlide.TextMax} نویسه باشد.",
         "linkText" => "برای پیوند، متن پیوند را هم بنویسید (حداکثر " + HomeSlide.LinkTextMax + " نویسه).",
-        "fileName" => ex.Message,   // the attachment's own messages are already Persian
+        "fileName" => ArgumentMessage.ForPerson(ex),   // the attachment's own messages are already Persian; only the English "(Parameter ...)" note is cut off
         "linkUrl" => "پیوند باید نشانی صفحه‌ای از همین سامانه (مثل /login) یا آدرس http/https باشد.",
         "expiresOn" => "تاریخ انقضا نمی‌تواند پیش از تاریخ شروع باشد.",
         _ => "اطلاعات اسلاید معتبر نیست.",
