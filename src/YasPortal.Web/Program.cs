@@ -408,20 +408,20 @@ app.MapPost("/account/login", async (HttpContext http, ApplicationDbContext db, 
     var employee = await db.Employees.Include(x => x.Positions).SingleOrDefaultAsync(x => x.Username.ToLower() == username.ToLower() && x.IsActive);
     if (employee is null || string.IsNullOrWhiteSpace(employee.PasswordHash))
     {
-        throttle.RecordFailure(username, lockPolicy.MaxFailedLogins, lockTime);
+        var wrongCount = throttle.RecordFailure(username, lockPolicy.MaxFailedLogins, lockTime);
         // The typed username is kept (cut short) so repeated guesses can be spotted; the password never is.
         await audit.WriteAsync(AuditActions.LoginFailed, AuditEntityTypes.Session, null,
             new { Username = username.Length > 100 ? username[..100] : username, Reason = AuditReasons.UnknownOrInactive, Ip = ip }, anonymous: true);
-        return Results.Redirect("/login?error=1");
+        return Results.Redirect(WrongLoginAddress(wrongCount, lockPolicy.MaxFailedLogins));
     }
     // Wrong password and unknown user show the same message, so nobody can learn which usernames exist.
     var passwordResult = passwordHasher.VerifyHashedPassword(employee, employee.PasswordHash, password);
     if (passwordResult == PasswordVerificationResult.Failed)
     {
-        throttle.RecordFailure(username, lockPolicy.MaxFailedLogins, lockTime);
+        var wrongCount = throttle.RecordFailure(username, lockPolicy.MaxFailedLogins, lockTime);
         await audit.WriteAsync(AuditActions.LoginFailed, AuditEntityTypes.Session, employee.Id.ToString(),
             new { employee.Username, Reason = AuditReasons.BadPassword, Ip = ip }, employeeId: employee.Id, anonymous: true);
-        return Results.Redirect("/login?error=1");
+        return Results.Redirect(WrongLoginAddress(wrongCount, lockPolicy.MaxFailedLogins));
     }
     // The password was right, so the wrong guesses counted so far are forgotten.
     throttle.Unlock(username);
@@ -724,4 +724,18 @@ static IResult DownloadFile(HttpContext http, byte[] content, string contentType
 {
     http.Response.Headers["X-Content-Type-Options"] = "nosniff";
     return Results.File(content, contentType, fileName);
+}
+
+// Where to send a person after a wrong username or password. With the lock switched on, the page also learns how many wrong
+// tries are counted and how many are allowed; the try that reaches the limit shows the "locked" message instead.
+// Unknown usernames are counted the same way, so these numbers never reveal which usernames exist.
+static string WrongLoginAddress(int wrongCount, int maxFailures)
+{
+    if (maxFailures <= 0 || wrongCount <= 0)
+        return "/login?error=1";
+
+    if (wrongCount >= maxFailures)
+        return "/login?error=locked";
+
+    return $"/login?error=1&wrong={wrongCount}&max={maxFailures}";
 }

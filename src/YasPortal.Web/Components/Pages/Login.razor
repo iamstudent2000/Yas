@@ -80,7 +80,14 @@
                 {
                     <div class="login-alert" role="alert">
                         <i class="ti @Icons.Alert" aria-hidden="true"></i>
-                        <span>نام کاربری یا رمز عبور صحیح نیست.</span>
+                        <div>
+                            <span>نام کاربری یا رمز عبور صحیح نیست.</span>
+                            @* How many wrong tries so far and how many are left before the lock (only when the lock is on). *@
+                            @if (TriesLeft is int left)
+                            {
+                                <span>@PersianText.ToPersianDigits(WrongCount.ToString()) تلاش ناموفق از @PersianText.ToPersianDigits(MaxCount.ToString()) تلاش مجاز؛ @PersianText.ToPersianDigits(left.ToString()) تلاش دیگر باقی مانده است.</span>
+                            }
+                        </div>
                     </div>
                 }
 
@@ -147,6 +154,16 @@
     // The login endpoint sends people back here with an error code in the address, which selects the message above.
     [SupplyParameterFromQuery(Name = "error")]
     private string? ErrorValue { get; set; }
+
+    // How many wrong tries are counted and how many are allowed; only used to show the message (nothing is decided from them).
+    [SupplyParameterFromQuery(Name = "wrong")]
+    private int WrongCount { get; set; }
+
+    [SupplyParameterFromQuery(Name = "max")]
+    private int MaxCount { get; set; }
+
+    // Tries left before the lock, or null when the numbers are missing or do not make sense.
+    private int? TriesLeft => MaxCount > 0 && WrongCount > 0 && WrongCount < MaxCount ? MaxCount - WrongCount : null;
 
     private bool Error => string.Equals(ErrorValue, "1", StringComparison.Ordinal);
     private bool NoPositionError => string.Equals(ErrorValue, "no-position", StringComparison.Ordinal);

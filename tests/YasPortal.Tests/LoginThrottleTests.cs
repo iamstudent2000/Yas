@@ -38,6 +38,18 @@ public sealed class LoginThrottleTests
     }
 
     [Fact]
+    public void Recording_a_failure_tells_how_many_wrong_passwords_are_counted()
+    {
+        var throttle = new LoginThrottle(new ManualTime());
+        var lockTime = TimeSpan.FromMinutes(10);
+        Assert.Equal(1, throttle.RecordFailure("ali", 3, lockTime));
+        Assert.Equal(2, throttle.RecordFailure("ali", 3, lockTime));
+        Assert.Equal(3, throttle.RecordFailure("ali", 3, lockTime));   // reaches the limit: locked
+        Assert.True(throttle.IsLocked("ali"));
+        Assert.Equal(0, throttle.RecordFailure("reza", 0, lockTime));   // lock switched off: nothing counted
+    }
+
+    [Fact]
     public void Lock_ends_when_the_lock_time_has_passed()
     {
         var time = new ManualTime();

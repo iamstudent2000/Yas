@@ -36,15 +36,16 @@ public sealed class LoginThrottle(TimeProvider? time = null)
 
     // Remembers one wrong password; when the allowed number is reached inside the lock time, the username is locked for the lock time.
     // maxFailures of 0 (or less) means the lock is switched off and nothing is remembered.
-    public void RecordFailure(string username, int maxFailures, TimeSpan lockTime)
+    // Returns how many wrong passwords are counted now (the allowed number when the username has just been locked, 0 when the lock is off).
+    public int RecordFailure(string username, int maxFailures, TimeSpan lockTime)
     {
         if (maxFailures <= 0)
-            return;
+            return 0;
 
         lock (_gate)
         {
             if (CurrentLock(username) is not null)
-                return;
+                return maxFailures;
 
             if (!_states.TryGetValue(username, out var state))
             {
@@ -62,7 +63,10 @@ public sealed class LoginThrottle(TimeProvider? time = null)
                 state.LockedUntil = now + lockTime;
                 state.FailedAttempts = state.Failures.Count;
                 state.Failures.Clear();
+                return maxFailures;
             }
+
+            return state.Failures.Count;
         }
     }
 
