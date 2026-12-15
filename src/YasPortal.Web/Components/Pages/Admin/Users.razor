@@ -144,9 +144,10 @@
 
         @* Reset password window: shows a generated temporary password (follows the password policy) that the administrator may change *@
         @* or regenerate before saving. The person is signed out everywhere and any sign-in lock is removed. *@
-        @if (_canSetPassword)
+        @* It is drawn only while a person is being reset: outside a window FormHost would show the card in the page itself. *@
+        @if (_canSetPassword && _resetId is not null)
         {
-            <FormHost Modal="@(_resetId is not null)" OnClose="CancelReset" Size="medium" CloseOnOutsideClick="true">
+            <FormHost Modal="true" OnClose="CancelReset" Size="medium" CloseOnOutsideClick="true">
                 <section class="card admin-form-row">
                     <div class="admin-form-row-head">
                         <h2 class="section-title"><i class="ti @Icons.ChangePassword"></i> بازنشانی رمز عبور</h2>
