@@ -375,7 +375,7 @@
     {
         var principal = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
         _myId = Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var myId) ? myId : null;
-        _actorIsAdmin = principal.HasClaim("yas_is_admin", "True");
+        _actorIsAdmin = principal.HasClaim(AuthClaimNames.IsAdmin, "True");
         _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersManage);
         _canSetPassword = await PermissionChecker.HasPermissionAsync(Perm.AdminUsersPasswordSet);
         _policy = await PolicyService.GetAsync();

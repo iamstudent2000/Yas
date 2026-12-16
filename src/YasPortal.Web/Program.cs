@@ -77,9 +77,9 @@ builder.Services.AddAuthorization(options => {
     options.AddPolicy(Perm.GuidesWorkspacePolicy, policy => policy.RequireAuthenticatedUser().RequireAssertion(ctx =>
         ctx.User.FindAll(AuthClaimNames.Permission).Any(c => c.Value is Perm.AdminGuidesView or Perm.AdminGuidesManage or Perm.GuidesOwnManage)));
     // "NonAdmin" blocks administrator accounts (they hold no position), and "AdminOnly" below allows only them.
-    options.AddPolicy("NonAdmin", policy => policy.RequireAuthenticatedUser().RequireAssertion(ctx => !ctx.User.HasClaim("yas_is_admin", "True")));
+    options.AddPolicy("NonAdmin", policy => policy.RequireAuthenticatedUser().RequireAssertion(ctx => !ctx.User.HasClaim(AuthClaimNames.IsAdmin, "True")));
     // Administrators' own notifications (vacant-position alerts) live on /admin/notifications; /notifications is for everyone else.
-    options.AddPolicy("AdminOnly", policy => policy.RequireAuthenticatedUser().RequireAssertion(ctx => ctx.User.HasClaim("yas_is_admin", "True")));
+    options.AddPolicy("AdminOnly", policy => policy.RequireAuthenticatedUser().RequireAssertion(ctx => ctx.User.HasClaim(AuthClaimNames.IsAdmin, "True")));
 });
 // The handler that decides whether a policy is satisfied by reading the permission claims in the cookie.
 builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

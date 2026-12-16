@@ -221,7 +221,7 @@ else
         try
         {
             var employeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var eid) ? (Guid?)eid : null;
-            var positionId = Guid.TryParse(user.FindFirstValue("yas_active_position_id"), out var pid) ? (Guid?)pid : null;
+            var positionId = Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var pid) ? (Guid?)pid : null;
             mine = await Workflows.CountUnseenForRequesterAsync(employeeId);
             unread = await NotificationsService.CountUnreadAsync(employeeId);
             inbox = await Workflows.CountInboxAsync(employeeId, positionId, DateTime.Now);

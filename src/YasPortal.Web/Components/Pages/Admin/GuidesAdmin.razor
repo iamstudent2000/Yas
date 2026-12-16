@@ -79,7 +79,7 @@
                         </select></div>
                     <div class="form-field"><label class="form-label">ترتیب</label><input class="form-control" type="number" @bind="_sortOrder" /></div>
                 </div>
-                @* A public guide (readable without signing in) also needs a short summary that is shown under its title in the list. *@
+                @* A public guide (readable without signing in) shows a warning; its summary is optional like any other guide's. *@
                 @if (_visibility == GuideVisibility.Public)
                 {
                     <p class="muted" style="margin:8px 0 0"><i class="ti @Icons.Warning"></i> هر کسی که به این سامانه دسترسی شبکه‌ای داشته باشد، بدون ورود این راهنما را می‌بیند؛ مطلب غیرعمومی در آن ننویسید.</p>
@@ -293,7 +293,8 @@
 </div>
 
 @code {
-    private const string EditorModule = "./js/guide-editor.js?v=20261104-1";
+    // The editor script is loaded through its fingerprinted address, so a changed script is never served from an old cache.
+    private string EditorModule => "./" + Assets["js/guide-editor.js"];
 
     // The tab shown: "list" (the guides) or "form" (a new or edited guide).
     private string _tab = "list";

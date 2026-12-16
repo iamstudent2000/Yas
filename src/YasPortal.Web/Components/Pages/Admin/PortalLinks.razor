@@ -17,7 +17,7 @@
 
 @* Admin page for the links shown on the portal home page (address /admin/links). Links are arranged in groups, and groups *@
 @* can sit inside other groups up to a limited depth. People with the view permission can look; people with the manage *@
-@* permission can add, edit, switch on or off and delete groups and links, or import many links at once. A fourth tab, "کاشی‌ها", holds the *@
+@* permission can add, edit, switch on or off and delete groups and links, or import many links at once. A third tab, "کاشی‌ها", holds the *@
 @* (at most four) big tiles of the last section of the home page (see HomeTilesTab). *@
 <PageTitle>پیوندهای صفحه اصلی - یاس پورتال</PageTitle>
 
@@ -717,7 +717,7 @@
                 Guid? parent = null;
                 foreach (var name in line.GroupPath)
                 {
-                    var found = groups.FirstOrDefault(x => x.ParentId == parent && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                    var found = groups.FirstOrDefault(x => x.ParentId == parent && UserGuideGroup.CompareKey(x.Name) == UserGuideGroup.CompareKey(name));
                     if (found is null)
                     {
                         found = new LinkGroup(name, parent, nextGroupOrder++);

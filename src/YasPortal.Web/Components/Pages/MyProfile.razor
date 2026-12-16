@@ -190,7 +190,7 @@
         if (AuthenticationStateTask is null) return;
         var user = (await AuthenticationStateTask).User;
         Username = user.Identity?.Name ?? "کاربر";
-        AccountType = user.HasClaim("yas_is_admin", "True") ? "مدیر سیستم" : "کاربر عادی";
+        AccountType = user.HasClaim(AuthClaimNames.IsAdmin, "True") ? "مدیر سیستم" : "کاربر عادی";
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var employeeId)) return;
         _employeeId = employeeId;
         var employee = await Db.Employees.AsNoTracking().Include(x => x.Organization).SingleOrDefaultAsync(x => x.Id ==

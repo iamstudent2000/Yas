@@ -313,11 +313,11 @@
     {
         // admins are kept out of the requester pages, so they do not get the cart either
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
-        _canOrder = !user.HasClaim("yas_is_admin", "True") && await PermissionChecker.HasPermissionAsync(Perm.StoreOrdersCreate);
+        _canOrder = !user.HasClaim(AuthClaimNames.IsAdmin, "True") && await PermissionChecker.HasPermissionAsync(Perm.StoreOrdersCreate);
         if (_canOrder)
         {
             _employeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var eid) ? eid : null;
-            _positionId = Guid.TryParse(user.FindFirstValue("yas_active_position_id"), out var pid) ? pid : null;
+            _positionId = Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var pid) ? pid : null;
             if (_employeeId is Guid me) { _waiting = await Lottery.WaitingOfAsync(me); _outstanding = await Orders.OutstandingOfAsync(me); }
         }
         _categories = await Store.ListCategoriesAsync(false);

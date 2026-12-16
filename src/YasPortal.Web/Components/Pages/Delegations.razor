@@ -231,7 +231,7 @@
     {
         var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         _employeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var eid) ? eid : null;
-        var claimed = Guid.TryParse(user.FindFirstValue("yas_active_position_id"), out var pid) ? (Guid?)pid : null;
+        var claimed = Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var pid) ? (Guid?)pid : null;
         _canCreate = await Permissions.HasPermissionAsync(Perm.DelegationsOwnManage);
         _canManage = await Permissions.HasPermissionAsync(Perm.AdminDelegationsManage);
         _canViewAll = await Permissions.HasPermissionAsync(Perm.AdminDelegationsView);
