@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using Microsoft.Extensions.Logging;
 
 namespace YasPortal.Infrastructure.Gallery;
 
@@ -15,10 +16,10 @@ public static class GalleryThumbnail
     public const int MaxSide = 400;
 
     /// <summary>The same as <see cref="TryMake"/>, but done on a background thread so the page does not freeze while a big picture is shrunk.</summary>
-    public static Task<byte[]?> TryMakeAsync(byte[] content) => Task.Run(() => TryMake(content));
+    public static Task<byte[]?> TryMakeAsync(byte[] content, ILogger? logger = null) => Task.Run(() => TryMake(content, logger));
 
     /// <summary>Returns the small copy as JPEG bytes (never larger than the original size), or null when none could be made.</summary>
-    public static byte[]? TryMake(byte[] content)
+    public static byte[]? TryMake(byte[] content, ILogger? logger = null)
     {
         // The picture tools need Windows 7 or newer (version 6.1); the check also tells the compiler that the calls below are safe.
         if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
@@ -47,8 +48,8 @@ public static class GalleryThumbnail
         }
         catch (Exception ex)
         {
-            // Not a picture Windows can read: no small copy, the original is used. The reason is printed for the developer.
-            Console.WriteLine("Gallery thumbnail not made: " + ex.Message);
+            // Not a picture Windows can read: no small copy, the original is used. The reason goes to the server log for the developer.
+            logger?.LogWarning(ex, "Gallery thumbnail not made");
             return null;
         }
     }

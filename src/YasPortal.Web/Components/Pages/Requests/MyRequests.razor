@@ -10,6 +10,7 @@
 @using YasPortal.Web.Services
 @attribute [Authorize(Policy = Perm.RequestsOwnView)]
 @attribute [Authorize(Policy = "NonAdmin")]
+@inject ILogger<MyRequests> Logger
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject WorkflowService Workflows
 @inject NotificationService NotificationSvc
@@ -503,17 +504,17 @@
     }
 
     /// <summary>
-    /// Logs full diagnostic detail to the server console (the toast itself only says the action
+    /// Logs full diagnostic detail to the server log (the toast itself only says the action
     /// failed, and for a DbUpdateConcurrencyException in particular the useful part — exactly
     /// which entities were involved — isn't in .Message at all, only in .Entries).
     /// </summary>
     private void LogAndToastFailure(Exception ex, string actionDescription)
     {
-        Console.WriteLine($"[{actionDescription}] {ex}");
+        Logger.LogError(ex, "{Action} failed", actionDescription);
         if (ex is DbUpdateConcurrencyException concurrencyEx)
         {
             foreach (var entry in concurrencyEx.Entries)
-                Console.WriteLine($"  -> Entity: {entry.Entity.GetType().Name}, State: {entry.State}");
+                Logger.LogError("Concurrency conflict on {Entity} (state {State})", entry.Entity.GetType().Name, entry.State);
         }
         AppState.AddToast($"{actionDescription} انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
     }

@@ -11,6 +11,7 @@
 @using YasPortal.Web.Services
 @using YasPortal.Domain.Files
 @attribute [Authorize(Policy = Perm.AdminGalleryView)]
+@inject ILogger<GalleryAdmin> Logger
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IPermissionChecker PermissionChecker
 @inject GalleryGroupService GalleryGroups
@@ -517,7 +518,7 @@
                     if (bytes is null) return;
                     image.ReplaceFile(_files[0].Name, bytes.Length);
                     var row = await db.GalleryImageFiles.SingleAsync(x => x.ImageId == id);
-                    row.Replace(bytes, await GalleryThumbnail.TryMakeAsync(bytes));
+                    row.Replace(bytes, await GalleryThumbnail.TryMakeAsync(bytes, Logger));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast("تصویر ذخیره شد.", ToastLevel.Success);
@@ -536,7 +537,7 @@
                     if (bytes is null) return;
                     var image = new GalleryImage(_files.Count == 1 ? _title : null, _files.Count == 1 ? _caption : null, order++, file.Name, bytes.Length, _groupId);
                     db.GalleryImages.Add(image);
-                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes, await GalleryThumbnail.TryMakeAsync(bytes)));
+                    db.GalleryImageFiles.Add(new GalleryImageFile(image.Id, bytes, await GalleryThumbnail.TryMakeAsync(bytes, Logger)));
                 }
                 await db.SaveChangesAsync();
                 AppState.AddToast(_files.Count == 1 ? "تصویر اضافه شد." : _files.Count + " تصویر اضافه شد.", ToastLevel.Success);
@@ -559,7 +560,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine("Gallery save failed: " + ex);   // the detail stays in the server window; the person sees a short message
+            Logger.LogError(ex, "Saving a gallery picture failed");   // the detail stays in the server log; the person sees a short message
             AppState.AddToast("ذخیره تصویر انجام نشد.", ToastLevel.Error);
         }
         finally { _saving = false; }

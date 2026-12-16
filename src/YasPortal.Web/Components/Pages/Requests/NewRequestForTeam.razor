@@ -10,6 +10,7 @@
 @using YasPortal.Web.Services
 @attribute [Authorize(Policy = Perm.RequestsTeamCreate)]
 @attribute [Authorize(Policy = "NonAdmin")]
+@inject ILogger<NewRequestForTeam> Logger
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject WorkflowService Workflows
 @inject NotificationService NotificationSvc
@@ -204,8 +205,8 @@
         }
         catch (Exception ex)
         {
-            // The details go to the server console; the person gets a plain Persian message and stays on the form.
-            Console.WriteLine($"[submit request] {ex}");
+            // The details go to the server log; the person gets a plain Persian message and stays on the form.
+            Logger.LogError(ex, "Submitting a request for the team failed");
             AppState.AddToast("ثبت درخواست انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
         }
         finally { _submitting = false; }
