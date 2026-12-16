@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using YasPortal.Infrastructure.Formatting;
 
 namespace YasPortal.Web.Services;
 
@@ -34,7 +35,7 @@ public sealed class ExportFilesService(IJSRuntime js, ExportOptions options, App
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture);
         if (!(pdf ?? options.Pdf))
         {
-            await js.InvokeVoidAsync("yasDownloadFile", $"{fileBaseName}-{stamp}.csv", "text/csv;charset=utf-8", ReportExportService.BuildCsv(headers, rows));
+            await js.InvokeVoidAsync("yasDownloadFile", $"{fileBaseName}-{stamp}.csv", "text/csv;charset=utf-8", CsvFile.Build(headers, rows));
             return rows.Count;
         }
         var cut = rows.Count > PdfMaxRows;

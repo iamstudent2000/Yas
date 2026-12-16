@@ -2,6 +2,7 @@ using Xunit;
 using YasPortal.Application.Authorization;
 using YasPortal.Domain.Store;
 using YasPortal.Domain.Workflows;
+using YasPortal.Infrastructure.Formatting;
 using YasPortal.Infrastructure.Store;
 
 namespace YasPortal.Tests;
@@ -253,12 +254,14 @@ public class StoreTests
     [Fact]
     public void Csv_quotes_cells_and_defuses_formulas()
     {
-        Assert.Equal("a", StoreCsv.Cell("a"));
-        Assert.Equal("\"a,b\"", StoreCsv.Cell("a,b"));
-        Assert.Equal("\"say \"\"hi\"\"\"", StoreCsv.Cell("say \"hi\""));
-        Assert.Equal("'=SUM(A1)", StoreCsv.Cell("=SUM(A1)"));
-        Assert.Equal("-3", StoreCsv.Cell("-3"));
-        var bytes = StoreCsv.Build(["h1", "h2"], [["x", "y"]]);
+        Assert.Equal("a", CsvFile.Cell("a"));
+        Assert.Equal("\"a,b\"", CsvFile.Cell("a,b"));
+        Assert.Equal("\"say \"\"hi\"\"\"", CsvFile.Cell("say \"hi\""));
+        Assert.Equal("'=SUM(A1)", CsvFile.Cell("=SUM(A1)"));
+        Assert.Equal("-3", CsvFile.Cell("-3"));
+        Assert.Equal("'-1+2", CsvFile.Cell("-1+2"));
+        Assert.Equal("'+SUM(A1)", CsvFile.Cell("+SUM(A1)"));
+        var bytes = CsvFile.Build(["h1", "h2"], [["x", "y"]]);
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes.Take(3).ToArray());
     }
 

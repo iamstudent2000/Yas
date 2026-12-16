@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.JSInterop;
@@ -13,7 +12,7 @@ using YasPortal.Infrastructure.Workflows;
 
 namespace YasPortal.Web.Services;
 
-// Report export = the "download as file" buttons on the report pages. The file is a CSV (plain table text) that opens in Excel.
+// Report export = the "download as file" buttons on the report pages. The file is a CSV (plain table text, built by CsvFile) that opens in Excel, or a PDF of the same rows.
 // Only people who hold the export permission of that report may use it, and every export is written to the audit log.
 // Exports follow the filters and sort order currently applied on the page, not just the rows visible on screen.
 /// <summary>
@@ -370,25 +369,5 @@ public sealed class ReportExportService(IDbContextFactory<ApplicationDbContext> 
     {
         var name = ReportPermissions.All.FirstOrDefault(p => p.Code == permission).Name;
         return string.IsNullOrEmpty(name) ? fileBaseName : name.StartsWith("خروجی ", StringComparison.Ordinal) ? name["خروجی ".Length..] : name;
-    }
-
-    // Creates the CSV with a byte-order mark so Excel shows Persian letters correctly.
-    /// <summary>UTF-8 with a byte-order mark so Excel reads Persian text correctly.</summary>
-    public static byte[] BuildCsv(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows)
-    {
-        var text = new StringBuilder();
-        text.AppendJoin(',', headers.Select(Escape)).Append("\r\n");
-        foreach (var row in rows)
-            text.AppendJoin(',', row.Select(Escape)).Append("\r\n");
-        return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(text.ToString())).ToArray();
-    }
-
-    // Makes one cell safe for CSV: quotes cells that contain commas or line breaks and neutralizes cells that look like formulas.
-    private static string Escape(string value)
-    {
-        // A cell that starts like a formula would run in Excel; a leading apostrophe keeps it plain text.
-        if (value.Length > 0 && value[0] is '=' or '+' or '@' or '\t' or '\r')
-            value = "'" + value;
-        return value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;
     }
 }
