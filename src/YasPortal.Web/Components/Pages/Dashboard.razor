@@ -51,7 +51,10 @@
                     <div class="dash-hero-position">
                         <span>سطح دسترسی</span>
                         <strong>مدیریت سامانه</strong>
-                        <a href="/admin/organizations">مدیریت سازمان‌ها <i class="ti @Icons.ArrowGo"></i></a>
+                        @if (_canViewOrganizations)
+                        {
+                            <a href="/admin/organizations">مدیریت سازمان‌ها <i class="ti @Icons.ArrowGo"></i></a>
+                        }
                     </div>
                 }
                 else
@@ -100,7 +103,7 @@
                             <i class="ti @Icons.ArrowGo dash-link-arrow"></i>
                         </a>
                     }
-                    @if (isAdmin)
+                    @if (isAdmin && _canViewOrganizations)
                     {
                         <a class="dash-link" href="/admin/organizations">
                             <span class="dash-link-icon"><i class="ti @Icons.Organization"></i></span>
@@ -238,7 +241,7 @@
     private string _range = "90";
     private bool _loading;
     private Guid? _employeeId, _positionId;
-    private bool _isAdmin, _canViewMine, _canViewTeam, _canViewSystem;
+    private bool _isAdmin, _canViewMine, _canViewTeam, _canViewSystem, _canViewOrganizations;
     private RequestOverview? _mine, _team, _system;
     private AdminInsights? _insights;
     private int _inboxCount, _unseenCount, _delegationCount;
@@ -305,6 +308,8 @@
         _canViewMine = !_isAdmin && await Permissions.HasPermissionAsync(Perm.DashboardMineView);
         _canViewTeam = await Permissions.HasPermissionAsync(Perm.DashboardTeamView);
         _canViewSystem = await Permissions.HasPermissionAsync(Perm.DashboardSystemView);
+        // The organisations links are shown only to people who can open that page.
+        _canViewOrganizations = await Permissions.HasPermissionAsync(Perm.AdminOrganizationsView);
         await LoadInsightsAsync();
     }
 
