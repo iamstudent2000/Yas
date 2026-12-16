@@ -55,7 +55,7 @@
         {
             user ??= (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
             var employeeId = Guid.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var eid) ? (Guid?)eid : null;
-            var positionId = Guid.TryParse(user.FindFirst("yas_active_position_id")?.Value, out var pid) ? (Guid?)pid : null;
+            var positionId = Guid.TryParse(user.FindFirst(AuthClaimNames.ActivePositionId)?.Value, out var pid) ? (Guid?)pid : null;
             _mineBadge = await Workflows.CountUnseenForRequesterAsync(employeeId);
             _inboxBadge = await Workflows.CountInboxAsync(employeeId, positionId, DateTime.Now);
         }

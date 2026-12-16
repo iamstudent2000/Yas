@@ -120,7 +120,7 @@
 
         _accountGroupVisible = await Can(Perm.DashboardPageView)
             || await Can(Perm.ProfileOwnView)
-            || !user.HasClaim("yas_is_admin", "True");
+            || !user.HasClaim(AuthClaimNames.IsAdmin, "True");
     }
 
     private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
@@ -155,7 +155,7 @@
         {
             var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
             var employeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var eid) ? (Guid?)eid : null;
-            var activePositionId = Guid.TryParse(user.FindFirstValue("yas_active_position_id"), out var pid) ? (Guid?)pid : null;
+            var activePositionId = Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var pid) ? (Guid?)pid : null;
 
             _myRequestsBadge = await Workflows.CountUnseenForRequesterAsync(employeeId);
             _notificationBadge = await NotificationsService.CountUnreadAsync(employeeId);

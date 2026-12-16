@@ -22,7 +22,7 @@
 <AuthorizeView Context="auth">
     <Authorized>
         @{
-            var isAdmin = auth.User.HasClaim("yas_is_admin", "True");
+            var isAdmin = auth.User.HasClaim(AuthClaimNames.IsAdmin, "True");
             var name = auth.User.Identity?.Name ?? "کاربر";
             var activePosition = _activePositionName;
         }
@@ -281,17 +281,15 @@
         finally { _loading = false; }
     }
 
-    /// <summary>
-    /// The name of the position the user is acting as. The sign-in only carries the position's id, so the name is looked up;
-    /// when the id is missing or no longer one of the user's positions, the first current position is shown (the same fallback the top-bar picker uses).
-    /// </summary>
     // Works out who is signed in and which dashboard blocks they may see; administrators do not get the "my requests" block.
+    // The sign-in only carries the active position's id, so the position's name is looked up here; when the id is missing or no longer
+    // one of the user's positions, the first current position is shown (the same fallback the top-bar picker uses).
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var employeeId))
             return;
-        Guid.TryParse(user.FindFirstValue("yas_active_position_id"), out var activeId);
+        Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var activeId);
 
         await using var db = await DbFactory.CreateDbContextAsync();
         var mine = await db.EmployeePositions.AsNoTracking()
@@ -303,7 +301,7 @@
 
         _employeeId = employeeId;
         _positionId = (mine.FirstOrDefault(x => x.PositionId == activeId) ?? mine.FirstOrDefault())?.PositionId;
-        _isAdmin = user.HasClaim("yas_is_admin", "True");
+        _isAdmin = user.HasClaim(AuthClaimNames.IsAdmin, "True");
         _canViewMine = !_isAdmin && await Permissions.HasPermissionAsync(Perm.DashboardMineView);
         _canViewTeam = await Permissions.HasPermissionAsync(Perm.DashboardTeamView);
         _canViewSystem = await Permissions.HasPermissionAsync(Perm.DashboardSystemView);

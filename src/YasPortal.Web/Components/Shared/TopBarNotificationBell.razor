@@ -80,7 +80,7 @@
             var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
             var employeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? (Guid?)id : null;
             // Administrators have no position, so their alerts are on their own page, not the personal one.
-            _href = user.HasClaim("yas_is_admin", "True") ? "/admin/notifications" : "/notifications";
+            _href = user.HasClaim(AuthClaimNames.IsAdmin, "True") ? "/admin/notifications" : "/notifications";
             _unread = await NotificationSvc.CountUnreadAsync(employeeId);
         }
         catch

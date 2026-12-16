@@ -120,7 +120,7 @@
     {
         var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         _myEmployeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var eid) ? eid : null;
-        var claimed = Guid.TryParse(user.FindFirstValue("yas_active_position_id"), out var pid) ? pid : (Guid?)null;
+        var claimed = Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var pid) ? pid : (Guid?)null;
         // Re-verified against the database, not trusted from the cookie claim alone.
         _myPositionId = _myEmployeeId is Guid me && await Workflows.HoldsActivePositionAsync(me, claimed) ? claimed : null;
         if (_myPositionId is Guid mine)

@@ -1,7 +1,6 @@
 // Rich-text editor for user guides (Quill, shipped in /lib/quill so it works on an intranet without internet).
 // Loaded on demand as an ES module by the guides admin page: init(host, html) builds the editor inside `host`, getHtml(host) reads it.
 const base = new URL('../lib/quill/', import.meta.url);
-const version = '2.0.3';
 let loading = null;
 
 // Load the editor's own files once, only when first needed. Later calls reuse the same loading.
@@ -11,10 +10,10 @@ function loadQuill() {
         loading = new Promise((resolve, reject) => {
             const css = document.createElement('link');
             css.rel = 'stylesheet';
-            css.href = new URL('quill.snow.css?v=' + version, base).href;
+            css.href = new URL('quill.snow.css', base).href;
             document.head.appendChild(css);
             const script = document.createElement('script');
-            script.src = new URL('quill.js?v=' + version, base).href;
+            script.src = new URL('quill.js', base).href;
             script.onload = () => resolve();
             script.onerror = () => { loading = null; reject(new Error('quill failed to load')); };
             document.head.appendChild(script);
