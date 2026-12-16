@@ -73,21 +73,29 @@
     // Input from the page: which position's history to show.
     [Parameter] public Guid PositionId { get; set; }
 
+    // Changes whenever the page changed something (assign, free, replace), so the list is read again for the same position.
+    [Parameter] public int Version { get; set; }
+
     private List<HistoryRow> _rows = [];
     private bool _loading;
     private Guid _loadedPositionId;
+    private int _loadedVersion = -1;
     private int _page = 1, _pageSize = 10, _total;
 
     private string PositionName { get; set; } = "سمت";
 
-    // Load the history when the page hands this panel a (new) position.
+    // Load the history when the page hands this panel a (new) position, or says something changed for the same one.
     protected override async Task OnParametersSetAsync()
     {
-        if (PositionId == Guid.Empty || PositionId == _loadedPositionId)
+        if (PositionId == Guid.Empty || (PositionId == _loadedPositionId && Version == _loadedVersion))
             return;
 
+        // A different position starts at page 1; the same position after a change keeps the page the person is on.
+        if (PositionId != _loadedPositionId)
+            _page = 1;
+
         _loadedPositionId = PositionId;
-        _page = 1;
+        _loadedVersion = Version;
         await LoadAsync();
     }
 

@@ -192,7 +192,7 @@
                                 @* History panel of the selected position: who held it and when. *@
                                 @if (_selectedPositionId is Guid selectedPositionId)
                                 {
-                                    <PositionAssignmentHistoryPanel PositionId="selectedPositionId" />
+                                    <PositionAssignmentHistoryPanel PositionId="selectedPositionId" Version="_historyVersion" />
                                 }
                             </div>
 
@@ -215,6 +215,7 @@
     private string _code = "", _name = "", _parentPositionName = "", _employeeToAssignName = "";
     private string? _selectedPositionEmployeeName;
     private bool _loading, _savingAssignment, _treeInitialized;
+    private int _historyVersion;
 
     // The top-level positions (those with no parent), in order.
     private IEnumerable<PositionRow> Roots => _positions.Where(x => x.ParentPositionId is null
@@ -338,6 +339,8 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        // Every reload (after an assignment, a freeing or a save) makes the history panel read its list again.
+        _historyVersion++;
         try
         {
             await using var db = await DbFactory.CreateDbContextAsync();
@@ -467,13 +470,13 @@
     }
 
     private Task<IReadOnlyList<LookupItem>> SearchParentPositionsAsync(string search, CancellationToken
-ct) => AdminQueries.SearchPositionsAsync(search, null, _editingId, ct);
+ct) => AdminQueries.SearchPositionsAsync(search, null, _editingId, ct, activeOnly: true);
     private Task<IReadOnlyList<LookupItem>> SearchAssignableEmployeesAsync(string search,
 CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct);
 
-    // Save button of the form. Checks: code and name are filled in and unique; a position cannot be its own parent or sit under
-    // one of its own children; it must be in the same organisation as its parent. Moving a position moves its whole branch,
-    // so it is refused while active requests are waiting on it.
+    // Save button of the form. Checks: code and name are filled in and unique; the parent and organisation rules of
+    // PositionChangeGuard.StructureProblemAsync (not its own parent or branch, parent active, same organisation as the parent and the children).
+    // Moving a position moves its whole branch, so it is refused while active requests are waiting on it.
     private async Task Save()
     { if (!_canManage) return;
         var code = _code.Trim();
@@ -490,18 +493,6 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
             return;
         }
 
-        if (_editingId is Guid id && _parentPositionId == id)
-        {
-            AppState.AddToast("یک سمت نمی‌تواند بالادست خودش باشد.", ToastLevel.Error);
-            return;
-        }
-
-        if (_editingId is Guid editing && _parentPositionId is Guid parent && IsDescendantOf(parent, editing))
-        {
-            AppState.AddToast("یک سمت نمی‌تواند زیرمجموعه یکی از فرزندان خودش قرار بگیرد.", ToastLevel.Error);
-            return;
-        }
-
         await using var db = await DbFactory.CreateDbContextAsync();
         if (await db.Positions.AnyAsync(x => x.Code == code && x.Id != (_editingId ?? Guid.Empty)))
         {
@@ -514,15 +505,11 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
             return;
         }
 
-        // §3.2: a position sits in the same department (organization) as its parent.
-        if (_parentPositionId is Guid parentId)
+        // §3.2: parent and organisation rules (own parent, own branch, switched-off parent, same organisation as the parent and the children).
+        if (await PositionChangeGuard.StructureProblemAsync(db, _editingId, _parentPositionId, _organizationId) is string structureProblem)
         {
-            var parentOrg = _positions.FirstOrDefault(x => x.Id == parentId)?.OrganizationId;
-            if (parentOrg is not null && parentOrg != _organizationId)
-            {
-                AppState.AddToast("سمت باید در همان سازمان سمت بالادست خود باشد.", ToastLevel.Error);
-                return;
-            }
+            AppState.AddToast(structureProblem, ToastLevel.Error);
+            return;
         }
 
         _blockers = [];
@@ -711,7 +698,7 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
     /// <summary>
     /// Deactivation (spec §3.3, §19, §26.3): refused while the position still has an occupant, is a fixed
-    /// approver in a workflow, or any active request is waiting on it or was submitted from it. The blockers
+    /// approver in a workflow, is in an open delegation, or any active request is waiting on it or was submitted from it. The blockers
     /// are listed so the admin can resolve them (§22.2). Child positions are not affected.
     /// </summary>
     private async Task DeactivateAsync(Guid id)
@@ -735,6 +722,12 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
         if (steps.Count > 0)
         {
             AppState.AddToast("این سمت در گردش‌کار استفاده شده است: " + string.Join("، ", steps) + ". ابتدا گردش‌کار را اصلاح کنید.", ToastLevel.Error);
+            return;
+        }
+
+        if (await PositionChangeGuard.HasOpenDelegationAsync(db, id, DateTime.Now))
+        {
+            AppState.AddToast("این سمت در یک تفویض فعال یا آینده است؛ ابتدا تفویض را در صفحه تفویض‌ها لغو کنید.", ToastLevel.Error);
             return;
         }
 
@@ -795,19 +788,6 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
         if (_selectedPositionId == id)
             ClearSelection();
         await LoadAsync();
-    }
-
-    // Is one position somewhere below another in the tree? Used to stop a position being moved under its own children.
-    private bool IsDescendantOf(Guid candidateId, Guid ancestorId)
-    {
-        var current = _positions.FirstOrDefault(x => x.Id == candidateId);
-        while (current?.ParentPositionId is Guid parentId)
-        {
-            if (parentId == ancestorId)
-                return true;
-            current = _positions.FirstOrDefault(x => x.Id == parentId);
-        }
-        return false;
     }
 
     // Draws one node of the tree (name, code, organisation, occupant, status and buttons) and then its children.
@@ -886,20 +866,45 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
         builder.OpenElement(s++, "div");
         builder.AddAttribute(s++, "class", "tree-actions");
-        if (_canManage)
+        if (_canManage && _confirmId == position.Id)
         {
-        AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Add), "زیرسمت", () => BeginCreateChild(position.Id));
-        AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Edit), "ویرایش", () => Edit(position.Id));
-        if (position.IsActive)
-            AddButton(builder, ref s, "btn btn-primary btn-sm", position.IsOccupied ? ("ti " + Icons.ReplaceEmployee) : ("ti " + Icons.AssignEmployee),
-                position.IsOccupied ? "تغییر کارمند" : "تخصیص کارمند", () => ToggleAssigning(position.Id));
-        if (position.IsOccupied)
-            AddAsyncButton(builder, ref s, "btn btn-danger btn-sm", ("ti " + Icons.FreePosition), "آزاد", () => FreePosition(position.Id));
-        if (position.IsActive)
-            AddAsyncButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Deactivate), "غیرفعال‌سازی", () => DeactivateAsync(position.Id));
-        else
-            AddAsyncButton(builder, ref s, "btn btn-primary btn-sm", ("ti " + Icons.Activate), "فعال‌سازی", () => ActivateAsync(position.Id));
-        AddAsyncButton(builder, ref s, "btn btn-secondary btn-sm icon-only", ("ti " + Icons.Delete), "حذف", () => Delete(position.Id));
+            // Second click for a destructive action: a question with a yes and a cancel button instead of the normal buttons.
+            builder.OpenElement(s++, "span");
+            builder.AddAttribute(s++, "class", "tree-assign-replace-warning");
+            builder.OpenElement(s++, "i");
+            builder.AddAttribute(s++, "class", "ti " + Icons.Warning);
+            builder.CloseElement();
+            builder.AddContent(s++, ConfirmQuestion(position));
+            builder.CloseElement();
+            AddAsyncButton(builder, ref s, "btn btn-danger btn-sm", "ti " + Icons.Confirm, "بله", ConfirmAsync);
+            AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Close, "انصراف", CancelConfirm);
+        }
+        else if (_canManage)
+        {
+            AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Add), "زیرسمت", () => BeginCreateChild(position.Id));
+            AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Edit), "ویرایش", () => Edit(position.Id));
+            if (position.IsActive)
+            {
+                AddButton(builder, ref s, "btn btn-primary btn-sm", position.IsOccupied ? ("ti " + Icons.ReplaceEmployee) : ("ti " + Icons.AssignEmployee),
+                    position.IsOccupied ? "تغییر کارمند" : "تخصیص کارمند", () => ToggleAssigning(position.Id));
+            }
+
+            // Freeing, deactivating and deleting ask "are you sure?" first (see AskConfirm).
+            if (position.IsOccupied)
+            {
+                AddButton(builder, ref s, "btn btn-danger btn-sm", ("ti " + Icons.FreePosition), "آزاد", () => AskConfirm(position.Id, "free"));
+            }
+
+            if (position.IsActive)
+            {
+                AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Deactivate), "غیرفعال‌سازی", () => AskConfirm(position.Id, "deactivate"));
+            }
+            else
+            {
+                AddAsyncButton(builder, ref s, "btn btn-primary btn-sm", ("ti " + Icons.Activate), "فعال‌سازی", () => ActivateAsync(position.Id));
+            }
+
+            AddButton(builder, ref s, "btn btn-secondary btn-sm icon-only", ("ti " + Icons.Delete), "حذف", () => AskConfirm(position.Id, "delete"));
         }
         builder.CloseElement();
         builder.CloseElement();
@@ -962,6 +967,54 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
         builder.CloseElement();
     };
+
+    // The position whose freeing, deactivation or deletion waits for a second click, and which of the three it is.
+    private Guid? _confirmId;
+    private string _confirmKind = "";
+
+    // First click: remember what is asked, so the node shows the question.
+    private void AskConfirm(Guid id, string kind)
+    {
+        _confirmId = id;
+        _confirmKind = kind;
+    }
+
+    // The question shown for the waiting action.
+    private string ConfirmQuestion(PositionRow position) => _confirmKind switch
+    {
+        "free" => $"«{position.EmployeeName}» از این سمت خارج شود؟",
+        "deactivate" => "این سمت غیرفعال شود؟",
+        _ => "این سمت حذف شود؟",
+    };
+
+    // "No": forget the waiting action.
+    private void CancelConfirm()
+    {
+        _confirmId = null;
+        _confirmKind = "";
+    }
+
+    // Second click ("yes"): run the action that was waiting.
+    private async Task ConfirmAsync()
+    {
+        if (_confirmId is not Guid id)
+            return;
+
+        var kind = _confirmKind;
+        CancelConfirm();
+        if (kind == "free")
+        {
+            await FreePosition(id);
+        }
+        else if (kind == "deactivate")
+        {
+            await DeactivateAsync(id);
+        }
+        else
+        {
+            await Delete(id);
+        }
+    }
 
     // Helpers that draw a node's buttons.
     private void AddButton(RenderTreeBuilder builder, ref int seq, string css, string icon, string text, Action action)

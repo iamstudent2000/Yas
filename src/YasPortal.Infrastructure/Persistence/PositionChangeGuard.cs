@@ -6,7 +6,7 @@ namespace YasPortal.Infrastructure.Persistence;
 /// <summary>
 /// Position change protection (spec §19, §22.2, §26.3): before a position is deactivated or re-parented,
 /// every active request it affects must be resolved first. This finds them so the admin can be shown the
-/// blocking list. Nothing here changes data.
+/// blocking list. It also holds the structure rules for saving a position (parent and organisation). Nothing here changes data.
 /// </summary>
 public static class PositionChangeGuard
 {
@@ -73,6 +73,62 @@ public static class PositionChangeGuard
         return result;
     }
 
+    /// <summary>
+    /// The structure rules for saving a position (spec §3.2): a Persian reason it may not be saved with this parent and organisation, or null when it is fine.
+    /// A position cannot be its own parent or sit under one of its own branch; a newly chosen parent must be active and in the same
+    /// organisation; and when the organisation of an existing position changes, its children must not be left in another organisation.
+    /// <paramref name="positionId"/> is null for a new position.
+    /// </summary>
+    public static async Task<string?> StructureProblemAsync(ApplicationDbContext db, Guid? positionId, Guid? parentId, Guid? organizationId, CancellationToken ct = default)
+    {
+        // What the position looks like now (nothing for a new position).
+        Guid? currentParentId = null;
+        Guid? currentOrganizationId = null;
+        if (positionId is Guid existingId)
+        {
+            var current = await db.Positions.AsNoTracking().Where(x => x.Id == existingId)
+                .Select(x => new { x.ParentPositionId, x.OrganizationId }).FirstOrDefaultAsync(ct);
+            currentParentId = current?.ParentPositionId;
+            currentOrganizationId = current?.OrganizationId;
+        }
+
+        if (parentId is Guid parent)
+        {
+            if (positionId is Guid id)
+            {
+                if (parent == id)
+                    return "یک سمت نمی‌تواند بالادست خودش باشد.";
+                // The whole branch under the position (the position itself included) cannot hold it.
+                if ((await SubtreeAsync(db, id, ct)).Contains(parent))
+                    return "یک سمت نمی‌تواند زیرمجموعه یکی از فرزندان خودش قرار بگیرد.";
+            }
+
+            var parentRow = await db.Positions.AsNoTracking().Where(x => x.Id == parent)
+                .Select(x => new { x.IsActive, x.OrganizationId }).FirstOrDefaultAsync(ct);
+            if (parentRow is null)
+                return "سمت بالادست پیدا نشد.";
+            // A parent that is switched off can stay for a position already under it, but cannot be chosen newly.
+            if (!parentRow.IsActive && parent != currentParentId)
+                return "سمت بالادست غیرفعال است.";
+            if (parentRow.OrganizationId is not null && parentRow.OrganizationId != organizationId)
+                return "سمت باید در همان سازمان سمت بالادست خود باشد.";
+        }
+
+        // Moving an existing position to another organisation must not leave its children behind in the old one.
+        if (positionId is Guid movingId && organizationId != currentOrganizationId
+            && await db.Positions.AsNoTracking().AnyAsync(x => x.ParentPositionId == movingId && x.OrganizationId != null && x.OrganizationId != organizationId, ct))
+            return "این سمت زیرمجموعه‌ای در سازمان دیگر دارد؛ ابتدا آن‌ها را جابه‌جا کنید.";
+
+        return null;
+    }
+
+    /// <summary>Whether the position is in a delegation that is not revoked and not yet ended (given away or received).</summary>
+    public static Task<bool> HasOpenDelegationAsync(ApplicationDbContext db, Guid positionId, DateTime today, CancellationToken ct = default)
+    {
+        return db.PositionDelegations.AsNoTracking()
+            .AnyAsync(x => (x.PositionId == positionId || x.DelegatePositionId == positionId) && x.RevokedAtUtc == null && x.EndDate >= today.Date, ct);
+    }
+
     /// <summary>Whether the position has ever been used (spec §3.4): assignments, permissions, workflow steps, requests, steps, decisions, delegations.</summary>
     public static async Task<string?> HistoricalUsageAsync(ApplicationDbContext db, Guid positionId, CancellationToken ct = default)
     {
@@ -83,6 +139,7 @@ public static class PositionChangeGuard
         if (await db.WorkflowStepDefinitions.AnyAsync(x => x.ApproverPositionId == positionId, ct)) return "گردش‌کار";
         if (await db.WorkflowRequests.AnyAsync(x => x.RequesterPositionId == positionId, ct)) return "سابقه درخواست";
         if (await db.WorkflowRequestSteps.AnyAsync(x => x.ApproverPositionId == positionId, ct)) return "سابقه تایید";
+        if (await db.UserPositionPermissionGroups.AnyAsync(x => x.PositionId == positionId, ct)) return "گروه مجوز";
         if (await db.PositionDelegations.AnyAsync(x => x.PositionId == positionId || x.DelegatePositionId == positionId, ct)) return "تفویض اختیار";
         return null;
     }
