@@ -53,8 +53,8 @@
         @* Form to add a position (in the page) or edit the selected one (in a window): code, name, the position above it in the tree and its organisation. *@
         @* A position sits in the same organisation as its parent. Shown only to people who may manage positions. *@
         @if (_canManage) {
-@* While an existing position is being edited, this form opens in a window over the page; adding a position (or a child position) still uses the form in the page. *@
-<FormHost Modal="@(_editingId is not null)" OnClose="CancelEdit" Size="medium" CloseOnOutsideClick="false">
+@* While an existing position is being edited, or a child position is being added from a node, this form opens in a window over the page (so it is seen at once); adding a root position still uses the form in the page. *@
+<FormHost Modal="@(_editingId is not null || _addingChild)" OnClose="CancelEdit" Size="medium" CloseOnOutsideClick="false">
 <section class="card admin-form-row position-form-row">
         <div class="admin-form-row-head">
             <h2 class="section-title"><i class="ti @(_editingId is null ? Icons.Add : Icons.Edit)"></i> @(_editingId is null ? "ایجاد سمت" : "ویرایش سمت")</h2>
@@ -73,7 +73,7 @@
             <div class="form-field admin-row-submit">
                 <div class="form-actions">
                     <button class="btn btn-primary" @onclick="Save"><i class="ti @Icons.Save"></i> @(_editingId is null ? "ایجاد سمت" : "ذخیره")</button>
-                    @if (_editingId is not null)
+                    @if (_editingId is not null || _addingChild)
                     {
                         <button class="btn btn-secondary" @onclick="CancelEdit">انصراف</button>
                     }
@@ -216,6 +216,7 @@
     private string? _selectedPositionEmployeeName;
     private bool _loading, _savingAssignment, _treeInitialized;
     private int _historyVersion;
+    private bool _addingChild;   // true while the add-child window is open
 
     // The top-level positions (those with no parent), in order.
     private IEnumerable<PositionRow> Roots => _positions.Where(x => x.ParentPositionId is null
@@ -409,7 +410,7 @@
             _collapsedNodeIds.Add(position.Id);
     }
 
-    // Add-child button on a node: open the form with that node as the parent.
+    // Add-child button on a node: open the form (in a window) with that node as the parent.
     private void BeginCreateChild(Guid parentId)
     { if (!_canManage) return;
         _assigningPositionId = null;
@@ -421,11 +422,14 @@
         _organizationId = _positions.FirstOrDefault(x => x.Id == parentId)?.OrganizationId;
         _organizationName = _positions.FirstOrDefault(x => x.Id == parentId)?.OrganizationName;
         _collapsedNodeIds.Remove(parentId);
+        // The form opens in a window, so the person sees at once that something happened.
+        _addingChild = true;
     }
 
     // Edit button on a node: copy the position into the form.
     private void Edit(Guid id)
     { if (!_canManage) return;
+        _addingChild = false;
         _assigningPositionId = null;
         var p = _positions.Single(x => x.Id == id);
         _editingId = id;
@@ -442,6 +446,7 @@
     // Cancel: empty the form, close the edit window and return to "add a position".
     private void CancelEdit()
     {
+        _addingChild = false;
         _editingId = null;
         _code = "";
         _name = "";
