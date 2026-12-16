@@ -31,7 +31,7 @@
     <div class="stat-grid">
         <div class="stat-card">
             <div class="stat-icon"><i class="ti @Icons.Organization"></i></div><span class="stat-label">کل
-            سازمان‌ها</span><strong class="stat-value">@_organizationTotal</strong>
+            سازمان‌ها</span><strong class="stat-value">@_organizationAllCount</strong>
         </div>
         <div class="stat-card">
             <div class="stat-icon"><i class="ti @Icons.Success"></i></div><span class="stat-label">سازمان‌های
@@ -165,8 +165,8 @@
                     <div class="toolbar-tools">
                         <div class="search-box"><i class="ti @Icons.Search"></i><input class="form-control"
                             placeholder="جستجوی نام کارمند یا سازمان..." @bind="_employeeSearch" @bind:event="oninput"
-                            @onkeyup="EmployeeSearchChanged" />@if(!string.IsNullOrEmpty(_employeeSearch)){<button
-                                type="button" class="search-clear" @onclick="ClearEmployeeSearch"><i class="ti @Icons.Close"></i></button>}</div>
+                            @bind:after="RecomputeOrgAssignVisible" />@if(!string.IsNullOrEmpty(_employeeSearch)){<button
+                                type="button" class="search-clear" aria-label="پاک کردن جستجو" title="پاک کردن جستجو" @onclick="ClearEmployeeSearch"><i class="ti @Icons.Close"></i></button>}</div>
                         <button type="button" class="btn btn-secondary btn-sm" @onclick="ExpandAllOrgGroups"><i
                             class="ti @Icons.ExpandAll"></i> باز کردن همه</button>
                         <button type="button" class="btn btn-secondary btn-sm" @onclick="CollapseAllOrgGroups"><i
@@ -239,7 +239,7 @@
     private Guid? _editingId;
     private string _code = string.Empty, _name = string.Empty, _organizationSearch = "", _employeeSearch = "";
     private int
-_organizationPage = 1, _organizationPageSize = 20, _organizationTotal, _activeOrganizationCount;
+_organizationPage = 1, _organizationPageSize = 20, _organizationTotal, _organizationAllCount, _activeOrganizationCount;
     private string? _orgSortBy; private bool _orgSortDesc;
     private bool _organizationLoading, _employeeLoading;
     private List<AdminQueryService.EmployeeAssignmentRow> _allEmployees = [];
@@ -313,11 +313,11 @@ reset.Items.ToList(); _organizationTotal = reset.TotalCount;
         }
         finally { _employeeLoading = false; }
     }
-    // Load the summary numbers shown at the top of the page.
+    // Load the summary numbers shown at the top of the page (all organisations, not only the ones the filters show).
     private async Task LoadStatsAsync()
     {
         await using var db = await
-DbFactory.CreateDbContextAsync(); _activeOrganizationCount = await db.Organizations.CountAsync(x => x.IsActive);
+DbFactory.CreateDbContextAsync(); _organizationAllCount = await db.Organizations.CountAsync(); _activeOrganizationCount = await db.Organizations.CountAsync(x => x.IsActive);
     }
     private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
@@ -368,7 +368,6 @@ ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
         _organizationPage = 1; await LoadOrganizationsAsync();
     }
     // The employee search box of the assignment section.
-    private void EmployeeSearchChanged(KeyboardEventArgs e) => RecomputeOrgAssignVisible();
     private void ClearEmployeeSearch() { _employeeSearch = ""; _orgAssignVisibleIds = null; _orgAssignMatchCount = 0; }
     private async Task OrganizationPageChanged(int page) { _organizationPage = page; await LoadOrganizationsAsync(); }
     private async Task OrganizationPageSizeChanged(int size)
@@ -404,13 +403,15 @@ db.Organizations.AnyAsync(x => x.Name == name && x.Id != (_editingId ?? Guid.Emp
         else { db.Organizations.Add(new Organization(code, name)); AppState.AddToast("سازمان جدید ایجاد شد.", ToastLevel.Success); }
         await db.SaveChangesAsync(); CancelEdit(); await LoadAsync();
     }
-    // Switch an organisation on or off. Switching off is refused while it still has employees.
+    // Switch an organisation on or off. Switching off is refused while it still has employees or positions.
     private async Task ToggleOrganization(Guid id)
     { if (!_canManage) return;
         await using var db = await DbFactory.CreateDbContextAsync(); var x = await
-db.Organizations.Include(o => o.Employees).SingleAsync(x => x.Id == id); if (x.IsActive && x.Employees.Any())
+db.Organizations.SingleAsync(x => x.Id == id);
+        // Switching off is refused while employees or positions still belong to the organisation.
+        if (x.IsActive && await OrganizationChangeGuard.DeactivationProblemAsync(db, id) is string problem)
         {
-            AppState.AddToast("این سازمان دارای کارمند است و قابل غیرفعال‌سازی نیست.", ToastLevel.Error); return;
+            AppState.AddToast(problem, ToastLevel.Error); return;
         }
         if (x.IsActive) x.Deactivate();
         else

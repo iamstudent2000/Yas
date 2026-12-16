@@ -13,8 +13,9 @@
 @inject DashboardService Stats
 @inject WorkflowService Workflows
 @inject IPermissionChecker Permissions
+@inject IAuthorizationService Authorization
 
-@* Dashboard: the overview page for a signed-in person. It shows a greeting, the account and active position, quick links, *@
+@* Dashboard: the overview page for a signed-in person. It shows a greeting, the account and active position, the pages the person uses most, *@
 @* and statistics blocks. Each statistics block appears only if the person holds its permission: "mine" (own requests), *@
 @* "team" (requests of subordinates) and "system" (everything, for administrators). *@
 <PageTitle>داشبورد - یاس پورتال</PageTitle>
@@ -51,7 +52,6 @@
                     <div class="dash-hero-position">
                         <span>سطح دسترسی</span>
                         <strong>مدیریت سامانه</strong>
-                        <a href="/admin/organizations">مدیریت سازمان‌ها <i class="ti @Icons.ArrowGo"></i></a>
                     </div>
                 }
                 else
@@ -84,29 +84,36 @@
                     }
                 </section>
 
-                @* Quick links; the links offered differ between administrators and employees. *@
+                @* Most-used pages: the pages this person opened most in the last 90 days (counted from the audit log). *@
+                @* A person with no history yet gets the profile link, and employees also the link to their positions. *@
                 <section class="dash-links">
-                    <h2 class="section-title">دسترسی سریع</h2>
-                    <a class="dash-link" href="/my-profile">
-                        <span class="dash-link-icon"><i class="ti @Icons.Profile"></i></span>
-                        <span class="dash-link-text"><strong>پروفایل من</strong><small>مشاهده اطلاعات حساب و سازمان</small></span>
-                        <i class="ti @Icons.ArrowGo dash-link-arrow"></i>
-                    </a>
-                    @if (!isAdmin)
+                    <h2 class="section-title">موارد پرکاربرد</h2>
+                    @if (_frequent.Count > 0)
                     {
-                        <a class="dash-link" href="/my-positions">
-                            <span class="dash-link-icon"><i class="ti @Icons.Position"></i></span>
-                            <span class="dash-link-text"><strong>سمت‌های من</strong><small>انتخاب سمت فعال</small></span>
-                            <i class="ti @Icons.ArrowGo dash-link-arrow"></i>
-                        </a>
+                        @foreach (var link in _frequent)
+                        {
+                            <a class="dash-link" href="@link.Href">
+                                <span class="dash-link-icon"><i class="ti @link.Icon"></i></span>
+                                <span class="dash-link-text"><strong>@link.Label</strong><small>@PersianText.ToPersianDigits(link.Views.ToString()) بار بازدید</small></span>
+                                <i class="ti @Icons.ArrowGo dash-link-arrow"></i>
+                            </a>
+                        }
                     }
-                    @if (isAdmin)
+                    else
                     {
-                        <a class="dash-link" href="/admin/organizations">
-                            <span class="dash-link-icon"><i class="ti @Icons.Organization"></i></span>
-                            <span class="dash-link-text"><strong>سازمان‌ها</strong><small>مدیریت ساختار سازمانی</small></span>
+                        <a class="dash-link" href="/my-profile">
+                            <span class="dash-link-icon"><i class="ti @Icons.Profile"></i></span>
+                            <span class="dash-link-text"><strong>پروفایل من</strong><small>مشاهده اطلاعات حساب و سازمان</small></span>
                             <i class="ti @Icons.ArrowGo dash-link-arrow"></i>
                         </a>
+                        @if (!isAdmin)
+                        {
+                            <a class="dash-link" href="/my-positions">
+                                <span class="dash-link-icon"><i class="ti @Icons.Position"></i></span>
+                                <span class="dash-link-text"><strong>سمت‌های من</strong><small>انتخاب سمت فعال</small></span>
+                                <i class="ti @Icons.ArrowGo dash-link-arrow"></i>
+                            </a>
+                        }
                     }
                 </section>
             </div>
@@ -305,7 +312,53 @@
         _canViewMine = !_isAdmin && await Permissions.HasPermissionAsync(Perm.DashboardMineView);
         _canViewTeam = await Permissions.HasPermissionAsync(Perm.DashboardTeamView);
         _canViewSystem = await Permissions.HasPermissionAsync(Perm.DashboardSystemView);
+        await LoadFrequentAsync(user, employeeId);
         await LoadInsightsAsync();
+    }
+
+    // One most-used page: where it leads, its name and icon, and how many times it was opened.
+    private sealed record FrequentLink(string Href, string Label, string Icon, int Views);
+
+    private List<FrequentLink> _frequent = [];
+
+    // Pages that are not in a section's tab bar but are opened often (the home page and dashboard themselves are never listed).
+    private static readonly Dictionary<string, (string Label, string Icon)> FixedPages = new()
+    {
+        ["/phone-book"] = ("دفترچه تلفن", Icons.PhoneBook),
+        ["/guides"] = ("راهنمای کاربری", Icons.Guide),
+        ["/gallery"] = ("گالری تصاویر", Icons.Gallery),
+    };
+
+    // Finds the pages this person opened most in the last 90 days, keeps only the ones that have a known name and that the person may
+    // open now, and shows up to six of them. Addresses with an id in them (one request, one guide) have no name here and are left out.
+    private async Task LoadFrequentAsync(ClaimsPrincipal user, Guid employeeId)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var counts = await FrequentPages.ForEmployeeAsync(db, employeeId, DateTime.UtcNow.AddDays(-90));
+        if (counts.Count == 0)
+            return;
+
+        // Every tab this person may open, by its address.
+        var tabs = new Dictionary<string, SectionTab>(StringComparer.OrdinalIgnoreCase);
+        foreach (var section in SectionNav.Sections)
+        {
+            foreach (var tab in await SectionNav.VisibleAsync(Authorization, user, section))
+                tabs.TryAdd(tab.Href.TrimEnd('/'), tab);
+        }
+
+        foreach (var count in counts)
+        {
+            if (count.Path is "/" or "/home" or "/dashboard")
+                continue;
+
+            if (tabs.TryGetValue(count.Path, out var tab))
+                _frequent.Add(new FrequentLink(tab.Href, tab.Label, tab.Icon, count.Views));
+            else if (FixedPages.TryGetValue(count.Path, out var fixedPage))
+                _frequent.Add(new FrequentLink(count.Path, fixedPage.Label, fixedPage.Icon, count.Views));
+
+            if (_frequent.Count == 6)
+                break;
+        }
     }
 
     // Greeting by time of day (morning, noon, afternoon, evening).

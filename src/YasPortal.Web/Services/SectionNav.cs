@@ -128,6 +128,9 @@ public static class SectionNav
 
     public static SectionDef? Find(string key) => All.FirstOrDefault(x => x.Key == key);
 
+    /// <summary>Every section, for pages that need to know all the tabs (the dashboard's most-used pages).</summary>
+    public static IReadOnlyList<SectionDef> Sections => All;
+
     /// <summary>The tabs of a section that this person may open, in order. The first one is where the sidebar link leads.</summary>
     // Evaluates the permission rules for the signed-in person; each rule is checked once and remembered during this call.
     public static async Task<IReadOnlyList<SectionTab>> VisibleAsync(IAuthorizationService authorization, ClaimsPrincipal user, SectionDef section)
