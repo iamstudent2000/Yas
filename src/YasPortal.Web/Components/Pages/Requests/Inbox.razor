@@ -10,6 +10,7 @@
 @using YasPortal.Web.Services
 @attribute [Authorize(Policy = Perm.RequestsOwnView)]
 @attribute [Authorize(Policy = "NonAdmin")]
+@inject ILogger<Inbox> Logger
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IPermissionChecker Permissions
 @inject WorkflowService Workflows
@@ -679,7 +680,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[bulk decision] {ex}");
+            Logger.LogError(ex, "A bulk decision failed");
             AppState.AddToast("تصمیم گروهی انجام نشد. صفحه را دوباره باز کنید و تلاش کنید.", ToastLevel.Error);
         }
         finally
@@ -708,7 +709,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[bulk decision {requestId}] {ex}");
+            Logger.LogError(ex, "A bulk decision failed for request {RequestId}", requestId);
             return (false, "ثبت نشد؛ خطای غیرمنتظره.");
         }
     }
@@ -1166,7 +1167,7 @@
         {
             // Never let an unexpected failure here leave the buttons stuck on "در حال
             // ثبت..." forever — tell the person and let the finally block below reset the UI.
-            Console.WriteLine($"[decision] {ex}");
+            Logger.LogError(ex, "A decision failed");
             AppState.AddToast("ثبت تصمیم انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
         }
         finally

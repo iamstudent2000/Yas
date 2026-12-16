@@ -10,6 +10,7 @@
 @using YasPortal.Web.Components.Shared
 @using YasPortal.Web.Services
 @attribute [Authorize]
+@inject ILogger<Delegations> Logger
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IPermissionChecker Permissions
 @inject WorkflowService Workflows
@@ -396,8 +397,8 @@
         }
         catch (ArgumentException ex)
         {
-            // The delegation rules word their messages in English, so the screen shows a Persian one and the console keeps the detail.
-            Console.WriteLine($"[create delegation] {ex}");
+            // The delegation rules word their messages in English, so the screen shows a Persian one and the server log keeps the detail.
+            Logger.LogError(ex, "Creating a delegation failed");
             Fail("ثبت تفویض انجام نشد؛ سمت‌ها و تاریخ‌ها را بررسی کنید.");
         }
         finally

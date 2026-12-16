@@ -8,6 +8,7 @@
 @using YasPortal.Web.Components.Shared
 @using YasPortal.Web.Services
 @attribute [Authorize(Policy = Perm.AdminRequestsReopen)]
+@inject ILogger<RejectedRequests> Logger
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject WorkflowService Workflows
 @inject ReportExportService Reports
@@ -324,7 +325,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[reopen request] {ex}");
+            Logger.LogError(ex, "Reopening a rejected request failed");
             AppState.AddToast("بازگشایی انجام نشد. دوباره تلاش کنید.", ToastLevel.Error);
         }
         finally
