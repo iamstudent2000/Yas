@@ -127,7 +127,7 @@
     </ListFilterBar>
 
     <div class="positions-layout">
-        @* The tree of positions. Each node has buttons to add a child position, edit, assign or free the position, and so on. *@
+        @* The tree of positions. Each node has a ⋯ button; its menu (under the node) adds a child position, edits, assigns or frees the position, and so on. *@
         @* Clicking a node opens its assignment history in the panel beside the tree. *@
         <section class="card position-tree-card-wrap">
             <div class="card-toolbar positions-tree-toolbar">
@@ -866,48 +866,62 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
         builder.OpenElement(s++, "div");
         builder.AddAttribute(s++, "class", "tree-actions");
-        if (_canManage && _confirmId == position.Id)
+        // Every action sits in one menu opened by the ⋯ button (the menu itself is drawn under the node, see below).
+        if (_canManage)
         {
-            // Second click for a destructive action: a question with a yes and a cancel button instead of the normal buttons.
-            builder.OpenElement(s++, "span");
-            builder.AddAttribute(s++, "class", "tree-assign-replace-warning");
-            builder.OpenElement(s++, "i");
-            builder.AddAttribute(s++, "class", "ti " + Icons.Warning);
-            builder.CloseElement();
-            builder.AddContent(s++, ConfirmQuestion(position));
-            builder.CloseElement();
-            AddAsyncButton(builder, ref s, "btn btn-danger btn-sm", "ti " + Icons.Confirm, "بله", ConfirmAsync);
-            AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Close, "انصراف", CancelConfirm);
+            AddButton(builder, ref s, "btn btn-secondary btn-sm list-more-btn icon-only", "ti " + Icons.More, "عملیات", () => ToggleMenu(position.Id));
         }
-        else if (_canManage)
+        builder.CloseElement();
+        builder.CloseElement();
+
+        // The ⋯ menu: opens as a row under the node (a floating menu would be cut off by the scrolling tree).
+        // Freeing, deactivating and deleting ask "are you sure?" inside the same row (see AskConfirm).
+        if (_canManage && (_menuId == position.Id || _confirmId == position.Id))
         {
-            AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Add), "زیرسمت", () => BeginCreateChild(position.Id));
-            AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Edit), "ویرایش", () => Edit(position.Id));
-            if (position.IsActive)
+            builder.OpenElement(s++, "div");
+            builder.AddAttribute(s++, "class", "tree-menu");
+            builder.AddAttribute(s++, "role", "menu");
+            if (_confirmId == position.Id)
             {
-                AddButton(builder, ref s, "btn btn-primary btn-sm", position.IsOccupied ? ("ti " + Icons.ReplaceEmployee) : ("ti " + Icons.AssignEmployee),
-                    position.IsOccupied ? "تغییر کارمند" : "تخصیص کارمند", () => ToggleAssigning(position.Id));
-            }
-
-            // Freeing, deactivating and deleting ask "are you sure?" first (see AskConfirm).
-            if (position.IsOccupied)
-            {
-                AddButton(builder, ref s, "btn btn-danger btn-sm", ("ti " + Icons.FreePosition), "آزاد", () => AskConfirm(position.Id, "free"));
-            }
-
-            if (position.IsActive)
-            {
-                AddButton(builder, ref s, "btn btn-secondary btn-sm", ("ti " + Icons.Deactivate), "غیرفعال‌سازی", () => AskConfirm(position.Id, "deactivate"));
+                builder.OpenElement(s++, "span");
+                builder.AddAttribute(s++, "class", "tree-assign-replace-warning");
+                builder.OpenElement(s++, "i");
+                builder.AddAttribute(s++, "class", "ti " + Icons.Warning);
+                builder.CloseElement();
+                builder.AddContent(s++, ConfirmQuestion(position));
+                builder.CloseElement();
+                AddAsyncButton(builder, ref s, "btn btn-danger btn-sm", "ti " + Icons.Confirm, "بله", ConfirmAsync);
+                AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Close, "انصراف", CancelConfirm);
             }
             else
             {
-                AddAsyncButton(builder, ref s, "btn btn-primary btn-sm", ("ti " + Icons.Activate), "فعال‌سازی", () => ActivateAsync(position.Id));
+                AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Add, "زیرسمت", () => PickAction(() => BeginCreateChild(position.Id)));
+                AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Edit, "ویرایش", () => PickAction(() => Edit(position.Id)));
+                if (position.IsActive)
+                {
+                    AddButton(builder, ref s, "btn btn-secondary btn-sm", position.IsOccupied ? ("ti " + Icons.ReplaceEmployee) : ("ti " + Icons.AssignEmployee),
+                        position.IsOccupied ? "تغییر کارمند" : "تخصیص کارمند", () => PickAction(() => ToggleAssigning(position.Id)));
+                }
+
+                if (position.IsOccupied)
+                {
+                    AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.FreePosition, "آزاد", () => AskConfirm(position.Id, "free"));
+                }
+
+                if (position.IsActive)
+                {
+                    AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Deactivate, "غیرفعال‌سازی", () => AskConfirm(position.Id, "deactivate"));
+                }
+                else
+                {
+                    AddAsyncButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Activate, "فعال‌سازی", () => PickActionAsync(() => ActivateAsync(position.Id)));
+                }
+
+                AddButton(builder, ref s, "btn btn-secondary btn-sm", "ti " + Icons.Delete, "حذف", () => AskConfirm(position.Id, "delete"));
             }
 
-            AddButton(builder, ref s, "btn btn-secondary btn-sm icon-only", ("ti " + Icons.Delete), "حذف", () => AskConfirm(position.Id, "delete"));
+            builder.CloseElement();
         }
-        builder.CloseElement();
-        builder.CloseElement();
 
         if (_assigningPositionId == position.Id)
         {
@@ -968,13 +982,38 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
         builder.CloseElement();
     };
 
+    // The position whose ⋯ menu is open.
+    private Guid? _menuId;
+
     // The position whose freeing, deactivation or deletion waits for a second click, and which of the three it is.
     private Guid? _confirmId;
     private string _confirmKind = "";
 
+    // Opens the ⋯ menu of a node, or closes it when it is already open.
+    private void ToggleMenu(Guid id)
+    {
+        _confirmId = null;
+        _menuId = _menuId == id ? null : id;
+    }
+
+    // A menu item that runs at once: the menu closes, then the action starts.
+    private void PickAction(Action action)
+    {
+        _menuId = null;
+        action();
+    }
+
+    // The same for an action that works with the database.
+    private async Task PickActionAsync(Func<Task> action)
+    {
+        _menuId = null;
+        await action();
+    }
+
     // First click: remember what is asked, so the node shows the question.
     private void AskConfirm(Guid id, string kind)
     {
+        _menuId = id;
         _confirmId = id;
         _confirmKind = kind;
     }
@@ -990,6 +1029,7 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
     // "No": forget the waiting action.
     private void CancelConfirm()
     {
+        _menuId = null;
         _confirmId = null;
         _confirmKind = "";
     }
@@ -1027,7 +1067,7 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
         builder.OpenElement(seq++, "i");
         builder.AddAttribute(seq++, "class", icon);
         builder.CloseElement();
-        if (text != "حذف")
+        if (!css.Contains("icon-only"))
             builder.AddContent(seq++, " " + text);
         builder.CloseElement();
     }
@@ -1043,7 +1083,7 @@ action)
         builder.OpenElement(seq++, "i");
         builder.AddAttribute(seq++, "class", icon);
         builder.CloseElement();
-        if (text != "حذف")
+        if (!css.Contains("icon-only"))
             builder.AddContent(seq++, " " + text);
         builder.CloseElement();
     }
