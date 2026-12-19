@@ -6,7 +6,8 @@ namespace YasPortal.Domain.Workflows;
 // so the
 // preview always matches what a real request would get. A record = a small read-only bundle of values.
 /// <summary>One position asked to decide in a <see cref="PreviewStage"/>.</summary>
-public sealed record PreviewApprover(string Name, Guid PositionId);
+// IsRequester = this approver is the requester's own position, so the requester would approve their own request.
+public sealed record PreviewApprover(string Name, Guid PositionId, bool IsRequester = false);
 
 /// <summary>
 /// One stage of a resolved approval path: a single approver (ordinary step) or several that decide
@@ -31,7 +32,8 @@ public sealed record WorkflowPathPreview(IReadOnlyList<PreviewStage> Stages, IRe
 
     // Groups the resolved steps by their order number: steps sharing a number are parallel approvers in the
     // same stage.
-    public static WorkflowPathPreview From(WorkflowResolution resolution)
+    // requesterPositionId (optional) lets the preview mark an approver who is the requester themselves.
+    public static WorkflowPathPreview From(WorkflowResolution resolution, Guid? requesterPositionId = null)
     {
         ArgumentNullException.ThrowIfNull(resolution);
 
@@ -47,7 +49,7 @@ public sealed record WorkflowPathPreview(IReadOnlyList<PreviewStage> Stages, IRe
                     g.Key,
                     members[0].Mode,
                     members[0].RejectPolicy,
-                    members.Select(x => new PreviewApprover(x.Name, x.ApproverPositionId)).ToList());
+                    members.Select(x => new PreviewApprover(x.Name, x.ApproverPositionId, x.ApproverPositionId == requesterPositionId)).ToList());
             })
             .ToList();
         return new WorkflowPathPreview(stages, resolution.Errors);

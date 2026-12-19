@@ -115,7 +115,7 @@
                             {
 <div class="form-field">
                                 <label class="form-label">چند سطح بالاتر از سمت درخواست‌کننده؟</label>
-                                <input class="form-control" type="number" min="1" max="10" @bind="_managerLevel" />
+                                <input class="form-control" type="number" min="1" max="@WorkflowStepDefinition.MaxManagerLevel" @bind="_managerLevel" />
                                 <p class="muted">۱ یعنی مدیر مستقیم سمت درخواست‌کننده، ۲ یعنی مدیرِ مدیر او و به همین ترتیب.</p>
 </div>
                             }
@@ -123,7 +123,7 @@
                             {
 <div class="form-field">
                                 <label class="form-label">تا کدام سطح از بالای درخت سازمانی؟</label>
-                                <input class="form-control" type="number" min="1" max="20" @bind="_treeLevel" />
+                                <input class="form-control" type="number" min="1" max="@WorkflowStepDefinition.MaxTreeLevel" @bind="_treeLevel" />
                                 <p class="muted">بالاترین سمت سازمان «سطح ۱» است و زیرمجموعه‌های مستقیم آن «سطح ۲». درخواست ابتدا به مدیر مستقیم درخواست‌کننده می‌رسد و بعد پله‌به‌پله، یکی‌یکی از تک‌تک مدیران میانی عبور می‌کند تا به سمتِ این سطح برسد؛ پس از تایید آن سمت، به مرحله بعدی می‌رود. تعداد تاییدها به عمق سمت درخواست‌کننده بستگی دارد.</p>
 </div>
                             }
@@ -194,7 +194,7 @@
 @* The approval path of the selected type, drawn stage by stage in the order a request follows. *@
 <section class="card workflow-steps-card">
 
-                                @if (!_loading && _steps.Count > 0 && WorkflowFieldCatalog.IsMultiPart(_selectedType) && PartProblems() is { Count: > 0 } partProblems)
+                                @if (!_loading && _steps.Count > 0 && WorkflowFieldCatalog.IsMultiPart(_selectedType) && WorkflowStepRules.PartProblems(_selectedType, _steps) is { Count: > 0 } partProblems)
                                 {
                                     <div class="empty-state" role="alert">
                                         <i class="ti @Icons.Alert"></i>
@@ -237,7 +237,8 @@
                                                                 <option value="@ParallelApprovalMode.Any">تایید یکی کافی است</option>
                                                             </select>
                                                             <select disabled="@(!_canManage)" class="form-control stage-policy" title="سیاست رد" value="@members[0].RejectPolicy" @onchange="e => SetStageRejectPolicyAsync(stage.Key, e)">
-                                                                <option value="@ParallelRejectPolicy.Immediate">رد فوری</option>
+                                                                @* With "one is enough", "reject at once" means the first answer (approve or reject) decides. *@
+                                                                <option value="@ParallelRejectPolicy.Immediate">@(members[0].ApprovalMode == ParallelApprovalMode.Any ? "رد فوری (اولین پاسخ تعیین‌کننده است)" : "رد فوری")</option>
                                                                 <option value="@ParallelRejectPolicy.WaitForAll">رد پس از پاسخ همه</option>
                                                             </select>
                                                         }
@@ -343,6 +344,11 @@
                                                                             @if (holder is null)
                                                                             {
                                                                                 <span class="badge badge-danger">سمت خالی؛ درخواست همین‌جا متوقف می‌شود</span>
+                                                                            }
+                                                                            @* Warning only: the requester would approve their own request, but it still goes ahead. *@
+                                                                            @if (approver.IsRequester)
+                                                                            {
+                                                                                <span class="badge badge-warning">تاییدکننده همان درخواست‌کننده است؛ درخواست ادامه می‌یابد</span>
                                                                             }
                                                                             @if (_previewInactivePositions.Contains(approver.PositionId))
                                                                             {
@@ -511,69 +517,6 @@ x.ApproverPositionId!.Value).Distinct().ToList();
         _approverPositionSearch = "";
     }
 
-    /// <summary>
-    /// Why <paramref name="kind"/> / <paramref name="positionId"/> cannot sit in a group with
-    /// <paramref name="siblings"/>, or null when it can: an escalation expands into its own sequence,
-    /// and two members on the same fixed position would make that position approve twice side by side.
-    /// </summary>
-    private static string? ParallelMemberProblem(IReadOnlyCollection<WorkflowStepDefinition> siblings, ApproverRuleKind kind, Guid? positionId)
-    {
-        if (siblings.Count == 0)
-            return null;
-        if (kind == ApproverRuleKind.EscalateToTreeLevel || siblings.Any(x => x.ApproverRuleKind == ApproverRuleKind.EscalateToTreeLevel))
-            return "مرحله‌ی «ارجاع پله‌به‌پله» نمی‌تواند در گروه موازی باشد.";
-        if (kind == ApproverRuleKind.SpecificPosition && positionId is Guid pid && siblings.Any(x => x.ApproverPositionId == pid))
-            return "یک سمت نمی‌تواند دو بار در یک گروه موازی بیاید.";
-        return null;
-    }
-
-    /// <summary>
-    /// Why a step cannot fill the chosen form part, or null when it can (0 = no part).
-    /// <paramref name="groupMode"/> is the approval mode of the parallel group the step ends up in (null when it
-    /// is alone); <paramref name="otherStages"/> are the steps outside this step's own stage.
-    /// </summary>
-    private static string? FillsPartProblem(int part, ApproverRuleKind kind, ParallelApprovalMode? groupMode, IEnumerable<WorkflowStepDefinition> otherStages)
-    {
-        if (part == 0)
-            return null;
-        if (kind == ApproverRuleKind.EscalateToTreeLevel)
-            return "مرحله‌ی «ارجاع پله‌به‌پله» چند تاییدکننده دارد و نمی‌تواند یک بخش فرم را تکمیل کند.";
-        if (groupMode == ParallelApprovalMode.All)
-            return "در گروه موازی، بخش فرم فقط وقتی قابل تکمیل است که شرط تکمیل مرحله «تایید یکی کافی است» باشد؛ هر عضوی که اول تایید کند آن را پر می‌کند. ابتدا شرط تکمیل مرحله را تغییر دهید.";
-        if (otherStages.Any(x => x.IsActive && x.FillsPart == part))
-            return "این بخش از فرم قبلاً به مرحله‌ی دیگری اختصاص داده شده است.";
-        return null;
-    }
-
-    /// <summary>What is wrong with how the selected type's form parts are assigned to its active steps (empty when all is well).</summary>
-    private List<string> PartProblems()
-    {
-        var problems = new List<string>();
-        foreach (var part in WorkflowFieldCatalog.GetParts(_selectedType).Where(p => p.Part > 1))
-        {
-            var assigned = _steps.Where(x => x.IsActive && x.FillsPart == part.Part).ToList();
-            if (assigned.Count == 0)
-            {
-                problems.Add($"بخش «{part.Title}» به هیچ مرحله‌ای اختصاص داده نشده است؛ تا آن زمان ثبت درخواست جدید از این نوع ممکن نیست.");
-                continue;
-            }
-            if (assigned.Select(x => x.Order).Distinct().Count() > 1)
-            {
-                problems.Add($"بخش «{part.Title}» به بیش از یک مرحله اختصاص داده شده است؛ هر بخش فقط به یک مرحله تعلق دارد.");
-                continue;
-            }
-
-            var stage = _steps.Where(x => x.IsActive && x.Order == assigned[0].Order).ToList();
-            if (stage.Any(x => x.ApproverRuleKind == ApproverRuleKind.EscalateToTreeLevel))
-                problems.Add($"بخش «{part.Title}» به مرحله‌ی «ارجاع پله‌به‌پله» اختصاص دارد که نمی‌تواند آن را تکمیل کند.");
-            else if (stage.Count > 1 && stage.Count != assigned.Count)
-                problems.Add($"بخش «{part.Title}» باید برای همه‌ی تاییدکننده‌های گروه موازی یکسان تنظیم شود.");
-            else if (stage.Count > 1 && stage[0].ApprovalMode != ParallelApprovalMode.Any)
-                problems.Add($"بخش «{part.Title}» به یک گروه موازی اختصاص دارد؛ شرط تکمیل آن گروه باید «تایید یکی کافی است» باشد.");
-        }
-        return problems;
-    }
-
     private static (string Kind, int Order) ParsePlacement(string placement)
     {
         var parts = placement.Split(':', 2);
@@ -621,7 +564,12 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             return;
         }
         foreach (var member in members)
-            member.SetParallelPolicy(mode ?? member.ApprovalMode, policy ?? member.RejectPolicy);
+        {
+            // Changing to "one is enough" also switches the reject policy to "wait for everyone" unless the admin picked one.
+            var newMode = mode ?? member.ApprovalMode;
+            var newPolicy = policy ?? WorkflowStepRules.PolicyAfterModeChange(member.ApprovalMode, newMode, member.RejectPolicy);
+            member.SetParallelPolicy(newMode, newPolicy);
+        }
         await db.SaveChangesAsync();
         await LoadStepsAsync();
     }
@@ -648,7 +596,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
 
         await using var db = await DbFactory.CreateDbContextAsync();
         var parents = await db.Positions.AsNoTracking().Select(x => new { x.Id, x.ParentPositionId }).ToDictionaryAsync(x => x.Id, x => x.ParentPositionId);
-        _preview = WorkflowPathPreview.From(WorkflowStepResolver.Resolve(_steps, positionId, parents));
+        _preview = WorkflowPathPreview.From(WorkflowStepResolver.Resolve(_steps, positionId, parents), positionId);
 
         var ids = _preview.Stages.SelectMany(s => s.Approvers).Select(a => a.PositionId).Distinct().ToList();
         if (ids.Count == 0)
@@ -669,14 +617,14 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             AppState.AddToast("نام مرحله الزامی است.", ToastLevel.Error);
             return;
         }
-        if (_ruleKind == ApproverRuleKind.RequesterManagerLevel && _managerLevel < 1)
+        if (_ruleKind == ApproverRuleKind.RequesterManagerLevel && (_managerLevel < 1 || _managerLevel > WorkflowStepDefinition.MaxManagerLevel))
         {
-            AppState.AddToast("سطح مدیریت باید حداقل ۱ باشد.", ToastLevel.Error);
+            AppState.AddToast($"سطح مدیریت باید بین ۱ و {ToPersianDigits(WorkflowStepDefinition.MaxManagerLevel.ToString())} باشد.", ToastLevel.Error);
             return;
         }
-        if (_ruleKind == ApproverRuleKind.EscalateToTreeLevel && _treeLevel < 1)
+        if (_ruleKind == ApproverRuleKind.EscalateToTreeLevel && (_treeLevel < 1 || _treeLevel > WorkflowStepDefinition.MaxTreeLevel))
         {
-            AppState.AddToast("سطح درخت سازمانی باید حداقل ۱ باشد.", ToastLevel.Error);
+            AppState.AddToast($"سطح درخت سازمانی باید بین ۱ و {ToPersianDigits(WorkflowStepDefinition.MaxTreeLevel.ToString())} باشد.", ToastLevel.Error);
             return;
         }
         if (_ruleKind == ApproverRuleKind.SpecificPosition && _approverPositionId is null)
@@ -693,13 +641,13 @@ x.ApproverPositionId!.Value).Distinct().ToList();
         {
             var existing = await db.WorkflowStepDefinitions.SingleAsync(x => x.Id == id);
             var siblings = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == existing.WorkflowType && x.Order == existing.Order && x.Id != id).ToListAsync();
-            if (ParallelMemberProblem(siblings, _ruleKind, _approverPositionId) is string groupProblem)
+            if (WorkflowStepRules.ParallelMemberProblem(siblings, _ruleKind, _approverPositionId) is string groupProblem)
             {
                 AppState.AddToast(groupProblem, ToastLevel.Error);
                 return;
             }
             var otherStages = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == existing.WorkflowType && x.Order != existing.Order).ToListAsync();
-            if (FillsPartProblem(_fillsPart, _ruleKind, siblings.Count > 0 ? siblings[0].ApprovalMode : null, otherStages) is string partProblem)
+            if (WorkflowStepRules.FillsPartProblem(_fillsPart, _ruleKind, siblings.Count > 0 ? siblings[0].ApprovalMode : null, otherStages) is string partProblem)
             {
                 AppState.AddToast(partProblem, ToastLevel.Error);
                 return;
@@ -729,7 +677,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
 
             var joining = placementKind == "join";
             var groupMembers = joining ? existingSteps.Where(x => x.Order == placementOrder).ToList() : new List<WorkflowStepDefinition>();
-            if (ParallelMemberProblem(groupMembers, _ruleKind, _approverPositionId) is string joinProblem)
+            if (WorkflowStepRules.ParallelMemberProblem(groupMembers, _ruleKind, _approverPositionId) is string joinProblem)
             {
                 AppState.AddToast(joinProblem, ToastLevel.Error);
                 return;
@@ -745,7 +693,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             var effectivePart = _fillsPart != 0 ? _fillsPart : groupPart ?? 0;
             // A group of one becomes "any one approves" when it is made to fill a part; an existing group keeps its mode.
             ParallelApprovalMode? resultingMode = joining ? (groupMembers.Count == 1 ? ParallelApprovalMode.Any : groupMembers[0].ApprovalMode) : null;
-            if (FillsPartProblem(effectivePart, _ruleKind, resultingMode, existingSteps.Where(x => !(joining && x.Order == placementOrder))) is string newPartProblem)
+            if (WorkflowStepRules.FillsPartProblem(effectivePart, _ruleKind, resultingMode, existingSteps.Where(x => !(joining && x.Order == placementOrder))) is string newPartProblem)
             {
                 AppState.AddToast(newPartProblem, ToastLevel.Error);
                 return;
@@ -781,7 +729,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
                 var mode = effectivePart != 0 && groupMembers.Count == 1 ? ParallelApprovalMode.Any : groupMembers[0].ApprovalMode;
                 foreach (var member in groupMembers.Append(step))
                 {
-                    member.SetParallelPolicy(mode, groupMembers[0].RejectPolicy);
+                    member.SetParallelPolicy(mode, WorkflowStepRules.PolicyAfterModeChange(groupMembers[0].ApprovalMode, mode, groupMembers[0].RejectPolicy));
                     if (effectivePart != 0)
                         member.SetFillsPart(effectivePart);
                 }
@@ -908,7 +856,7 @@ ToastLevel.Error);
                 return;
             }
             var previousGroup = all.Where(x => x.Order == previousOrder).ToList();
-            if (ParallelMemberProblem(previousGroup, step.ApproverRuleKind, step.ApproverPositionId) is string problem)
+            if (WorkflowStepRules.ParallelMemberProblem(previousGroup, step.ApproverRuleKind, step.ApproverPositionId) is string problem)
             {
                 AppState.AddToast(problem, ToastLevel.Error);
                 return;
@@ -935,7 +883,7 @@ ToastLevel.Error);
             // The newcomer adopts the group's policy; a group that was a single step starts from the defaults.
             foreach (var member in previousGroup.Append(step))
             {
-                member.SetParallelPolicy(mergedMode, previousGroup[0].RejectPolicy);
+                member.SetParallelPolicy(mergedMode, WorkflowStepRules.PolicyAfterModeChange(previousGroup[0].ApprovalMode, mergedMode, previousGroup[0].RejectPolicy));
                 member.SetFillsPart(mergedPart);
             }
             step.SetOrder(previousOrder.Value);

@@ -16,6 +16,10 @@ namespace YasPortal.Domain.Workflows;
 /// </summary>
 public sealed class WorkflowStepDefinition
 {
+    // Highest values an admin may set: how many levels above the requester, and how deep in the organization tree.
+    public const int MaxManagerLevel = 10;
+    public const int MaxTreeLevel = 20;
+
     // Private empty constructor: needed by the database layer to load rows.
     private WorkflowStepDefinition()
     {
@@ -163,6 +167,8 @@ public sealed class WorkflowStepDefinition
         ApproverRuleKind = ApproverRuleKind.EscalateToTreeLevel;
         ManagerLevel = null;
         ApproverPositionId = null;
+        // An escalation has several approvers, so it can never own a form part.
+        FillsPart = null;
         SetTreeLevel(treeLevel);
     }
 
@@ -172,15 +178,15 @@ public sealed class WorkflowStepDefinition
     // Validation helpers: refuse impossible values so a bad step can never be saved.
     private void SetManagerLevel(int managerLevel)
     {
-        if (managerLevel < 1)
-            throw new ArgumentOutOfRangeException(nameof(managerLevel), "Manager level must be at least 1.");
+        if (managerLevel < 1 || managerLevel > MaxManagerLevel)
+            throw new ArgumentOutOfRangeException(nameof(managerLevel), $"Manager level must be between 1 and {MaxManagerLevel}.");
         ManagerLevel = managerLevel;
     }
 
     private void SetTreeLevel(int treeLevel)
     {
-        if (treeLevel < 1)
-            throw new ArgumentOutOfRangeException(nameof(treeLevel), "Tree level must be at least 1.");
+        if (treeLevel < 1 || treeLevel > MaxTreeLevel)
+            throw new ArgumentOutOfRangeException(nameof(treeLevel), $"Tree level must be between 1 and {MaxTreeLevel}.");
         TreeLevel = treeLevel;
     }
 

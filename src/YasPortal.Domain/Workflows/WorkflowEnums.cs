@@ -83,7 +83,7 @@ public enum ParallelApprovalMode
 /// <summary>What a rejection inside a parallel group does (spec §14.3).</summary>
 public enum ParallelRejectPolicy
 {
-    /// <summary>The first rejection closes the request at once, even if other positions have not answered.</summary>
+    /// <summary>The first rejection closes the request at once, even if other positions have not answered. With "one is enough" it means the first answer decides, approve or reject.</summary>
     Immediate,
 
     /// <summary>
