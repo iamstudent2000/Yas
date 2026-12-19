@@ -387,6 +387,11 @@
             await LoadAsync();
             ResetGroupForm();
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "SaveGroupAsync failed");
+            AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error);
+        }
         finally { _groupBusy = false; }
     }
 
@@ -402,6 +407,11 @@
             if (!result.Ok) { AppState.AddToast(result.Error!, ToastLevel.Error); return; }
             AppState.AddToast(group.IsActive ? "گروه غیرفعال شد." : "گروه فعال شد.", ToastLevel.Success);
             await LoadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleGroupAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
         }
         finally { _groupBusy = false; }
     }
@@ -420,6 +430,11 @@
             AppState.AddToast("گروه حذف شد.", ToastLevel.Success);
             if (_editGroupId == id) ResetGroupForm();
             await LoadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "DeleteGroupAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
         }
         finally { _groupBusy = false; }
     }
@@ -578,30 +593,46 @@
     // Switch a picture on or off.
     private async Task ToggleAsync(Guid id)
     {
-        if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var image = await db.GalleryImages.SingleOrDefaultAsync(x => x.Id == id);
-        if (image is not null)
+        try
         {
-            if (image.IsActive) image.Deactivate(); else image.Activate();
-            await db.SaveChangesAsync();
+            if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var image = await db.GalleryImages.SingleOrDefaultAsync(x => x.Id == id);
+            if (image is not null)
+            {
+                if (image.IsActive) image.Deactivate(); else image.Activate();
+                await db.SaveChangesAsync();
+            }
+            await LoadAsync();
         }
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Delete a picture (after the confirmation click). Its bytes are removed together with it by the database.
     private async Task DeleteAsync(Guid id)
     {
-        _confirmDeleteId = null;
-        if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var image = await db.GalleryImages.SingleOrDefaultAsync(x => x.Id == id);
-        if (image is not null)
+        try
         {
-            db.GalleryImages.Remove(image);
-            await db.SaveChangesAsync();
-            AppState.AddToast("تصویر حذف شد.", ToastLevel.Success);
+            _confirmDeleteId = null;
+            if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var image = await db.GalleryImages.SingleOrDefaultAsync(x => x.Id == id);
+            if (image is not null)
+            {
+                db.GalleryImages.Remove(image);
+                await db.SaveChangesAsync();
+                AppState.AddToast("تصویر حذف شد.", ToastLevel.Success);
+            }
+            await LoadAsync();
         }
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "DeleteAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
+        }
     }
 }

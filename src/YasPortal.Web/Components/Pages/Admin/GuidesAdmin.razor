@@ -19,6 +19,7 @@
 @inject AppState AppState
 @inject GuideProvider GuideFiles
 @inject GuideGroupService GuideGroups
+@inject ILogger<GuidesAdmin> Logger
 @using Microsoft.AspNetCore.Components.Forms
 @using YasPortal.Domain.Files
 
@@ -707,33 +708,49 @@
     // Hide a guide from readers or show it again; the guide itself is kept.
     private async Task ToggleAsync(Guid id)
     {
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
-        if (guide is not null && !await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
-        if (guide is not null)
+        try
         {
-            if (guide.IsActive) guide.Deactivate(); else guide.Activate();
-            guide.Touch();
-            await db.SaveChangesAsync();
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
+            if (guide is not null && !await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
+            if (guide is not null)
+            {
+                if (guide.IsActive) guide.Deactivate(); else guide.Activate();
+                guide.Touch();
+                await db.SaveChangesAsync();
+            }
+            await LoadAsync();
         }
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Permanently delete a guide (after the confirmation click), if the person is allowed to change it.
     private async Task DeleteAsync(Guid id)
     {
-        _confirmDeleteId = null;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
-        if (guide is not null && !await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
-        if (guide is not null)
+        try
         {
-            db.UserGuides.Remove(guide);
-            await db.SaveChangesAsync();
-            AppState.AddToast("راهنما حذف شد.", ToastLevel.Success);
+            _confirmDeleteId = null;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
+            if (guide is not null && !await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
+            if (guide is not null)
+            {
+                db.UserGuides.Remove(guide);
+                await db.SaveChangesAsync();
+                AppState.AddToast("راهنما حذف شد.", ToastLevel.Success);
+            }
+            if (_editingId == id) ResetForm();
+            await LoadAsync();
         }
-        if (_editingId == id) ResetForm();
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "DeleteAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Clean up the editor when the page is left.

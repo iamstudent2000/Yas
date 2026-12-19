@@ -13,6 +13,7 @@
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IPermissionChecker PermissionChecker
 @inject AppState AppState
+@inject ILogger<LandingSlides> Logger
 
 @* Landing slides page (/admin/landing-slides). Slides are the rotating announcement panels on the public home page that people *@
 @* see before signing in. Each slide has a title, text, icon, optional link and file, an order and optional start/expiry dates. *@
@@ -431,40 +432,56 @@
     // Switch a slide on or off; refused if it would leave no valid slide.
     private async Task ToggleAsync(Guid id)
     {
-        if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminLandingSlidesManage)) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var all = await db.HomeSlides.ToListAsync();
-        var slide = all.SingleOrDefault(x => x.Id == id);
-        if (slide is null) { await LoadAsync(); return; }
-        var hadValid = HomeSlide.HasValid(all, DateTime.Now);
-        if (slide.IsActive) slide.Deactivate(); else slide.Activate();
-        if (hadValid && !HomeSlide.HasValid(all, DateTime.Now)) { AppState.AddToast(KeepOneMessage, ToastLevel.Error); await LoadAsync(); return; }
-        await db.SaveChangesAsync();
-        await LoadAsync();
+        try
+        {
+            if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminLandingSlidesManage)) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var all = await db.HomeSlides.ToListAsync();
+            var slide = all.SingleOrDefault(x => x.Id == id);
+            if (slide is null) { await LoadAsync(); return; }
+            var hadValid = HomeSlide.HasValid(all, DateTime.Now);
+            if (slide.IsActive) slide.Deactivate(); else slide.Activate();
+            if (hadValid && !HomeSlide.HasValid(all, DateTime.Now)) { AppState.AddToast(KeepOneMessage, ToastLevel.Error); await LoadAsync(); return; }
+            await db.SaveChangesAsync();
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Delete a slide and its file (after the confirmation click); refused if it is the last valid slide.
     private async Task DeleteAsync(Guid id)
     {
-        _confirmDeleteId = null;
-        if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminLandingSlidesManage)) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var all = await db.HomeSlides.ToListAsync();
-        var slide = all.SingleOrDefault(x => x.Id == id);
-        if (slide is not null && HomeSlide.HasValid(all, DateTime.Now) && !HomeSlide.HasValid(all.Where(x => x.Id != id), DateTime.Now))
+        try
         {
-            AppState.AddToast(KeepOneMessage, ToastLevel.Error);
-            return;
+            _confirmDeleteId = null;
+            if (!_canManage || !await PermissionChecker.HasPermissionAsync(Perm.AdminLandingSlidesManage)) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var all = await db.HomeSlides.ToListAsync();
+            var slide = all.SingleOrDefault(x => x.Id == id);
+            if (slide is not null && HomeSlide.HasValid(all, DateTime.Now) && !HomeSlide.HasValid(all.Where(x => x.Id != id), DateTime.Now))
+            {
+                AppState.AddToast(KeepOneMessage, ToastLevel.Error);
+                return;
+            }
+            if (slide is not null)
+            {
+                var attachment = await db.HomeSlideAttachments.SingleOrDefaultAsync(x => x.SlideId == id);
+                if (attachment is not null) db.HomeSlideAttachments.Remove(attachment);
+                db.HomeSlides.Remove(slide);
+                await db.SaveChangesAsync();
+                AppState.AddToast("اسلاید حذف شد.", ToastLevel.Success);
+            }
+            if (_editingId == id) ResetForm();
+            await LoadAsync();
         }
-        if (slide is not null)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            var attachment = await db.HomeSlideAttachments.SingleOrDefaultAsync(x => x.SlideId == id);
-            if (attachment is not null) db.HomeSlideAttachments.Remove(attachment);
-            db.HomeSlides.Remove(slide);
-            await db.SaveChangesAsync();
-            AppState.AddToast("اسلاید حذف شد.", ToastLevel.Success);
+            Logger.LogError(ex, "DeleteAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
         }
-        if (_editingId == id) ResetForm();
-        await LoadAsync();
     }
 }
