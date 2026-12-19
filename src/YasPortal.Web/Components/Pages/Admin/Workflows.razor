@@ -237,11 +237,8 @@
                                                                 <option value="@ParallelApprovalMode.Any">تایید یکی کافی است</option>
                                                             </select>
                                                             <select disabled="@(!_canManage)" class="form-control stage-policy" title="سیاست رد" value="@members[0].RejectPolicy" @onchange="e => SetStageRejectPolicyAsync(stage.Key, e)">
-                                                                @* "Reject at once" only exists when all must approve; with "one is enough" a rejection always waits for the others. *@
-                                                                @if (members[0].ApprovalMode == ParallelApprovalMode.All)
-                                                                {
-                                                                    <option value="@ParallelRejectPolicy.Immediate">رد فوری</option>
-                                                                }
+                                                                @* With "one is enough", "reject at once" means the first answer (approve or reject) decides. *@
+                                                                <option value="@ParallelRejectPolicy.Immediate">@(members[0].ApprovalMode == ParallelApprovalMode.Any ? "رد فوری (اولین پاسخ تعیین‌کننده است)" : "رد فوری")</option>
                                                                 <option value="@ParallelRejectPolicy.WaitForAll">رد پس از پاسخ همه</option>
                                                             </select>
                                                         }
@@ -567,7 +564,10 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             return;
         }
         foreach (var member in members)
-            member.SetParallelPolicy(mode ?? member.ApprovalMode, policy ?? member.RejectPolicy);
+            // Changing to "one is enough" also switches the reject policy to "wait for everyone" unless the admin picked one.
+            var newMode = mode ?? member.ApprovalMode;
+            var newPolicy = policy ?? WorkflowStepRules.PolicyAfterModeChange(member.ApprovalMode, newMode, member.RejectPolicy);
+            member.SetParallelPolicy(newMode, newPolicy);
         await db.SaveChangesAsync();
         await LoadStepsAsync();
     }
@@ -727,7 +727,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
                 var mode = effectivePart != 0 && groupMembers.Count == 1 ? ParallelApprovalMode.Any : groupMembers[0].ApprovalMode;
                 foreach (var member in groupMembers.Append(step))
                 {
-                    member.SetParallelPolicy(mode, groupMembers[0].RejectPolicy);
+                    member.SetParallelPolicy(mode, WorkflowStepRules.PolicyAfterModeChange(groupMembers[0].ApprovalMode, mode, groupMembers[0].RejectPolicy));
                     if (effectivePart != 0)
                         member.SetFillsPart(effectivePart);
                 }
@@ -881,7 +881,7 @@ ToastLevel.Error);
             // The newcomer adopts the group's policy; a group that was a single step starts from the defaults.
             foreach (var member in previousGroup.Append(step))
             {
-                member.SetParallelPolicy(mergedMode, previousGroup[0].RejectPolicy);
+                member.SetParallelPolicy(mergedMode, WorkflowStepRules.PolicyAfterModeChange(previousGroup[0].ApprovalMode, mergedMode, previousGroup[0].RejectPolicy));
                 member.SetFillsPart(mergedPart);
             }
             step.SetOrder(previousOrder.Value);

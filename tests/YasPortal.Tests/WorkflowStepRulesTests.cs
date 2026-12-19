@@ -4,7 +4,7 @@ using YasPortal.Domain.Workflows;
 namespace YasPortal.Tests;
 
 // Step rules tests: the checks the workflow editor makes before saving a step (parallel groups, form parts,
-// level limits, the "one is enough" reject rule) and the preview warning for a requester who approves themselves.
+// level limits, the reject policy default when "one is enough" is chosen) and the preview warning for a requester who approves themselves.
 public class WorkflowStepRulesTests
 {
     private static WorkflowStepDefinition Fixed(WorkflowTypeCode type, int order, string name, Guid position) => new(type, order, name, position);
@@ -83,16 +83,24 @@ public class WorkflowStepRulesTests
     }
 
     [Fact]
-    public void One_is_enough_always_waits_for_everyone_before_a_rejection_closes_the_request()
+    public void One_is_enough_can_still_reject_at_once_when_the_admin_chooses_it()
     {
         var step = Fixed(WorkflowTypeCode.Leave, 1, "الف", Guid.NewGuid());
 
         step.SetParallelPolicy(ParallelApprovalMode.Any, ParallelRejectPolicy.Immediate);
-        Assert.Equal(ParallelRejectPolicy.WaitForAll, step.RejectPolicy);
 
-        // With "all must approve" the choice is free.
-        step.SetParallelPolicy(ParallelApprovalMode.All, ParallelRejectPolicy.Immediate);
         Assert.Equal(ParallelRejectPolicy.Immediate, step.RejectPolicy);
+    }
+
+    [Fact]
+    public void Changing_from_all_to_one_is_enough_switches_reject_at_once_to_wait_for_everyone()
+    {
+        Assert.Equal(ParallelRejectPolicy.WaitForAll, WorkflowStepRules.PolicyAfterModeChange(ParallelApprovalMode.All, ParallelApprovalMode.Any, ParallelRejectPolicy.Immediate));
+
+        // Every other change keeps the policy as it is.
+        Assert.Equal(ParallelRejectPolicy.Immediate, WorkflowStepRules.PolicyAfterModeChange(ParallelApprovalMode.Any, ParallelApprovalMode.Any, ParallelRejectPolicy.Immediate));
+        Assert.Equal(ParallelRejectPolicy.Immediate, WorkflowStepRules.PolicyAfterModeChange(ParallelApprovalMode.Any, ParallelApprovalMode.All, ParallelRejectPolicy.Immediate));
+        Assert.Equal(ParallelRejectPolicy.WaitForAll, WorkflowStepRules.PolicyAfterModeChange(ParallelApprovalMode.All, ParallelApprovalMode.All, ParallelRejectPolicy.WaitForAll));
     }
 
     [Fact]

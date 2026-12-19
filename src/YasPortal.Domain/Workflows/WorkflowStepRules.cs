@@ -7,6 +7,17 @@ namespace YasPortal.Domain.Workflows;
 public static class WorkflowStepRules
 {
     /// <summary>
+    /// The reject policy a stage gets when its approval mode changes. Moving from "all must approve" to
+    /// "one is enough" switches a "reject at once" stage to "wait for everyone", because a rejection that
+    /// closes the request before the others answer is surprising there; the admin can still choose it
+    /// again on purpose ("the first answer decides"). In every other case the policy stays as it was.
+    /// </summary>
+    public static ParallelRejectPolicy PolicyAfterModeChange(ParallelApprovalMode oldMode, ParallelApprovalMode newMode, ParallelRejectPolicy current) =>
+        oldMode == ParallelApprovalMode.All && newMode == ParallelApprovalMode.Any
+            ? ParallelRejectPolicy.WaitForAll
+            : current;
+
+    /// <summary>
     /// Why <paramref name="kind"/> / <paramref name="positionId"/> cannot sit in a group with
     /// <paramref name="siblings"/>, or null when it can: an escalation expands into its own sequence,
     /// and two members on the same fixed position would make that position approve twice side by side.

@@ -102,20 +102,16 @@ public sealed class WorkflowStepDefinition
     /// </summary>
     public ParallelApprovalMode ApprovalMode { get; private set; } = ParallelApprovalMode.All;
 
-    /// <summary>What a rejection inside the group does (spec §14.3). Same rule as <see cref="ApprovalMode"/>: identical across the group. Always "wait for everyone" when one approval is enough.</summary>
+    /// <summary>What a rejection inside the group does (spec §14.3). Same rule as <see cref="ApprovalMode"/>: identical across the group.</summary>
     public ParallelRejectPolicy RejectPolicy { get; private set; } = ParallelRejectPolicy.Immediate;
 
     // Sets how a parallel group is satisfied (all or any) and what a rejection inside it does.
-    // When one approval is enough, a rejection never closes the request at once (the other approver must still be
-    // able to approve), so the policy is always "wait for everyone" in that mode.
     public void SetParallelPolicy(ParallelApprovalMode approvalMode, ParallelRejectPolicy rejectPolicy)
     {
         if (!Enum.IsDefined(approvalMode))
             throw new ArgumentOutOfRangeException(nameof(approvalMode));
         if (!Enum.IsDefined(rejectPolicy))
             throw new ArgumentOutOfRangeException(nameof(rejectPolicy));
-        if (approvalMode == ParallelApprovalMode.Any)
-            rejectPolicy = ParallelRejectPolicy.WaitForAll;
         ApprovalMode = approvalMode;
         RejectPolicy = rejectPolicy;
     }
