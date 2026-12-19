@@ -16,6 +16,10 @@ namespace YasPortal.Domain.Workflows;
 /// </summary>
 public sealed class WorkflowStepDefinition
 {
+    // Highest values an admin may set: how many levels above the requester, and how deep in the organization tree.
+    public const int MaxManagerLevel = 10;
+    public const int MaxTreeLevel = 20;
+
     // Private empty constructor: needed by the database layer to load rows.
     private WorkflowStepDefinition()
     {
@@ -98,16 +102,20 @@ public sealed class WorkflowStepDefinition
     /// </summary>
     public ParallelApprovalMode ApprovalMode { get; private set; } = ParallelApprovalMode.All;
 
-    /// <summary>What a rejection inside the group does (spec §14.3). Same rule as <see cref="ApprovalMode"/>: identical across the group.</summary>
+    /// <summary>What a rejection inside the group does (spec §14.3). Same rule as <see cref="ApprovalMode"/>: identical across the group. Always "wait for everyone" when one approval is enough.</summary>
     public ParallelRejectPolicy RejectPolicy { get; private set; } = ParallelRejectPolicy.Immediate;
 
     // Sets how a parallel group is satisfied (all or any) and what a rejection inside it does.
+    // When one approval is enough, a rejection never closes the request at once (the other approver must still be
+    // able to approve), so the policy is always "wait for everyone" in that mode.
     public void SetParallelPolicy(ParallelApprovalMode approvalMode, ParallelRejectPolicy rejectPolicy)
     {
         if (!Enum.IsDefined(approvalMode))
             throw new ArgumentOutOfRangeException(nameof(approvalMode));
         if (!Enum.IsDefined(rejectPolicy))
             throw new ArgumentOutOfRangeException(nameof(rejectPolicy));
+        if (approvalMode == ParallelApprovalMode.Any)
+            rejectPolicy = ParallelRejectPolicy.WaitForAll;
         ApprovalMode = approvalMode;
         RejectPolicy = rejectPolicy;
     }
@@ -163,6 +171,8 @@ public sealed class WorkflowStepDefinition
         ApproverRuleKind = ApproverRuleKind.EscalateToTreeLevel;
         ManagerLevel = null;
         ApproverPositionId = null;
+        // An escalation has several approvers, so it can never own a form part.
+        FillsPart = null;
         SetTreeLevel(treeLevel);
     }
 
@@ -172,15 +182,15 @@ public sealed class WorkflowStepDefinition
     // Validation helpers: refuse impossible values so a bad step can never be saved.
     private void SetManagerLevel(int managerLevel)
     {
-        if (managerLevel < 1)
-            throw new ArgumentOutOfRangeException(nameof(managerLevel), "Manager level must be at least 1.");
+        if (managerLevel < 1 || managerLevel > MaxManagerLevel)
+            throw new ArgumentOutOfRangeException(nameof(managerLevel), $"Manager level must be between 1 and {MaxManagerLevel}.");
         ManagerLevel = managerLevel;
     }
 
     private void SetTreeLevel(int treeLevel)
     {
-        if (treeLevel < 1)
-            throw new ArgumentOutOfRangeException(nameof(treeLevel), "Tree level must be at least 1.");
+        if (treeLevel < 1 || treeLevel > MaxTreeLevel)
+            throw new ArgumentOutOfRangeException(nameof(treeLevel), $"Tree level must be between 1 and {MaxTreeLevel}.");
         TreeLevel = treeLevel;
     }
 
