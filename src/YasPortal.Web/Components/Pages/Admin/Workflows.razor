@@ -564,10 +564,12 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             return;
         }
         foreach (var member in members)
+        {
             // Changing to "one is enough" also switches the reject policy to "wait for everyone" unless the admin picked one.
             var newMode = mode ?? member.ApprovalMode;
             var newPolicy = policy ?? WorkflowStepRules.PolicyAfterModeChange(member.ApprovalMode, newMode, member.RejectPolicy);
             member.SetParallelPolicy(newMode, newPolicy);
+        }
         await db.SaveChangesAsync();
         await LoadStepsAsync();
     }
