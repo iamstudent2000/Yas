@@ -62,7 +62,12 @@
                             </span>
                         </div>
                         <div class="admin-list-meta">
-                            <span class="admin-pill"><i class="ti @Icons.StepCount"></i> @StepCountFor(type) مرحله</span>
+                            <span class="admin-pill"><i class="ti @Icons.StepCount"></i> @ToPersianDigits(StepCountFor(type).ToString()) مرحله فعال</span>
+                            @* A type without any active step cannot take requests, so the card says it. *@
+                            @if (StepCountFor(type) == 0)
+                            {
+                                <span class="badge badge-danger">بدون مرحله فعال؛ ثبت درخواست ممکن نیست</span>
+                            }
                         </div>
                     </div>
                 }
@@ -443,11 +448,11 @@
     { _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminWorkflowsManage); 
         await using var db = await DbFactory.CreateDbContextAsync();
         foreach (var type in WorkflowFieldCatalog.AllTypes)
-            _stepCounts[type] = await db.WorkflowStepDefinitions.CountAsync(x => x.WorkflowType == type);
+            _stepCounts[type] = await db.WorkflowStepDefinitions.CountAsync(x => x.WorkflowType == type && x.IsActive);
         await LoadStepsAsync();
     }
 
-    // Number of steps defined for a request type, shown on its card.
+    // Number of active steps defined for a request type, shown on its card (switched-off steps do not count).
     private int StepCountFor(WorkflowTypeCode type) => _stepCounts.TryGetValue(type, out var count) ? count : 0;
 
     // How many steps the draft has added, changed or deleted compared with what is saved.
@@ -502,7 +507,7 @@
                 await _db.DisposeAsync();
             _db = await DbFactory.CreateDbContextAsync();
             _steps = await _db.WorkflowStepDefinitions.Where(x => x.WorkflowType == _selectedType).OrderBy(x => x.Order).ToListAsync();
-            _stepCounts[_selectedType] = _steps.Count;
+            _stepCounts[_selectedType] = _steps.Count(x => x.IsActive);
             _blockingCount = await WorkflowSvc.CountBlockingRequestsAsync(_selectedType);
             await AfterDraftChangeAsync();
         }
@@ -810,7 +815,11 @@
             }
             _db.WorkflowStepDefinitions.Add(step);
             _steps.Add(step);
-            AppState.AddToast("مرحله به پیش‌نویس اضافه شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
+            // Joining a group that fills a form part: the newcomer fills it too even if "no part" was chosen, so say so.
+            var inheritedPart = joining && _fillsPart == 0 && groupPart is not null;
+            AppState.AddToast(inheritedPart
+                ? "مرحله به پیش‌نویس اضافه شد. این گروه موازی یک بخش فرم را تکمیل می‌کند، پس این تاییدکننده هم همان بخش را تکمیل می‌کند. برای اعمال، «ذخیره تغییرات» را بزنید."
+                : "مرحله به پیش‌نویس اضافه شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
         }
         CancelEdit();
         await AfterDraftChangeAsync();
