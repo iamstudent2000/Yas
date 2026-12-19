@@ -42,7 +42,7 @@ public sealed class AdminInsights
 }
 
 // Service = the class that holds the logic for one area. This one computes the numbers shown on the dashboard.
-// Counting is done by the database; only waiting times are worked out here, and only over the latest 30000 decisions.
+// Counting is done by the database; the waiting-time rules are in DashboardWaits (Domain), applied over the newest 30000 decisions.
 /// <summary>
 /// The numbers behind the dashboard. Counting and grouping happen in SQL; only the figures that need the decision
 /// log (waiting times) are computed in memory over a bounded set (<see cref="MaxDecisions"/>).
@@ -82,8 +82,9 @@ public sealed class DashboardService(IDbContextFactory<ApplicationDbContext> dbF
             .Select(i => new LabeledCount(PersianMonths[i % 12], perMonth.GetValueOrDefault(i), PersianText.ToPersianDigits((i / 12).ToString())))
             .ToList();
 
-        // Average time from submission to the last approval, for approved requests only (at most 5000 are sampled).
+        // Average time from submission to the last approval, for approved requests only (the 5000 newest are sampled).
         var approved = await inRange.Where(x => x.Status == WorkflowRequestStatus.Approved)
+            .OrderByDescending(x => x.CreatedAtUtc)
             .Select(x => new { x.CreatedAtUtc, Last = x.StepDecisions.Max(d => (DateTime?)d.ActedAtUtc) })
             .Take(5000).ToListAsync(ct);
         var durations = approved.Where(x => x.Last is not null).Select(x => (x.Last!.Value - x.CreatedAtUtc).TotalHours).Where(h => h >= 0).ToList();
@@ -106,42 +107,24 @@ public sealed class DashboardService(IDbContextFactory<ApplicationDbContext> dbF
         var requests = db.WorkflowRequests.AsNoTracking();
         var inRange = fromUtc is DateTime from ? requests.Where(x => x.CreatedAtUtc >= from) : requests;
 
-        // Where requests wait: for each approval, time since the previous approval in the same round (or since submission).
-        // ---- where requests wait: for every approval, the time since the previous approval of its round (or since submission)
-        var decisions = await inRange
+        // Where requests wait: the newest approvals (at most MaxDecisions); the rules for the waiting time are in DashboardWaits.
+        var rows = await inRange
             .SelectMany(r => r.StepDecisions.Where(d => d.Outcome == WorkflowStepStatus.Approved)
                 .Select(d => new { d.RequestId, d.Round, d.Order, d.ApproverPositionId, d.ActedAtUtc, r.CreatedAtUtc }))
+            .OrderByDescending(d => d.ActedAtUtc)
             .Take(MaxDecisions).ToListAsync(ct);
-        var waits = new List<(Guid Position, double Hours)>();
-        foreach (var group in decisions.GroupBy(d => (d.RequestId, d.Round)))
-        {
-            var ordered = group.OrderBy(d => d.Order).ThenBy(d => d.ActedAtUtc).ToList();
-            foreach (var d in ordered)
-            {
-                var previous = ordered.Where(p => p.Order < d.Order).Select(p => (DateTime?)p.ActedAtUtc).Max();
-                var start = previous ?? (d.Round == 1 ? d.CreatedAtUtc : null);
-                if (start is DateTime since && d.ActedAtUtc >= since)
-                    waits.Add((d.ApproverPositionId, (d.ActedAtUtc - since).TotalHours));
-            }
-        }
+        var decisions = rows.Select(d => new ApprovalTime(d.RequestId, d.Round, d.Order, d.ApproverPositionId, d.ActedAtUtc, d.CreatedAtUtc)).ToList();
         // Rank positions by average waiting time and keep the eight slowest, then look up their names.
-        var slow = waits.GroupBy(w => w.Position)
-            .Select(g => (Position: g.Key, Count: g.Count(), Average: g.Average(w => w.Hours)))
-            .OrderByDescending(x => x.Average).Take(8).ToList();
+        var slow = DashboardWaits.SlowestPositions(decisions, 8);
         var slowIds = slow.Select(x => x.Position).ToList();
         var positionNames = await db.Positions.AsNoTracking().Where(p => slowIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
 
         // Requests still waiting for approval that have waited longest: take the oldest 100 pending, keep the five longest on their step.
-        // ---- open requests that have waited longest: the oldest 100 pending ones, ranked by time on their current step
+        // The waiting clock is the shared rule WaitingReminders.WaitingSince, which needs the requester actions and the decisions.
         var pending = await requests.Where(x => x.Status == WorkflowRequestStatus.PendingApproval)
             .OrderBy(x => x.CreatedAtUtc).Take(100)
-            .Include(x => x.Steps).Include(x => x.StepDecisions).AsSplitQuery().ToListAsync(ct);
-        // For each, the waiting clock starts at the last approval in the current round, or at submission if there is none yet.
-        var waiting = pending.Select(r =>
-        {
-            var lastApproval = r.StepDecisions.Where(d => d.Round == r.CurrentRound && d.Outcome == WorkflowStepStatus.Approved).Select(d => (DateTime?)d.ActedAtUtc).Max();
-            return (Request: r, Since: lastApproval ?? r.CreatedAtUtc);
-        }).OrderBy(x => x.Since).Take(5).ToList();
+            .Include(x => x.Steps).Include(x => x.StepDecisions).Include(x => x.RequesterActions).AsSplitQuery().ToListAsync(ct);
+        var waiting = DashboardWaits.LongestWaiting(pending, 5);
         // Find who currently holds each waiting step's position, and the requester names, to show readable text instead of ids.
         var holderIds = waiting.SelectMany(x => x.Request.CurrentSteps).Where(s => s.Status == WorkflowStepStatus.Pending).Select(s => s.ApproverPositionId).Distinct().ToList();
         var holders = holderIds.Count == 0 ? [] : await workflows.GetCurrentHolderNamesAsync(holderIds, ct);
@@ -179,7 +162,7 @@ public sealed class DashboardService(IDbContextFactory<ApplicationDbContext> dbF
         // Gather everything into the result handed to the dashboard page.
         return new AdminInsights
         {
-            SlowestPositions = slow.Select(x => new PositionDelay(positionNames.GetValueOrDefault(x.Position, "—"), x.Count, x.Average)).ToList(),
+            SlowestPositions = slow.Select(x => new PositionDelay(positionNames.GetValueOrDefault(x.Position, "—"), x.Count, x.AverageHours)).ToList(),
             LongestWaiting = longest,
             ByOrganization = perOrganization.Select(x => new LabeledCount(x.Organization is Guid id ? organizationNames.GetValueOrDefault(id, "—") : "بدون سازمان", x.Count)).ToList(),
             TopRequesters = perRequester.Select(x => new LabeledCount(topNames.GetValueOrDefault(x.Employee, "—"), x.Count)).ToList(),
