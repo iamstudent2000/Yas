@@ -44,8 +44,11 @@
                 @foreach (var type in WorkflowFieldCatalog.AllTypes)
                 {
                     var selected = _selectedType == type;
+                    @* A card that can also be opened with the keyboard (Tab to reach it, Enter or Space to open). *@
                     <div class="admin-list-row @(selected ? "admin-list-row-selected" : "")"
-                         @onclick="() => SelectType(type)">
+                         role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
+                         @onclick="() => SelectType(type)"
+                         @onkeydown="async e => { if (KeyPress.Activates(e)) await SelectType(type); }">
                         <div class="admin-list-primary">
                             <span class="admin-list-avatar"><i class="ti @Icons.RequestType"></i></span>
                             <span class="admin-list-text">
@@ -102,7 +105,7 @@
                                               @onchange='() => _ruleKind = ApproverRuleKind.SpecificPosition' /> یک سمت ثابت مشخص</label>
                             <label><input type="radio" name="approverKind"
                                               checked="@(_ruleKind == ApproverRuleKind.EscalateToTreeLevel)"
-                                              @onchange='() => _ruleKind = ApproverRuleKind.EscalateToTreeLevel' /> ارجاع پله‌به‌پله تا یک سطح از بالای درخت سازمانی</label>
+                                              @onchange="ChooseEscalation" /> ارجاع پله‌به‌پله تا یک سطح از بالای درخت سازمانی</label>
                             </div>
 </div>
 
@@ -383,6 +386,14 @@
     private int _treeLevel = 2;
     private bool _allowDelegation = true;
     private int _fillsPart; // 0 = the step fills no part of the form
+
+    // Chooses the step-by-step escalation rule. Such a step cannot fill a part of the form, and the part list is switched off for it,
+    // so a part chosen earlier is cleared here (otherwise it would stay hidden in the form and block saving).
+    private void ChooseEscalation()
+    {
+        _ruleKind = ApproverRuleKind.EscalateToTreeLevel;
+        _fillsPart = 0;
+    }
 
     // Where a new step goes: "end", "after:N" (a new stage after stage N) or "join:N" (parallel approver in stage N).
     private const string PlacementEnd = "end";
