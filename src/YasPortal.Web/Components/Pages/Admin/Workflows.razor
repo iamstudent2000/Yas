@@ -6,20 +6,26 @@
 @using YasPortal.Web.Components.Shared
 @using YasPortal.Web.Services
 @attribute [Authorize(Policy = Perm.AdminWorkflowsView)]
+@implements IAsyncDisposable
 @inject IPermissionChecker PermissionChecker
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject AdminQueryService AdminQueries
 @inject WorkflowService WorkflowSvc
 @inject AppState AppState
+@inject ILogger<Workflows> Logger
 
 @* Admin page 'workflow steps' (address /admin/workflows). For every type of request (leave, purchase, helpdesk and so on) *@
 @* this page defines the approval path: the ordered steps a request goes through and who approves each step. *@
 @* Steps that share the same order form a parallel stage, where several approvers decide side by side. *@
 @* A step names a position (a seat in the organisation chart) or a rule such as 'the manager two levels up', never a person. *@
 @* The path of a type cannot be changed while active requests of that type exist, so running requests are not disturbed. *@
+@* Every change (add, edit, move, parallel, switch on or off, delete, stage settings) is first collected in a draft kept in memory; *@
+@* nothing is written to the database until the person presses «ذخیره تغییرات», and «انصراف» throws the draft away. *@
 <PageTitle>مراحل گردش‌کار - یاس پورتال</PageTitle>
 
 <div class="admin-page" dir="rtl">
+    @* Asks before leaving the page (another page, reload or closing the tab) while a draft is waiting to be saved. *@
+    <NavigationLock OnBeforeInternalNavigation="OnBeforeNavigate" ConfirmExternalNavigation="@HasDraft" />
     <SectionTabs Group="request-admin" />
     <div class="page-header">
         <div>
@@ -72,7 +78,7 @@
                     <div>
                         <h2 class="section-title">@(_editingId is null ? "مرحله جدید" : "ویرایش مرحله")</h2>
                         <p class="muted">برای «@WorkflowFieldCatalog.GetDisplayName(_selectedType)» یک مرحله تایید تعریف
-                            کنید.</p>
+                            کنید. تغییرات ابتدا در پیش‌نویس می‌مانند و با «ذخیره تغییرات» اعمال می‌شوند.</p>
                         </div>
                     </div>
 
@@ -182,7 +188,7 @@
 <div class="form-field admin-row-submit">
                             <div class="form-actions">
                                 <button class="btn btn-primary" @onclick="SaveStep"><i class="ti @Icons.Save"></i> @(_editingId is null ?
-                                          "افزودن مرحله" : "ذخیره")</button>
+                                          "افزودن مرحله" : "اعمال تغییر")</button>
                                     @if (_editingId is not null)
                                     {
                                         <button class="btn btn-secondary" @onclick="CancelEdit">انصراف</button>
@@ -193,6 +199,18 @@
 }
 @* The approval path of the selected type, drawn stage by stage in the order a request follows. *@
 <section class="card workflow-steps-card">
+
+                                @* The draft bar: shown while there are changes that are not saved yet. *@
+                                @if (_canManage && HasDraft)
+                                {
+                                    <div class="draft-bar" role="status">
+                                        <span><i class="ti @Icons.Alert"></i> تغییرات ذخیره‌نشده: @ToPersianDigits(DraftChangeCount.ToString()) مرحله</span>
+                                        <span class="form-actions">
+                                            <button type="button" class="btn btn-primary" disabled="@_savingDraft" @onclick="SaveDraftAsync"><i class="ti @Icons.Save"></i> ذخیره تغییرات</button>
+                                            <button type="button" class="btn btn-secondary" disabled="@_savingDraft" @onclick="CancelDraftAsync">انصراف</button>
+                                        </span>
+                                    </div>
+                                }
 
                                 @if (!_loading && _steps.Count > 0 && WorkflowFieldCatalog.IsMultiPart(_selectedType) && WorkflowStepRules.PartProblems(_selectedType, _steps) is { Count: > 0 } partProblems)
                                 {
@@ -375,7 +393,11 @@
 @code {
     private bool _canManage;
     private WorkflowTypeCode _selectedType = WorkflowFieldCatalog.AllTypes[0];
+    // The draft: one database context kept open while the steps of the selected type are edited. The steps in _steps are
+    // tracked by it, so every change stays in memory until the draft is saved (one transaction) or thrown away.
+    private ApplicationDbContext? _db;
     private List<WorkflowStepDefinition> _steps = [];
+    private bool _savingDraft;
     private Dictionary<WorkflowTypeCode, int> _stepCounts = [];
     private Dictionary<Guid, string> _positionNames = [];
     private Dictionary<Guid, string> _holderNames = [];
@@ -428,36 +450,89 @@
     // Number of steps defined for a request type, shown on its card.
     private int StepCountFor(WorkflowTypeCode type) => _stepCounts.TryGetValue(type, out var count) ? count : 0;
 
+    // How many steps the draft has added, changed or deleted compared with what is saved.
+    private int DraftChangeCount => _db is null
+        ? 0
+        : _db.ChangeTracker.Entries().Count(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+    private bool HasDraft => DraftChangeCount > 0;
+
     // A request type was chosen: forget any half-typed step and load the steps of that type.
+    // Refused while the draft has unsaved changes, so they are never lost by accident.
     private async Task SelectType(WorkflowTypeCode type)
     {
+        if (HasDraft)
+        {
+            AppState.AddToast("ابتدا تغییرات ذخیره‌نشده را ذخیره کنید یا انصراف دهید.", ToastLevel.Info);
+            return;
+        }
+
         _selectedType = type;
         _previewPositionId = null;
         CancelEdit();
         await LoadStepsAsync();
     }
 
-    // Load the steps of the selected type with the names of the positions and their current holders, and count the active requests.
+    // Leaving the page by a link inside the app is stopped while the draft has unsaved changes.
+    private void OnBeforeNavigate(LocationChangingContext context)
+    {
+        if (!_canManage || !HasDraft)
+            return;
+
+        context.PreventNavigation();
+        AppState.AddToast("تغییرات ذخیره‌نشده دارید؛ ابتدا ذخیره کنید یا انصراف دهید.", ToastLevel.Info);
+    }
+
+    // Closes the draft's database context when the page is left.
+    public async ValueTask DisposeAsync()
+    {
+        if (_db is not null)
+            await _db.DisposeAsync();
+    }
+
+    // Load the steps of the selected type into a fresh draft (this also throws away any old draft),
+    // with the names of the positions and their current holders, and count the active requests.
     private async Task LoadStepsAsync()
     {
         _loading = true;
         await InvokeAsync(StateHasChanged);
         try
         {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            _steps = await db.WorkflowStepDefinitions.AsNoTracking().Where(x => x.WorkflowType == _selectedType).OrderBy(x =>
-x.Order).ToListAsync();
-            var positionIds = _steps.Where(x => x.ApproverPositionId is not null).Select(x =>
-x.ApproverPositionId!.Value).Distinct().ToList();
-            _positionNames = positionIds.Count == 0
-                ? []
-                : await db.Positions.AsNoTracking().Where(x => positionIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name);
-            _holderNames = positionIds.Count == 0 ? [] : await WorkflowSvc.GetCurrentHolderNamesAsync(positionIds);
+            if (_db is not null)
+                await _db.DisposeAsync();
+            _db = await DbFactory.CreateDbContextAsync();
+            _steps = await _db.WorkflowStepDefinitions.Where(x => x.WorkflowType == _selectedType).OrderBy(x => x.Order).ToListAsync();
             _stepCounts[_selectedType] = _steps.Count;
             _blockingCount = await WorkflowSvc.CountBlockingRequestsAsync(_selectedType);
-            await RefreshPreviewAsync();
+            await AfterDraftChangeAsync();
         }
         finally { _loading = false; }
+    }
+
+    // After every change to the draft: refresh the position names shown on the step rows, and the "try the path" preview.
+    private async Task AfterDraftChangeAsync()
+    {
+        var positionIds = _steps.Where(x => x.ApproverPositionId is not null).Select(x => x.ApproverPositionId!.Value).Distinct().ToList();
+        if (positionIds.Count == 0)
+        {
+            _positionNames = [];
+            _holderNames = [];
+        }
+        else
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            _positionNames = await db.Positions.AsNoTracking().Where(x => positionIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name);
+            _holderNames = await WorkflowSvc.GetCurrentHolderNamesAsync(positionIds);
+        }
+        await RefreshPreviewAsync();
+    }
+
+    // Draws the step list again from nothing, so a dropdown the admin just changed goes back to the saved value after a refusal.
+    private async Task RedrawAsync()
+    {
+        _loading = true;
+        await InvokeAsync(StateHasChanged);
+        _loading = false;
     }
 
     /// <summary>
@@ -546,21 +621,20 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             await SetStagePolicyAsync(order, null, policy);
     }
 
-    /// <summary>One mode and one reject policy per stage: changing either updates every approver in it.</summary>
+    /// <summary>One mode and one reject policy per stage: changing either updates every approver in it (in the draft).</summary>
     private async Task SetStagePolicyAsync(int order, ParallelApprovalMode? mode, ParallelRejectPolicy? policy)
     { if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
         {
-            await LoadStepsAsync();
+            await RedrawAsync();
             return;
         }
 
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var members = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == _selectedType && x.Order == order).ToListAsync();
+        var members = _steps.Where(x => x.Order == order).ToList();
         if (mode == ParallelApprovalMode.All && members.Count > 1 && members.Any(x => x.FillsPart is not null))
         {
             AppState.AddToast("این گروه موازی یک بخش فرم را تکمیل می‌کند و باید روی «تایید یکی کافی است» بماند؛ ابتدا تخصیص بخش را از آن بردارید.", ToastLevel.Error);
-            await LoadStepsAsync();
+            await RedrawAsync();
             return;
         }
         foreach (var member in members)
@@ -570,8 +644,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
             var newPolicy = policy ?? WorkflowStepRules.PolicyAfterModeChange(member.ApprovalMode, newMode, member.RejectPolicy);
             member.SetParallelPolicy(newMode, newPolicy);
         }
-        await db.SaveChangesAsync();
-        await LoadStepsAsync();
+        await AfterDraftChangeAsync();
     }
 
     // A requester position was chosen in the 'try the path' box: show its path.
@@ -607,10 +680,11 @@ x.ApproverPositionId!.Value).Distinct().ToList();
         _previewHolders = await WorkflowSvc.GetCurrentHolderNamesAsync(ids);
     }
 
-    // Save button of the form. Checks the change is allowed (no active requests of the type, a valid approver, a valid
-    // placement and form part), then creates the step or updates the selected one, and renumbers the order when needed.
+    // Apply button of the form. Checks the change is allowed (no active requests of the type, a valid approver, a valid
+    // placement and form part), then creates the step or updates the selected one in the draft, and renumbers the order when needed.
+    // Nothing is written to the database here; «ذخیره تغییرات» does that.
     private async Task SaveStep()
-    { if (!_canManage) return;
+    { if (!_canManage || _db is null) return;
         var name = _name.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -636,17 +710,18 @@ x.ApproverPositionId!.Value).Distinct().ToList();
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
-        await using var db = await DbFactory.CreateDbContextAsync();
         if (_editingId is Guid id)
         {
-            var existing = await db.WorkflowStepDefinitions.SingleAsync(x => x.Id == id);
-            var siblings = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == existing.WorkflowType && x.Order == existing.Order && x.Id != id).ToListAsync();
+            var existing = _steps.SingleOrDefault(x => x.Id == id);
+            if (existing is null)
+                return;
+            var siblings = _steps.Where(x => x.Order == existing.Order && x.Id != id).ToList();
             if (WorkflowStepRules.ParallelMemberProblem(siblings, _ruleKind, _approverPositionId) is string groupProblem)
             {
                 AppState.AddToast(groupProblem, ToastLevel.Error);
                 return;
             }
-            var otherStages = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == existing.WorkflowType && x.Order != existing.Order).ToListAsync();
+            var otherStages = _steps.Where(x => x.Order != existing.Order).ToList();
             if (WorkflowStepRules.FillsPartProblem(_fillsPart, _ruleKind, siblings.Count > 0 ? siblings[0].ApprovalMode : null, otherStages) is string partProblem)
             {
                 AppState.AddToast(partProblem, ToastLevel.Error);
@@ -663,12 +738,11 @@ x.ApproverPositionId!.Value).Distinct().ToList();
                 case ApproverRuleKind.EscalateToTreeLevel: existing.UseTreeLevel(_treeLevel); break;
                 default: existing.UseSpecificPosition(_approverPositionId!.Value); break;
             }
-            await db.SaveChangesAsync();
-            AppState.AddToast("مرحله ویرایش شد.", ToastLevel.Success);
+            AppState.AddToast("تغییر در پیش‌نویس ثبت شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
         }
         else
         {
-            var existingSteps = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == _selectedType).ToListAsync();
+            var existingSteps = _steps;
             var lastOrder = existingSteps.Count == 0 ? 0 : existingSteps.Max(x => x.Order);
             var (placementKind, placementOrder) = ParsePlacement(_placement);
             // A placement pointing at a stage that no longer exists falls back to the end of the path.
@@ -708,7 +782,7 @@ x.ApproverPositionId!.Value).Distinct().ToList();
                 case "after":
                     // A new stage right after stage N: later stages make room (no unique order index to trip over).
                     nextOrder = placementOrder + 1;
-                    foreach (var later in existingSteps.Where(x => x.Order > placementOrder))
+                    foreach (var later in existingSteps.Where(x => x.Order > placementOrder).ToList())
                         later.SetOrder(later.Order + 1);
                     break;
                 default:
@@ -734,59 +808,58 @@ x.ApproverPositionId!.Value).Distinct().ToList();
                         member.SetFillsPart(effectivePart);
                 }
             }
-            db.WorkflowStepDefinitions.Add(step);
-            await db.SaveChangesAsync();
-            AppState.AddToast("مرحله اضافه شد.", ToastLevel.Success);
+            _db.WorkflowStepDefinitions.Add(step);
+            _steps.Add(step);
+            AppState.AddToast("مرحله به پیش‌نویس اضافه شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
         }
         CancelEdit();
-        await LoadStepsAsync();
+        await AfterDraftChangeAsync();
     }
 
     // The step whose delete button was clicked once and now waits for «تایید حذف».
     private Guid? _confirmDeleteStepId;
-    // Delete a step. Refused when it was ever used by a request: it can only be switched off, so the history stays complete.
+    // Delete a step from the draft. Refused when it was ever used by a request: it can only be switched off, so the history stays complete.
     private async Task DeleteStep(Guid id)
-    { if (!_canManage) return; _confirmDeleteStepId = null;
+    { if (!_canManage || _db is null) return; _confirmDeleteStepId = null;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
-        await using var db = await DbFactory.CreateDbContextAsync();
-        if (await db.WorkflowRequestSteps.AnyAsync(x => x.StepDefinitionId == id))
-        {
-            AppState.AddToast("این مرحله در درخواست‌های موجود استفاده شده و قابل حذف نیست؛ می‌توانید آن را غیرفعال کنید.",
-ToastLevel.Error);
+        var existing = _steps.SingleOrDefault(x => x.Id == id);
+        if (existing is null)
             return;
+
+        // A step added to this draft and not saved yet cannot be in any request, so only saved steps are checked.
+        if (_db.Entry(existing).State != EntityState.Added)
+        {
+            await using var check = await DbFactory.CreateDbContextAsync();
+            if (await check.WorkflowRequestSteps.AnyAsync(x => x.StepDefinitionId == id))
+            {
+                AppState.AddToast("این مرحله در درخواست‌های موجود استفاده شده و قابل حذف نیست؛ می‌توانید آن را غیرفعال کنید.", ToastLevel.Error);
+                return;
+            }
         }
 
-        // The delete and the renumbering that closes the gap are two saves, so they run in one
-        // transaction: a failure in between rolls the delete back instead of leaving the step order
-        // with a hole in it. Removing one member of a parallel group leaves the rest of the group at
-        // its order (a group of one is simply a sequential step), so only a vanished order closes up.
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        var existing = await db.WorkflowStepDefinitions.SingleAsync(x => x.Id == id);
-        db.WorkflowStepDefinitions.Remove(existing);
-        await db.SaveChangesAsync();
-        await NormalizeOrdersAsync(db, _selectedType);
-        await transaction.CommitAsync();
-
-        AppState.AddToast("مرحله حذف شد.", ToastLevel.Success);
+        // Removing one member of a parallel group leaves the rest of the group at its order (a group of one is simply a
+        // sequential step), so only a vanished order closes up.
+        _db.WorkflowStepDefinitions.Remove(existing);
+        _steps.Remove(existing);
+        NormalizeOrders();
         if (_editingId == id)
             CancelEdit();
-        await LoadStepsAsync();
+        AppState.AddToast("حذف در پیش‌نویس ثبت شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
+        await AfterDraftChangeAsync();
     }
 
-    /// <summary>Renumbers the type's orders to 1..N, keeping their relative order. Steps sharing an order keep sharing one.</summary>
-    private static async Task NormalizeOrdersAsync(ApplicationDbContext db, WorkflowTypeCode type)
+    /// <summary>Renumbers the draft's orders to 1..N, keeping their relative order. Steps sharing an order keep sharing one.</summary>
+    private void NormalizeOrders()
     {
-        var all = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == type).ToListAsync();
         var number = 0;
-        foreach (var group in all.GroupBy(x => x.Order).OrderBy(g => g.Key))
+        foreach (var group in _steps.GroupBy(x => x.Order).OrderBy(g => g.Key).ToList())
         {
             number++;
             foreach (var definition in group.Where(d => d.Order != number))
                 definition.SetOrder(number);
         }
-        await db.SaveChangesAsync();
     }
 
     // Moving a step moves its whole order — a parallel group travels as one block.
@@ -811,27 +884,22 @@ ToastLevel.Error);
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
-        // No unique (WorkflowType, Order) index any more (parallel groups share an order), so
-        // the swap is a single save.
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var affected = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == _selectedType && (x.Order == firstOrder || x.Order == secondOrder)).ToListAsync();
-        foreach (var definition in affected)
+        // The two stages trade their order numbers (in the draft).
+        foreach (var definition in _steps.Where(x => x.Order == firstOrder || x.Order == secondOrder).ToList())
             definition.SetOrder(definition.Order == firstOrder ? secondOrder : firstOrder);
-        await db.SaveChangesAsync();
-        await LoadStepsAsync();
+        await AfterDraftChangeAsync();
     }
 
     /// <summary>
     /// Makes a step run in parallel with the group before it, or — if it is already in a group —
-    /// splits it off into its own step right after that group (spec §12.2).
+    /// splits it off into its own step right after that group (spec §12.2). Done in the draft.
     /// </summary>
     private async Task ToggleParallel(Guid id)
     { if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var all = await db.WorkflowStepDefinitions.Where(x => x.WorkflowType == _selectedType).ToListAsync();
+        var all = _steps;
         var step = all.SingleOrDefault(x => x.Id == id);
         if (step is null)
             return;
@@ -840,7 +908,7 @@ ToastLevel.Error);
         if (group.Count > 1)
         {
             // Split: later orders make room, the step takes the order right after its old group.
-            foreach (var later in all.Where(x => x.Order > step.Order))
+            foreach (var later in all.Where(x => x.Order > step.Order).ToList())
                 later.SetOrder(later.Order + 1);
             step.SetOrder(step.Order + 1);
             step.SetParallelPolicy(ParallelApprovalMode.All, ParallelRejectPolicy.Immediate);
@@ -888,29 +956,59 @@ ToastLevel.Error);
             }
             step.SetOrder(previousOrder.Value);
         }
-        await db.SaveChangesAsync();
-        await NormalizeOrdersAsync(db, _selectedType);
+        NormalizeOrders();
         if (_editingId == id)
             CancelEdit();
-        await LoadStepsAsync();
+        await AfterDraftChangeAsync();
     }
 
-    // Switch a step on or off (not allowed while active requests of the type exist).
+    // Switch a step on or off in the draft (not allowed while active requests of the type exist).
     private async Task ToggleActive(Guid id)
     { if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var existing = await db.WorkflowStepDefinitions.SingleAsync(x => x.Id == id);
+        var existing = _steps.SingleOrDefault(x => x.Id == id);
+        if (existing is null)
+            return;
         if (existing.IsActive)
             existing.Deactivate();
         else
             existing.Activate();
-        await db.SaveChangesAsync();
 
-        AppState.AddToast(existing.IsActive ? "مرحله فعال شد." : "مرحله غیرفعال شد.", ToastLevel.Success);
+        AppState.AddToast("تغییر در پیش‌نویس ثبت شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
+        await AfterDraftChangeAsync();
+    }
+
+    // «ذخیره تغییرات»: checks again that no active request blocks the type, then writes the whole draft in one go
+    // (one transaction: everything is saved or nothing is). A failure keeps the draft so the person can cancel or try again.
+    private async Task SaveDraftAsync()
+    { if (!_canManage || _db is null || _savingDraft) return;
+        if (!await EnsureNoBlockingRequestsAsync())
+            return;
+
+        _savingDraft = true;
+        try
+        {
+            await _db.SaveChangesAsync();
+            AppState.AddToast("تغییرات ذخیره شد.", ToastLevel.Success);
+            await LoadStepsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Saving the workflow steps failed");
+            AppState.AddToast("ذخیره انجام نشد؛ ممکن است مرحله‌ای که حذف کرده‌اید هم‌زمان در یک درخواست استفاده شده باشد. «انصراف» را بزنید و دوباره امتحان کنید.", ToastLevel.Error);
+        }
+        finally { _savingDraft = false; }
+    }
+
+    // «انصراف»: throws the draft away and shows the saved steps again.
+    private async Task CancelDraftAsync()
+    { if (_savingDraft) return;
+        CancelEdit();
+        _confirmDeleteStepId = null;
         await LoadStepsAsync();
+        AppState.AddToast("تغییرات لغو شد.", ToastLevel.Info);
     }
 
     private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
