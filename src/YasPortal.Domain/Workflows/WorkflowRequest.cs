@@ -825,11 +825,15 @@ public sealed class WorkflowRequestStep
             Status = WorkflowStepStatus.Superseded;
     }
 
-    /// <summary>A step that was moot only because the request was rejected waits for its turn again.</summary>
+    /// <summary>
+    /// A step that was moot only because the request was rejected waits for its turn again. It is cleared like any
+    /// waiting step: a step whose old approval was superseded earlier must not show that old approver, time and comment
+    /// while it waits (the old decision stays in the decision log).
+    /// </summary>
     internal void RestoreAfterReopen()
     {
         if (Status == WorkflowStepStatus.Superseded)
-            Status = WorkflowStepStatus.Pending;
+            Reopen();
     }
 
     // Records the decision with who made it and when, and refuses if the step was already decided.
