@@ -240,7 +240,8 @@
     private string _code = string.Empty, _name = string.Empty, _organizationSearch = "", _employeeSearch = "";
     private int
 _organizationPage = 1, _organizationPageSize = 20, _organizationTotal, _organizationAllCount, _activeOrganizationCount;
-    private string? _orgSortBy; private bool _orgSortDesc;
+    private string? _orgSortBy;
+    private bool _orgSortDesc;
     private bool _organizationLoading, _employeeLoading;
     private List<AdminQueryService.EmployeeAssignmentRow> _allEmployees = [];
     private readonly HashSet<string> _collapsedOrgGroups = [];
@@ -252,26 +253,39 @@ _organizationPage = 1, _organizationPageSize = 20, _organizationTotal, _organiza
             .GroupBy(x => string.IsNullOrWhiteSpace(x.OrganizationName) ? "بدون سازمان" : x.OrganizationName!)
             .OrderBy(g => g.Key);
     // On opening: find out whether the person may manage organisations, then load everything.
-    protected override async Task OnInitializedAsync() { _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminOrganizationsManage); await LoadAsync(); }
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminOrganizationsManage);
+        await LoadAsync();
+    }
     // Load the organisations, the employees and the summary numbers.
-    private async Task LoadAsync() { await LoadOrganizationsAsync(); await LoadEmployeesAsync(); await LoadStatsAsync(); }
+    private async Task LoadAsync()
+    {
+        await LoadOrganizationsAsync();
+        await LoadEmployeesAsync();
+        await LoadStatsAsync();
+    }
     // Load one page of organisations for the applied filters and sort order.
     private async Task LoadOrganizationsAsync()
     {
-        _organizationLoading = true; try
+        _organizationLoading = true;
+        try
         {
-            var r = await
-AdminQueries.GetOrganizationsAsync(_organizationPage, _organizationPageSize, _organizationSearch, _orgSortBy, _orgSortDesc, _orgStatus == "" ? null : _orgStatus == "active", _orgEmployees == "" ? null : _orgEmployees, _orgEmployeeId); _organizations =
-r.Items.ToList(); _organizationTotal = r.TotalCount; if (_organizationTotal > 0 && _organizationPage > Math.Max(1,
-(int)Math.Ceiling(_organizationTotal / (double)_organizationPageSize)))
+            var r = await AdminQueries.GetOrganizationsAsync(_organizationPage, _organizationPageSize, _organizationSearch, _orgSortBy, _orgSortDesc, _orgStatus == "" ? null : _orgStatus == "active", _orgEmployees == "" ? null : _orgEmployees, _orgEmployeeId);
+            _organizations = r.Items.ToList();
+            _organizationTotal = r.TotalCount;
+            if (_organizationTotal > 0 && _organizationPage > Math.Max(1, (int)Math.Ceiling(_organizationTotal / (double)_organizationPageSize)))
             {
-                _organizationPage = 1; var
-reset = await
-AdminQueries.GetOrganizationsAsync(_organizationPage, _organizationPageSize, _organizationSearch, _orgSortBy, _orgSortDesc, _orgStatus == "" ? null : _orgStatus == "active", _orgEmployees == "" ? null : _orgEmployees, _orgEmployeeId); _organizations =
-reset.Items.ToList(); _organizationTotal = reset.TotalCount;
+                _organizationPage = 1;
+                var reset = await AdminQueries.GetOrganizationsAsync(_organizationPage, _organizationPageSize, _organizationSearch, _orgSortBy, _orgSortDesc, _orgStatus == "" ? null : _orgStatus == "active", _orgEmployees == "" ? null : _orgEmployees, _orgEmployeeId);
+                _organizations = reset.Items.ToList();
+                _organizationTotal = reset.TotalCount;
             }
         }
-        finally { _organizationLoading = false; }
+        finally
+        {
+            _organizationLoading = false;
+        }
     }
     private bool _orgExporting;
     // Export button: download every organisation the search matched (not only this page) as a file.
@@ -287,19 +301,28 @@ reset.Items.ToList(); _organizationTotal = reset.TotalCount;
                 (page, size) => AdminQueries.GetOrganizationsAsync(page, size, _organizationSearch, _orgSortBy, _orgSortDesc, _orgStatus == "" ? null : _orgStatus == "active", _orgEmployees == "" ? null : _orgEmployees, _orgEmployeeId),
                 x => [x.Code, x.Name, x.IsActive ? "فعال" : "غیرفعال", PersianText.ToPersianDigits(x.EmployeeCount.ToString())]);
         }
-        finally { _orgExporting = false; }
+        finally
+        {
+            _orgExporting = false;
+        }
     }
     // Clicking a column heading sorts by it; clicking again reverses the order.
     private async Task SortOrganizationsByAsync(string column)
     {
-        if (_orgSortBy == column) _orgSortDesc = !_orgSortDesc; else { _orgSortBy = column; _orgSortDesc = false; }
+        if (_orgSortBy == column) _orgSortDesc = !_orgSortDesc;
+        else
+        {
+            _orgSortBy = column;
+            _orgSortDesc = false;
+        }
         _organizationPage = 1;
         await LoadOrganizationsAsync();
     }
     // Load the employees shown in the assignment section, grouped by organisation.
     private async Task LoadEmployeesAsync()
     {
-        _employeeLoading = true; try
+        _employeeLoading = true;
+        try
         {
             _allEmployees = (await AdminQueries.GetAllEmployeesForAssignmentAsync()).ToList();
             if (!_employeeTreeInitialized)
@@ -311,19 +334,30 @@ reset.Items.ToList(); _organizationTotal = reset.TotalCount;
             if (_employeeSearch.Trim().Length > 0)
                 RecomputeOrgAssignVisible();
         }
-        finally { _employeeLoading = false; }
+        finally
+        {
+            _employeeLoading = false;
+        }
     }
     // Load the summary numbers shown at the top of the page (all organisations, not only the ones the filters show).
     private async Task LoadStatsAsync()
     {
-        await using var db = await
-DbFactory.CreateDbContextAsync(); _organizationAllCount = await db.Organizations.CountAsync(); _activeOrganizationCount = await db.Organizations.CountAsync(x => x.IsActive);
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _organizationAllCount = await db.Organizations.CountAsync();
+        _activeOrganizationCount = await db.Organizations.CountAsync(x => x.IsActive);
     }
     private Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     // Collapse or expand one organisation block; the next buttons do it for all blocks at once.
-    private void ToggleOrgGroup(string key) { if (!_collapsedOrgGroups.Add(key)) _collapsedOrgGroups.Remove(key); }
-    private void ExpandAllOrgGroups() { ClearEmployeeSearch(); _collapsedOrgGroups.Clear(); }
+    private void ToggleOrgGroup(string key)
+    {
+        if (!_collapsedOrgGroups.Add(key)) _collapsedOrgGroups.Remove(key);
+    }
+    private void ExpandAllOrgGroups()
+    {
+        ClearEmployeeSearch();
+        _collapsedOrgGroups.Clear();
+    }
     private void CollapseAllOrgGroups()
     {
         ClearEmployeeSearch();
@@ -335,7 +369,12 @@ ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     private void RecomputeOrgAssignVisible()
     {
         var q = _employeeSearch.Trim();
-        if (q.Length == 0) { _orgAssignVisibleIds = null; _orgAssignMatchCount = 0; return; }
+        if (q.Length == 0)
+        {
+            _orgAssignVisibleIds = null;
+            _orgAssignMatchCount = 0;
+            return;
+        }
         var matches = _allEmployees.Where(x => PhoneBookText.ContainsAllWords(string.Join(' ', x.FullName, x.Username, x.Code, x.OrganizationName), q)).ToList();
         _orgAssignMatchCount = matches.Count;
         _orgAssignVisibleIds = matches.Select(x => x.Id).ToHashSet();
@@ -357,80 +396,133 @@ ct) => AdminQueries.SearchOrganizationsAsync(search, true, ct);
     private async Task SearchOrganizationsFilterAsync()
     {
         _organizationSearch = _draftOrganizationSearch.Trim();
-        _orgStatus = _dOrgStatus; _orgEmployees = _dOrgEmployees; _orgEmployeeId = _dOrgEmployeeId;
-        _organizationPage = 1; await LoadOrganizationsAsync();
+        _orgStatus = _dOrgStatus;
+        _orgEmployees = _dOrgEmployees;
+        _orgEmployeeId = _dOrgEmployeeId;
+        _organizationPage = 1;
+        await LoadOrganizationsAsync();
     }
     private async Task ClearOrganizationFilterAsync()
     {
         _organizationSearch = _draftOrganizationSearch = "";
-        _orgStatus = _dOrgStatus = ""; _orgEmployees = _dOrgEmployees = ""; _orgEmployeeId = _dOrgEmployeeId = null;
+        _orgStatus = _dOrgStatus = "";
+        _orgEmployees = _dOrgEmployees = "";
+        _orgEmployeeId = _dOrgEmployeeId = null;
         _orgResetKey++;
-        _organizationPage = 1; await LoadOrganizationsAsync();
+        _organizationPage = 1;
+        await LoadOrganizationsAsync();
     }
     // The employee search box of the assignment section.
-    private void ClearEmployeeSearch() { _employeeSearch = ""; _orgAssignVisibleIds = null; _orgAssignMatchCount = 0; }
-    private async Task OrganizationPageChanged(int page) { _organizationPage = page; await LoadOrganizationsAsync(); }
+    private void ClearEmployeeSearch()
+    {
+        _employeeSearch = "";
+        _orgAssignVisibleIds = null;
+        _orgAssignMatchCount = 0;
+    }
+    private async Task OrganizationPageChanged(int page)
+    {
+        _organizationPage = page;
+        await LoadOrganizationsAsync();
+    }
     private async Task OrganizationPageSizeChanged(int size)
     {
-        _organizationPageSize = size; _organizationPage = 1; await
-LoadOrganizationsAsync();
+        _organizationPageSize = size;
+        _organizationPage = 1;
+        await LoadOrganizationsAsync();
     }
     // Edit button on a row: copy that organisation into the form. Cancel returns the form to 'add a new organisation'.
-    private void BeginEdit(AdminQueryService.OrganizationPageRow x) { if (!_canManage) return; _editingId = x.Id; _code = x.Code; _name = x.Name; }
-    private void CancelEdit() { _editingId = null; _code = string.Empty; _name = string.Empty; }
+    private void BeginEdit(AdminQueryService.OrganizationPageRow x)
+    {
+        if (!_canManage) return;
+        _editingId = x.Id;
+        _code = x.Code;
+        _name = x.Name;
+    }
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _code = string.Empty;
+        _name = string.Empty;
+    }
     // Save button: the code and name are required and must not be used by another organisation; then create or update it.
     private async Task SaveOrganization()
-    { if (!_canManage) return;
-        var code = _code.Trim(); if (string.IsNullOrWhiteSpace(code))
+    {
+        if (!_canManage) return;
+        var code = _code.Trim();
+        if (string.IsNullOrWhiteSpace(code))
         {
-            AppState.AddToast("کد سازمان الزامی است.", ToastLevel.Error); return;
+            AppState.AddToast("کد سازمان الزامی است.", ToastLevel.Error);
+            return;
         }
-        var name = _name.Trim(); if (string.IsNullOrWhiteSpace(name))
+        var name = _name.Trim();
+        if (string.IsNullOrWhiteSpace(name))
         {
-            AppState.AddToast("نام سازمان الزامی است.",
-ToastLevel.Error); return;
+            AppState.AddToast("نام سازمان الزامی است.", ToastLevel.Error);
+            return;
         }
         await using var db = await DbFactory.CreateDbContextAsync();
-        if (await db.Organizations.AnyAsync(x => x.Code == code && x.Id != (_editingId ?? Guid.Empty))) { AppState.AddToast("سازمانی با این کد قبلاً ثبت شده است.", ToastLevel.Error); return; }
-        if (await
-db.Organizations.AnyAsync(x => x.Name == name && x.Id != (_editingId ?? Guid.Empty))) { AppState.AddToast("سازمانی با این نام قبلاً ثبت شده است.", ToastLevel.Error); return; }
+        if (await db.Organizations.AnyAsync(x => x.Code == code && x.Id != (_editingId ?? Guid.Empty)))
+        {
+            AppState.AddToast("سازمانی با این کد قبلاً ثبت شده است.", ToastLevel.Error);
+            return;
+        }
+        if (await db.Organizations.AnyAsync(x => x.Name == name && x.Id != (_editingId ?? Guid.Empty)))
+        {
+            AppState.AddToast("سازمانی با این نام قبلاً ثبت شده است.", ToastLevel.Error);
+            return;
+        }
         if (_editingId is Guid id)
         {
             var existing = await db.Organizations.SingleAsync(x => x.Id == id);
             existing.ChangeCode(code);
-            existing.Rename(name); AppState.AddToast("سازمان ویرایش شد.", ToastLevel.Success);
+            existing.Rename(name);
+            AppState.AddToast("سازمان ویرایش شد.", ToastLevel.Success);
         }
-        else { db.Organizations.Add(new Organization(code, name)); AppState.AddToast("سازمان جدید ایجاد شد.", ToastLevel.Success); }
-        await db.SaveChangesAsync(); CancelEdit(); await LoadAsync();
+        else
+        {
+            db.Organizations.Add(new Organization(code, name));
+            AppState.AddToast("سازمان جدید ایجاد شد.", ToastLevel.Success);
+        }
+        await db.SaveChangesAsync();
+        CancelEdit();
+        await LoadAsync();
     }
     // Switch an organisation on or off. Switching off is refused while it still has employees or positions.
     private async Task ToggleOrganization(Guid id)
-    { if (!_canManage) return;
-        await using var db = await DbFactory.CreateDbContextAsync(); var x = await
-db.Organizations.SingleAsync(x => x.Id == id);
+    {
+        if (!_canManage) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var x = await db.Organizations.SingleAsync(x => x.Id == id);
         // Switching off is refused while employees or positions still belong to the organisation.
         if (x.IsActive && await OrganizationChangeGuard.DeactivationProblemAsync(db, id) is string problem)
         {
-            AppState.AddToast(problem, ToastLevel.Error); return;
+            AppState.AddToast(problem, ToastLevel.Error);
+            return;
         }
         if (x.IsActive) x.Deactivate();
-        else
-            x.Activate(); await db.SaveChangesAsync(); AppState.AddToast(x.IsActive ? "سازمان فعال شد." : "سازمان غیرفعال شد.",
-ToastLevel.Success); await LoadAsync();
+        else x.Activate();
+        await db.SaveChangesAsync();
+        AppState.AddToast(x.IsActive ? "سازمان فعال شد." : "سازمان غیرفعال شد.", ToastLevel.Success);
+        await LoadAsync();
     }
     // Move one employee to another organisation; only an active organisation can be chosen.
     private async Task ChangeEmployeeOrganization(Guid employeeId, Guid? organizationId)
-    { if (!_canManage) return;
-        if (organizationId is not Guid
-oid) return; await using var db = await DbFactory.CreateDbContextAsync(); var organization = await
-db.Organizations.SingleOrDefaultAsync(x => x.Id == oid && x.IsActive); if (organization is null)
+    {
+        if (!_canManage) return;
+        if (organizationId is not Guid oid) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var organization = await db.Organizations.SingleOrDefaultAsync(x => x.Id == oid && x.IsActive);
+        if (organization is null)
         {
-            AppState.AddToast("فقط سازمان فعال قابل انتخاب است.", ToastLevel.Error); return;
+            AppState.AddToast("فقط سازمان فعال قابل انتخاب است.", ToastLevel.Error);
+            return;
         }
-        var employee = await
-db.Employees.SingleAsync(x => x.Id == employeeId); employee.ChangeOrganization(oid); await
-db.SaveChangesAsync(); AppState.AddToast($"سازمان «{organization.Name}» ثبت شد.", ToastLevel.Success); await
-LoadEmployeesAsync(); await LoadOrganizationsAsync();
+        var employee = await db.Employees.SingleAsync(x => x.Id == employeeId);
+        employee.ChangeOrganization(oid);
+        await db.SaveChangesAsync();
+        AppState.AddToast($"سازمان «{organization.Name}» ثبت شد.", ToastLevel.Success);
+        await LoadEmployeesAsync();
+        await LoadOrganizationsAsync();
     }
     // The first letter of a name, shown in the round badge in front of it.
     private static string GetInitial(string value) => string.IsNullOrWhiteSpace(value) ? "ک" : value.Trim()[0].ToString();
