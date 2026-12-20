@@ -192,15 +192,26 @@
             }
         }
         catch (InvalidOperationException) { }
-        finally { _stateLoaded = true; StateHasChanged(); }
+        finally
+        {
+            _stateLoaded = true;
+            StateHasChanged();
+        }
     }
 
-    private async Task ToggleAccountGroup() { _accountExpanded = !_accountExpanded; await PersistGroups(); }
+    private async Task ToggleAccountGroup()
+    {
+        _accountExpanded = !_accountExpanded;
+        await PersistGroups();
+    }
 
     private async Task PersistGroups()
     {
         var value = string.Join('|', new[] { _accountExpanded ? "account" : null }.Where(x => x is not null));
-        try { await JS.InvokeVoidAsync("localStorage.setItem", ExpansionStorageKey, value); }
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", ExpansionStorageKey, value);
+        }
         catch (InvalidOperationException)
         { }
     }

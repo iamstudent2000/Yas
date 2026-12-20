@@ -156,50 +156,101 @@ Enumerable.Range(1, 12).Where(m => MonthNames[m - 1].Contains(_monthSearch.Trim(
     // Helpers that keep the viewed month valid and open, close or switch the pop-up parts.
     private void SetDisplayDate(DateTime date)
     {
-        _displayYear = _calendar.GetYear(date); _displayMonth =
-_calendar.GetMonth(date);
+        _displayYear = _calendar.GetYear(date);
+        _displayMonth = _calendar.GetMonth(date);
     }
     private void EnsureDisplayDate()
     {
         if (_displayYear < 1 || _displayMonth < 1 || _displayMonth > 12)
             SetDisplayDate(_selected ?? DateTime.Now);
     }
-    private void Toggle() { EnsureDisplayDate(); _open = !_open; if (!_open) ClosePickers(); }
-    private void Close() { _open = false; ClosePickers(); }
-    private void ClosePickers() { _yearPickerOpen = false; _monthPickerOpen = false; _yearSearch = _monthSearch = ""; }
-    private void ToggleYearPicker() { _yearPickerOpen = !_yearPickerOpen; _monthPickerOpen = false; _yearSearch = ""; }
-    private void ToggleMonthPicker() { _monthPickerOpen = !_monthPickerOpen; _yearPickerOpen = false; _monthSearch = ""; }
+    private void Toggle()
+    {
+        EnsureDisplayDate();
+        _open = !_open;
+        if (!_open) ClosePickers();
+    }
+    private void Close()
+    {
+        _open = false;
+        ClosePickers();
+    }
+    private void ClosePickers()
+    {
+        _yearPickerOpen = false;
+        _monthPickerOpen = false;
+        _yearSearch = _monthSearch = "";
+    }
+    private void ToggleYearPicker()
+    {
+        _yearPickerOpen = !_yearPickerOpen;
+        _monthPickerOpen = false;
+        _yearSearch = "";
+    }
+    private void ToggleMonthPicker()
+    {
+        _monthPickerOpen = !_monthPickerOpen;
+        _yearPickerOpen = false;
+        _monthSearch = "";
+    }
     private void SearchYear(ChangeEventArgs e) => _yearSearch = e.Value?.ToString() ?? "";
     private void SearchMonth(ChangeEventArgs e) => _monthSearch = e.Value?.ToString() ?? "";
-    private void SelectYear(int year) { _displayYear = year; _yearPickerOpen = false; _yearSearch = ""; }
-    private void SelectMonth(int month) { _displayMonth = month; _monthPickerOpen = false; _monthSearch = ""; }
+    private void SelectYear(int year)
+    {
+        _displayYear = year;
+        _yearPickerOpen = false;
+        _yearSearch = "";
+    }
+    private void SelectMonth(int month)
+    {
+        _displayMonth = month;
+        _monthPickerOpen = false;
+        _monthSearch = "";
+    }
     // Month navigation; moving past the end of a year changes the year.
     private void PreviousMonth()
     {
-        EnsureDisplayDate(); if (_displayMonth == 1)
+        EnsureDisplayDate();
+        if (_displayMonth == 1)
         {
             if (_displayYear > 1)
             {
-                _displayMonth =
-12; _displayYear--;
+                _displayMonth = 12;
+                _displayYear--;
             }
         }
         else _displayMonth--;
     }
     private void NextMonth()
     {
-        EnsureDisplayDate(); if (_displayMonth == 12) { _displayMonth = 1; _displayYear++; }
+        EnsureDisplayDate();
+        if (_displayMonth == 12)
+        {
+            _displayMonth = 1;
+            _displayYear++;
+        }
         else
             _displayMonth++;
     }
-    private void GoToday() { SetDisplayDate(DateTime.Now); ClosePickers(); }
+    private void GoToday()
+    {
+        SetDisplayDate(DateTime.Now);
+        ClosePickers();
+    }
     // Pick a day: store it, close the pop-up and tell the page. Clear works the same way with no date.
     private async Task Select(int day)
     {
-        EnsureDisplayDate(); _selected = _calendar.ToDateTime(_displayYear, _displayMonth,
-day, 0, 0, 0, 0); Close(); await ValueChanged.InvokeAsync(_selected);
+        EnsureDisplayDate();
+        _selected = _calendar.ToDateTime(_displayYear, _displayMonth, day, 0, 0, 0, 0);
+        Close();
+        await ValueChanged.InvokeAsync(_selected);
     }
-    private async Task Clear() { _selected = null; Close(); await ValueChanged.InvokeAsync(null); }
+    private async Task Clear()
+    {
+        _selected = null;
+        Close();
+        await ValueChanged.InvokeAsync(null);
+    }
     // Digit and date text helpers: show Persian digits, and read them back as ordinary digits for searching.
     private string ToPersianDate(DateTime date) =>
 PersianText.ToPersianDigits($"{_calendar.GetYear(date):0000}/{_calendar.GetMonth(date):00}/{_calendar.GetDayOfMonth(date):00}");
@@ -217,7 +268,9 @@ PersianText.ToPersianDigits($"{_calendar.GetYear(date):0000}/{_calendar.GetMonth
         for (var i = 0; i < offset; i++) yield return new DayCell(0, false, false);
 
         var today = DateTime.Now;
-        var ty = _calendar.GetYear(today); var tm = _calendar.GetMonth(today); var td = _calendar.GetDayOfMonth(today);
+        var ty = _calendar.GetYear(today);
+        var tm = _calendar.GetMonth(today);
+        var td = _calendar.GetDayOfMonth(today);
         for (var d = 1; d <= days; d++)
         {
             var date = _calendar.ToDateTime(_displayYear, _displayMonth, d, 0, 0, 0, 0);
@@ -229,8 +282,7 @@ _displayMonth && td == d);
     private sealed record DayCell(int Day, bool IsSelected, bool IsToday);
 }
 
-<style>
-    .pdp {
+<style> .pdp {
         position: relative;
         width: 100%;
         font-family: inherit
@@ -398,8 +450,7 @@ _displayMonth && td == d);
         color: var(--text,#334155)
     }
 
-    .pdp-option:hover,
-    .pdp-option.active {
+    .pdp-option:hover, .pdp-option.active {
         background: var(--accent-soft,#eff6ff);
         color: var(--accent,#2563eb)
     }
@@ -411,8 +462,7 @@ _displayMonth && td == d);
         font-size: 12px
     }
 
-    .pdp-weekdays,
-    .pdp-grid {
+    .pdp-weekdays, .pdp-grid {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
         gap: 4px;
@@ -430,8 +480,7 @@ _displayMonth && td == d);
         padding: 5px 0
     }
 
-    .pdp-day,
-    .pdp-empty {
+    .pdp-day, .pdp-empty {
         height: 34px
     }
 
@@ -466,8 +515,7 @@ _displayMonth && td == d);
         border-top: 1px solid var(--border,#f1f5f9)
     }
 
-    .pdp-today,
-    .pdp-clear {
+    .pdp-today, .pdp-clear {
         border: 0;
         background: transparent;
         cursor: pointer;

@@ -32,14 +32,16 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // Lookup list of employees (admins included) matching a typed name, username or code; at most 30 results.
     public async Task<IReadOnlyList<LookupItem>> SearchEmployeesAsync(string? search, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Employees.AsNoTracking().Where(x => q == "" || (x.FullName.Contains(q) || x.FullName.Contains(q2)) || (x.Username.Contains(q) || x.Username.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2))).OrderBy(x => x.FullName).Take(30).Select(x => new LookupItem(x.Id, x.Code + " — " + x.FullName + " — " + x.Username + (x.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
     }
     /// <summary>Active employees (administrators included), for choosing who to send a notification to.</summary>
     public async Task<IReadOnlyList<LookupItem>> SearchActiveEmployeesAsync(string? search, Guid? excludeId, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Employees.AsNoTracking().Where(x => x.IsActive && (excludeId == null || x.Id != excludeId) && (q == "" || (x.FullName.Contains(q) || x.FullName.Contains(q2)) || (x.Username.Contains(q) || x.Username.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2))))
             .OrderBy(x => x.FullName).Take(30).Select(x => new LookupItem(x.Id, x.Code + " — " + x.FullName + " — " + x.Username + (x.IsAdmin ? " (مدیر سامانه)" : " (کارمند)"))).ToListAsync(ct);
@@ -48,7 +50,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     /// <summary>Active employees for a tick-box list, one page at a time: optional text and organization filters.</summary>
     public async Task<(IReadOnlyList<LookupItem> Items, int Total)> BrowseActiveEmployeesAsync(string? search, Guid? organizationId, Guid? excludeId, int skip, int take, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Employees.AsNoTracking().Where(x => x.IsActive && (excludeId == null || x.Id != excludeId) && (organizationId == null || x.OrganizationId == organizationId)
             && (q == "" || (x.FullName.Contains(q) || x.FullName.Contains(q2)) || (x.Username.Contains(q) || x.Username.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2))));
@@ -60,14 +63,16 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // Lookup list of active, non-admin employees only: the people who can be given a position.
     public async Task<IReadOnlyList<LookupItem>> SearchAssignableEmployeesAsync(string? search, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Employees.AsNoTracking().Where(x => x.IsActive && !x.IsAdmin && (q == "" || (x.FullName.Contains(q) || x.FullName.Contains(q2)) || (x.Username.Contains(q) || x.Username.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2)))).OrderBy(x => x.FullName).Take(30).Select(x => new LookupItem(x.Id, x.Code + " — " + x.FullName + " — " + x.Username)).ToListAsync(ct);
     }
     // Lookup list of organizations (departments); by default only active ones are offered.
     public async Task<IReadOnlyList<LookupItem>> SearchOrganizationsAsync(string? search, bool activeOnly = true, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Organizations.AsNoTracking().Where(x => (!activeOnly || x.IsActive) && (q == "" || (x.Name.Contains(q) || x.Name.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2)))).OrderBy(x => x.Name).Take(30).Select(x => new LookupItem(x.Id, x.Code + " — " + x.Name)).ToListAsync(ct);
     }
@@ -81,7 +86,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     /// <summary>Active, non-admin employees who hold at least one active position — the people a request can be submitted for.</summary>
     public async Task<IReadOnlyList<LookupItem>> SearchRequestersAsync(string? search, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Employees.AsNoTracking()
             .Where(x => x.IsActive && !x.IsAdmin && db.EmployeePositions.Any(ep => ep.EmployeeId == x.Id && ep.EndedAt == null)
@@ -107,7 +113,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // and can offer only active positions. A position is "held" while its assignment row has no end date.
     public async Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string? search, Guid? employeeId = null, Guid? excludeId = null, CancellationToken ct = default, bool activeOnly = false)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Positions.AsNoTracking();
         if (employeeId is Guid eid)
@@ -121,7 +128,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     /// <summary>Positions labelled "code — position name — current holder" (or "خالی" when vacant); searches all three.</summary>
     public async Task<IReadOnlyList<LookupItem>> SearchPositionsWithHoldersAsync(string? search, Guid? excludeId = null, CancellationToken ct = default, bool activeOnly = false)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = db.Positions.AsNoTracking()
             .Where(x => excludeId == null || x.Id != excludeId)
@@ -141,7 +149,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // Lookup list of positions that are active and currently have nobody holding them (only one occupant per position).
     public async Task<IReadOnlyList<LookupItem>> SearchAvailablePositionsAsync(string? search, Guid? excludePositionId = null, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Positions.AsNoTracking().Where(p => p.IsActive && !db.EmployeePositions.Any(ep => ep.PositionId == p.Id && ep.EndedAt == null));
         if (excludePositionId is Guid exclude)
@@ -151,14 +160,16 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // Lookup list of permissions (the individual things a person is allowed to do), by name or code.
     public async Task<IReadOnlyList<LookupItem>> SearchPermissionsAsync(string? search, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Permissions.AsNoTracking().Where(x => q == "" || (x.Name.Contains(q) || x.Name.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2))).OrderBy(x => x.Name).Take(30).Select(x => new LookupItem(x.Id, x.Code + " — " + x.Name)).ToListAsync(ct);
     }
     // Lookup list of permission groups (named bundles of permissions), by name, code or description.
     public async Task<IReadOnlyList<LookupItem>> SearchPermissionGroupsAsync(string? search, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.PermissionGroups.AsNoTracking().Where(x => q == "" || (x.Name.Contains(q) || x.Name.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2)) || (x.Description != null && (x.Description.Contains(q) || x.Description.Contains(q2)))).OrderBy(x => x.Name).Take(30).Select(x => new LookupItem(x.Id, x.Code + " — " + x.Name)).ToListAsync(ct);
     }
@@ -201,7 +212,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // Used means given to someone directly or included in at least one group.
     public async Task<IReadOnlyList<PermissionPageRow>> GetAllPermissionsAsync(string? search = null, string? usage = null, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Permissions.AsNoTracking().Where(x => q == "" || (x.Name.Contains(q) || x.Name.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2))).Select(x => new { x.Id, x.Code, x.Name, DirectAssignmentCount = db.UserPositionPermissions.Count(up => up.PermissionId == x.Id) + db.EmployeePermissions.Count(ep => ep.PermissionId == x.Id), GroupMembershipCount = db.PermissionGroupPermissions.Count(gp => gp.PermissionId == x.Id) });
         if (usage == "used") query = query.Where(x => x.DirectAssignmentCount + x.GroupMembershipCount > 0);
@@ -212,7 +224,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     // Full (unpaged) list of permission groups with how many permissions each contains and how many times it is assigned.
     public async Task<IReadOnlyList<PermissionGroupPageRow>> GetAllPermissionGroupsAsync(string? search = null, CancellationToken ct = default)
     {
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.PermissionGroups.AsNoTracking().Where(x => q == "" || (x.Name.Contains(q) || x.Name.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2)) || (x.Description != null && (x.Description.Contains(q) || x.Description.Contains(q2)))).OrderBy(x => x.Name).ThenBy(x => x.Id).Select(x => new { x.Id, x.Code, x.Name, x.Description, PermissionCount = db.PermissionGroupPermissions.Count(g => g.GroupId == x.Id), AssignmentCount = db.UserPositionPermissionGroups.Count(a => a.GroupId == x.Id) + db.EmployeePermissionGroups.Count(a => a.GroupId == x.Id) }).ToListAsync(ct);
         return rows.Select(x => new PermissionGroupPageRow(x.Id, x.Code, x.Name, x.Description, x.PermissionCount, x.AssignmentCount)).ToList();
@@ -237,7 +250,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     {
         page = Page(page);
         pageSize = Size(pageSize);
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Employees.AsNoTracking().Where(x => q == "" || (x.FullName.Contains(q) || x.FullName.Contains(q2)) || (x.Username.Contains(q) || x.Username.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2)));
         // List filters (spec §25.2): status, department (organization) and the position currently held.
@@ -275,7 +289,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     {
         page = Page(page);
         pageSize = Size(pageSize);
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Organizations.AsNoTracking().Where(x => q == "" || (x.Name.Contains(q) || x.Name.Contains(q2)) || (x.Code.Contains(q) || x.Code.Contains(q2)));
         if (active is bool isActive)
@@ -307,7 +322,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     {
         page = Page(page);
         pageSize = Size(pageSize);
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.Permissions.AsNoTracking().Select(x => new { x.Id, x.Code, x.Name, DirectAssignmentCount = db.UserPositionPermissions.Count(up => up.PermissionId == x.Id) + db.EmployeePermissions.Count(ep => ep.PermissionId == x.Id), GroupMembershipCount = db.PermissionGroupPermissions.Count(gp => gp.PermissionId == x.Id) });
         if (q != "")
@@ -326,7 +342,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
     {
         page = Page(page);
         pageSize = Size(pageSize);
-        var q = PhoneBookText.ForDatabase(search).Trim(); var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var q = PhoneBookText.ForDatabase(search).Trim();
+        var q2 = PhoneBookText.ForDatabasePersian(search).Trim();
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = db.PermissionGroups.AsNoTracking().Select(x => new { x.Id, x.Code, x.Name, x.Description, PermissionCount = db.PermissionGroupPermissions.Count(g => g.GroupId == x.Id), AssignmentCount = db.UserPositionPermissionGroups.Count(a => a.GroupId == x.Id) + db.EmployeePermissionGroups.Count(a => a.GroupId == x.Id) });
         if (q != "")
@@ -337,7 +354,8 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
         return new(items, total, page, pageSize);
     }
     // Small helpers: keep the page number at 1 or more, keep the page size between 5 and 100, and trim search text.
-    private static int Page(int page) => Math.Max(1, page); private static int Size(int size) => Math.Clamp(size, 5, 100);
+    private static int Page(int page) => Math.Max(1, page);
+    private static int Size(int size) => Math.Clamp(size, 5, 100);
     public sealed record ActivePositionRow(Guid Id, string Name);
     public sealed record EmployeePageRow(Guid Id, string Code, string Username, string FullName, string? OrganizationName, bool IsActive, bool IsAdmin, IReadOnlyList<ActivePositionRow>? ActivePositions = null);
     public sealed record EmployeeAssignmentRow(Guid Id, string Code, string Username, string FullName, Guid OrganizationId, string? OrganizationName, bool IsActive);

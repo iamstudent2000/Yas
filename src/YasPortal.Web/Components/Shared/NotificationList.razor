@@ -126,7 +126,10 @@
         {
             while (await _timer!.WaitForNextTickAsync(ct))
             {
-                try { await InvokeAsync(async () => { if (!_loading && !_exporting) { await LoadAsync(quiet: true); StateHasChanged(); } }); }
+                try
+                {
+                    await InvokeAsync(async () => { if (!_loading && !_exporting) { await LoadAsync(quiet: true); StateHasChanged(); } });
+                }
                 catch (Exception) when (!ct.IsCancellationRequested) { /* best effort: try again on the next tick */ }
             }
         }
@@ -170,7 +173,10 @@
             }
             _unread = await NotificationSvc.CountUnreadAsync(employeeId);
         }
-        finally { if (!quiet) _loading = false; }
+        finally
+        {
+            if (!quiet) _loading = false;
+        }
     }
 
     // Draft filter values being edited in the boxes, and a counter that clears the boxes after "clear".
@@ -205,7 +211,10 @@
                     [ReportExportService.Time(x.CreatedAtUtc), NotificationDisplay.KindLabel(x.Kind), x.SenderName ?? "سامانه", x.Message,
                      x.Kind == NotificationKind.Manual ? "" : x.RequestType, x.IsRead ? "خوانده شد" : "خوانده‌نشده", ReportExportService.Time(x.ReadAtUtc)]).ToList()));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Search button: copy the draft filters into the applied ones, go back to page 1 and reload.

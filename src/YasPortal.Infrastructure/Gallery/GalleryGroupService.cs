@@ -50,7 +50,10 @@ public sealed class GalleryGroupService(IDbContextFactory<ApplicationDbContext> 
             if (group is null) return GuideGroupResult.Fail("گروه پیدا نشد.");
             group.Update(clean, sortOrder);
         }
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateException)
         {
             // Two people saved the same new name at the same moment: the database's unique index stopped the second one.
@@ -65,7 +68,8 @@ public sealed class GalleryGroupService(IDbContextFactory<ApplicationDbContext> 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var group = await db.GalleryGroups.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (group is null) return GuideGroupResult.Fail("گروه پیدا نشد.");
-        if (active) group.Activate(); else group.Deactivate();
+        if (active) group.Activate();
+        else group.Deactivate();
         await db.SaveChangesAsync(ct);
         return GuideGroupResult.Success;
     }

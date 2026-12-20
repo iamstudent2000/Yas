@@ -232,8 +232,14 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         order.ReplaceLines(note, lines, acceptSalaryDeduction ? employeeId : null);
         request.Resubmit(JsonSerializer.Serialize(fields), resolved.Steps.Select(s => s.ToDomain()).ToList());
         await notifications.StageAsync(db, request, WorkflowNotificationEvent.Resubmitted, ct);
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return new(false, "وضعیت سفارش هم‌زمان تغییر کرد؛ صفحه را دوباره باز کنید."); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new(false, "وضعیت سفارش هم‌زمان تغییر کرد؛ صفحه را دوباره باز کنید.");
+        }
         return new(true, null, order.Id);
     }
 
@@ -295,7 +301,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (createdToUtcExclusive is DateTime to) q = q.Where(o => o.CreatedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            var s = PhoneBookText.ForDatabase(search).Trim();
+            var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
             q = q.Where(o => o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         q = ApplyStatus(db, q, status);
@@ -324,7 +331,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (createdToUtcExclusive is DateTime to) q = q.Where(o => o.CreatedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            var s = PhoneBookText.ForDatabase(search).Trim();
+            var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
             q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && (e.FullName.Contains(s) || e.FullName.Contains(s2))) || o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         q = ApplyStatus(db, q, status);
@@ -343,7 +351,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (createdToUtcExclusive is DateTime to) q = q.Where(o => o.CreatedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            var s = PhoneBookText.ForDatabase(search).Trim();
+            var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
             q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && (e.FullName.Contains(s) || e.FullName.Contains(s2))) || o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         return await PageAsync(db, q, page, pageSize, ct, oldestFirst: true, sort: sort, descending: descending);
@@ -358,7 +367,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (issuedToUtcExclusive is DateTime to) q = q.Where(o => o.IssuedAtUtc < to);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = PhoneBookText.ForDatabase(search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
+            var s = PhoneBookText.ForDatabase(search).Trim();
+            var s2 = PhoneBookText.ForDatabasePersian(search).Trim();
             q = q.Where(o => db.Employees.Any(e => e.Id == o.EmployeeId && (e.FullName.Contains(s) || e.FullName.Contains(s2))) || o.Lines.Any(l => (l.ItemName.Contains(s) || l.ItemName.Contains(s2)) || (l.ItemCode.Contains(s) || l.ItemCode.Contains(s2))));
         }
         return await PageAsync(db, q, page, pageSize, ct, byIssueDate: true, sort: sort, descending: descending);
@@ -425,8 +435,14 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         // oldest first, so when stock runs short the people who asked first are served first
         foreach (var id in orderIds.Distinct())
         {
-            try { results.Add((id, await IssueAsync(id, byEmployeeId, note, ct))); }
-            catch (Exception) { results.Add((id, StoreResult.Fail("تحویل این سفارش انجام نشد."))); }
+            try
+            {
+                results.Add((id, await IssueAsync(id, byEmployeeId, note, ct)));
+            }
+            catch (Exception)
+            {
+                results.Add((id, StoreResult.Fail("تحویل این سفارش انجام نشد.")));
+            }
         }
         return results;
     }
@@ -485,8 +501,14 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
             db.StoreStockMovements.Add(new StoreStockMovement(line.ItemId, StockMovementKind.Issue, line.Quantity, reference, null, byEmployeeId, order.Id));
         db.Notifications.Add(new Notification(order.EmployeeId, NotificationKind.StoreOrderIssued, order.RequestId, WorkflowFieldCatalog.GetDisplayName(WorkflowTypeCode.StoreOrder),
             $"کالاهای سفارش {order.Id.ToString("N")[..8].ToUpperInvariant()} تحویل داده شد.", $"/store/orders/{order.Id}"));
-        try { order.MarkIssued(byEmployeeId, note); }
-        catch (ArgumentException) { return StoreResult.Fail($"توضیحات حداکثر {StoreOrder.NoteMax} نویسه باشد."); }
+        try
+        {
+            order.MarkIssued(byEmployeeId, note);
+        }
+        catch (ArgumentException)
+        {
+            return StoreResult.Fail($"توضیحات حداکثر {StoreOrder.NoteMax} نویسه باشد.");
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return StoreResult.Success;

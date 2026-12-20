@@ -70,7 +70,10 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         if (StoreOrderService.ChangedAmountMessage(total, shownTotal) is string changed) return StoreResult.Fail(changed);
         if (StorePricing.NeedsDeductionConsent(total) && !acceptSalaryDeduction) return StoreResult.Fail(StoreOrderService.DeductionRequiredMessage(total));
         db.StoreLotteryEntries.Add(new StoreLotteryEntry(itemId, employeeId, positionId, quantity, item.Price, acceptSalaryDeduction));
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateException) { return StoreResult.Fail(AlreadyApplied); } // the filtered unique index caught a double click
         return StoreResult.Success;
     }
@@ -83,8 +86,14 @@ public sealed class StoreLotteryService(IDbContextFactory<ApplicationDbContext> 
         if (entry is null) return StoreResult.Fail("ثبت‌نام پیدا نشد.");
         if (entry.Status != LotteryEntryStatus.Applied) return StoreResult.Fail("قرعه‌کشی انجام شده و دیگر نمی‌توانید انصراف دهید.");
         entry.Withdraw();
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return StoreResult.Fail("وضعیت ثبت‌نام تغییر کرد؛ صفحه را دوباره باز کنید."); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return StoreResult.Fail("وضعیت ثبت‌نام تغییر کرد؛ صفحه را دوباره باز کنید.");
+        }
         return StoreResult.Success;
     }
 

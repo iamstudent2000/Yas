@@ -35,7 +35,11 @@ public sealed class StoreOrder
         PositionId = positionId;
         Note = note;
         CreatedAtUtc = DateTime.UtcNow;
-        foreach (var line in list) { line.Attach(Id); Lines.Add(line); }
+        foreach (var line in list)
+        {
+            line.Attach(Id);
+            Lines.Add(line);
+        }
         RecordDeductionConsent(deductionAcceptedBy, deductionAcceptedAtUtc);
     }
 
@@ -106,8 +110,15 @@ public sealed class StoreOrder
         if (list.Select(x => x.ItemId).Distinct().Count() != list.Count) throw new ArgumentException("An item can appear once.", nameof(lines));
         var oldLines = Lines.ToList();
         Lines.Clear();
-        foreach (var line in list) { line.Attach(Id); Lines.Add(line); }
-        try { RecordDeductionConsent(deductionAcceptedBy, deductionAcceptedAtUtc); }
+        foreach (var line in list)
+        {
+            line.Attach(Id);
+            Lines.Add(line);
+        }
+        try
+        {
+            RecordDeductionConsent(deductionAcceptedBy, deductionAcceptedAtUtc);
+        }
         catch (ArgumentException)
         {
             // refused: put the old items back so a failed change leaves the order exactly as it was

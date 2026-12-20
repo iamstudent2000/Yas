@@ -216,7 +216,8 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
             return ([], 0);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var query = Recipients(db, audience, senderId, applyExclusions: false);
-        var text = PhoneBookText.ForDatabase(search).Trim(); var text2 = PhoneBookText.ForDatabasePersian(search).Trim();
+        var text = PhoneBookText.ForDatabase(search).Trim();
+        var text2 = PhoneBookText.ForDatabasePersian(search).Trim();
         if (text.Length > 0)
             query = query.Where(e => (e.FullName.Contains(text) || e.FullName.Contains(text2)) || (e.Username.Contains(text) || e.Username.Contains(text2)) || (e.Code.Contains(text) || e.Code.Contains(text2)));
         var total = await query.CountAsync(ct);
@@ -514,11 +515,20 @@ public sealed class NotificationService(IDbContextFactory<ApplicationDbContext> 
         else if (filter.ReadState == "unread") query = query.Where(x => !x.IsRead);
         if (filter.RemovedState == "active") query = query.Where(x => x.RemovedAtUtc == null);
         else if (filter.RemovedState == "removed") query = query.Where(x => x.RemovedAtUtc != null);
-        if (filter.From is DateTime from) { var start = LocalDayStartUtc(from); query = query.Where(x => x.CreatedAtUtc >= start); }
-        if (filter.To is DateTime to) { var end = LocalDayStartUtc(to.AddDays(1)); query = query.Where(x => x.CreatedAtUtc < end); }
+        if (filter.From is DateTime from)
+        {
+            var start = LocalDayStartUtc(from);
+            query = query.Where(x => x.CreatedAtUtc >= start);
+        }
+        if (filter.To is DateTime to)
+        {
+            var end = LocalDayStartUtc(to.AddDays(1));
+            query = query.Where(x => x.CreatedAtUtc < end);
+        }
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var text = PhoneBookText.ForDatabase(filter.Search).Trim(); var text2 = PhoneBookText.ForDatabasePersian(filter.Search).Trim();
+            var text = PhoneBookText.ForDatabase(filter.Search).Trim();
+            var text2 = PhoneBookText.ForDatabasePersian(filter.Search).Trim();
             query = query.Where(x => (x.Message.Contains(text) || x.Message.Contains(text2)) || (x.RequestType.Contains(text) || x.RequestType.Contains(text2)));
         }
         return query;

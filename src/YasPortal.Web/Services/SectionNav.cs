@@ -151,7 +151,11 @@ public static class SectionNav
                 var all = true;
                 foreach (var policy in alternative)
                     if (!await Passes(policy)) { all = false; break; }
-                if (all) { visible.Add(tab); break; }
+                if (all)
+                {
+                    visible.Add(tab);
+                    break;
+                }
             }
         }
         return visible;

@@ -346,11 +346,16 @@ public sealed class WorkflowService(IDbContextFactory<ApplicationDbContext> dbFa
         {
             switch (action)
             {
-                case WorkflowAction.Approve: request.Approve(currentStep.Id, employeeId, comment, acting.Authority, partValues); break;
-                case WorkflowAction.Reject: request.Reject(currentStep.Id, employeeId, comment, acting.Authority); break;
-                case WorkflowAction.ReturnToRequester: request.ReturnToRequester(currentStep.Id, employeeId, comment, acting.Authority); break;
-                case WorkflowAction.ReturnToPreviousStep: request.ReturnToPreviousStep(currentStep.Id, employeeId, comment, acting.Authority); break;
-                case WorkflowAction.ReturnToSpecificStep: request.ReturnToSpecificStep(currentStep.Id, employeeId, returnTargetOrder, comment, acting.Authority); break;
+                case WorkflowAction.Approve: request.Approve(currentStep.Id, employeeId, comment, acting.Authority, partValues);
+                break;
+                case WorkflowAction.Reject: request.Reject(currentStep.Id, employeeId, comment, acting.Authority);
+                break;
+                case WorkflowAction.ReturnToRequester: request.ReturnToRequester(currentStep.Id, employeeId, comment, acting.Authority);
+                break;
+                case WorkflowAction.ReturnToPreviousStep: request.ReturnToPreviousStep(currentStep.Id, employeeId, comment, acting.Authority);
+                break;
+                case WorkflowAction.ReturnToSpecificStep: request.ReturnToSpecificStep(currentStep.Id, employeeId, returnTargetOrder, comment, acting.Authority);
+                break;
             }
         }
         catch (InvalidOperationException)

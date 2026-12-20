@@ -78,12 +78,11 @@ Math.Min(TotalPages, 5));
     // The person picked a new page size: pass it on to the page if it is one of the allowed sizes.
     private Task OnPageSizeChangedAsync(ChangeEventArgs args)
     {
-        if (int.TryParse(args.Value?.ToString(), out var
-size) && PageSizes.Contains(size)) return PageSizeChanged.InvokeAsync(size); return Task.CompletedTask;
+        if (int.TryParse(args.Value?.ToString(), out var size) && PageSizes.Contains(size)) return PageSizeChanged.InvokeAsync(size);
+        return Task.CompletedTask;
     }
 }
-<style>
-    .server-pagination {
+<style> .server-pagination {
         display: flex;
         align-items: center;
         justify-content: space-between;
