@@ -253,6 +253,8 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (StorePricing.NeedsDeductionConsent(total) && !acceptSalaryDeduction) return new(false, DeductionRequiredMessage(total));
 
         // a double click (or a second tab) must not send the same order twice: refuse an identical order sent in the last two minutes
+        // The check and the save below run in one serializable transaction, so two clicks at the same moment cannot both pass the check.
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var since = DateTime.UtcNow.AddMinutes(-2);
         var recent = await db.StoreOrders.AsNoTracking().Include(o => o.Lines).Where(o => o.EmployeeId == employeeId && o.CreatedAtUtc >= since).ToListAsync(ct);
         var signature = string.Join("|", lines.OrderBy(l => l.ItemId).Select(l => $"{l.ItemId}:{l.Quantity}"));
@@ -275,6 +277,7 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         db.StoreOrders.Add(order);
         await notifications.StageAsync(db, request, WorkflowNotificationEvent.Submitted, ct);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(true, null, order.Id);
     }
 
