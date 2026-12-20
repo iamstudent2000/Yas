@@ -199,7 +199,8 @@
     private int _totalCount;
     private bool _loading;
     private bool _hasSearched;
-    private string _sortBy = "time"; private bool _sortDesc = true;
+    private string _sortBy = "time";
+    private bool _sortDesc = true;
     private CancellationTokenSource? _loadCts;
     // State of the page: archiving settings, the filter being typed, the applied filter, the rows of the current page and the open event.
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
@@ -265,7 +266,10 @@
         {
             AppState.AddToast("ذخیره روش بایگانی انجام نشد.", ToastLevel.Error);
         }
-        finally { _savingSetting = false; }
+        finally
+        {
+            _savingSetting = false;
+        }
     }
     // The date chosen for a manual archive; any earlier preview is cleared.
     private void ArchiveCutoffChanged(DateTime? value)
@@ -277,7 +281,11 @@
     private async Task PreviewArchiveAsync()
     {
         if (_archiveCutoff is not DateTime day || _archiving) return;
-        if (!await Permissions.HasPermissionAsync(Perm.AdminAuditLogManage)) { AppState.AddToast("اجازه بایگانی رویدادها را ندارید.", ToastLevel.Error); return; }
+        if (!await Permissions.HasPermissionAsync(Perm.AdminAuditLogManage))
+        {
+            AppState.AddToast("اجازه بایگانی رویدادها را ندارید.", ToastLevel.Error);
+            return;
+        }
         _archiveCount = await Archiver.CountOlderThanAsync(LocalDayStartUtc(day));
     }
     // Archive every event older than the chosen date (not allowed for a date in the future). The archiving itself is written
@@ -285,8 +293,16 @@
     private async Task ArchiveAsync()
     {
         if (_archiveCutoff is not DateTime day || _archiving) return;
-        if (!await Permissions.HasPermissionAsync(Perm.AdminAuditLogManage)) { AppState.AddToast("اجازه بایگانی رویدادها را ندارید.", ToastLevel.Error); return; }
-        if (day.Date > DateTime.Today) { AppState.AddToast("تاریخ بایگانی نباید در آینده باشد.", ToastLevel.Error); return; }
+        if (!await Permissions.HasPermissionAsync(Perm.AdminAuditLogManage))
+        {
+            AppState.AddToast("اجازه بایگانی رویدادها را ندارید.", ToastLevel.Error);
+            return;
+        }
+        if (day.Date > DateTime.Today)
+        {
+            AppState.AddToast("تاریخ بایگانی نباید در آینده باشد.", ToastLevel.Error);
+            return;
+        }
         _archiving = true;
         try
         {
@@ -301,36 +317,89 @@
         {
             AppState.AddToast("بایگانی رویدادها انجام نشد.", ToastLevel.Error);
         }
-        finally { _archiving = false; }
+        finally
+        {
+            _archiving = false;
+        }
     }
     // A search that is still running can be cancelled.
     private void CancelLoad() => _loadCts?.Cancel();
     // Search button: apply the typed filters, go back to page 1 and load.
-    private async Task SearchAsync(){if(_loading)return;_applied=new AuditFilter(_employeeId,_positionId,_entityType,_entityId,_action,_fromDate,_toDate,_source);await LoadPageAsync(1);}
+    private async Task SearchAsync()
+    {
+        if(_loading)return;
+        _applied=new AuditFilter(_employeeId,_positionId,_entityType,_entityId,_action,_fromDate,_toDate,_source);
+        await LoadPageAsync(1);
+    }
     // Load one page of events for the applied filters and sort order.
     private async Task LoadPageAsync(int page)
     {
-        _loadCts?.Cancel();_loadCts?.Dispose();_loadCts=new CancellationTokenSource();var cts=_loadCts;var token=cts.Token;_loading=true;_hasSearched=true;_page=page;await InvokeAsync(StateHasChanged);
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts=new CancellationTokenSource();
+        var cts=_loadCts;
+        var token=cts.Token;
+        _loading=true;
+        _hasSearched=true;
+        _page=page;
+        await InvokeAsync(StateHasChanged);
         try
         {
-            await using var db=await DbFactory.CreateDbContextAsync(token);var query=ApplyFilter(db);
-            _totalCount=await query.CountAsync(token);if(_page>TotalPages)_page=TotalPages;
+            await using var db=await DbFactory.CreateDbContextAsync(token);
+            var query=ApplyFilter(db);
+            _totalCount=await query.CountAsync(token);
+            if(_page>TotalPages)_page=TotalPages;
             query=ApplySort(db,query);
             var entries=await query.Skip((_page-1)*_pageSize).Take(_pageSize).ToListAsync(token);
-            var eids=entries.Where(x=>x.EmployeeId.HasValue).Select(x=>x.EmployeeId!.Value).Distinct().ToList();var pids=entries.Where(x=>x.ActivePositionId.HasValue).Select(x=>x.ActivePositionId!.Value).Distinct().ToList();
-            var employees=await db.Employees.AsNoTracking().Where(x=>eids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.FullName,token);var positions=await db.Positions.AsNoTracking().Where(x=>pids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.Name,token);
-            var permissionEntityIds=new List<Guid>();var employeeEntityIds=new List<Guid>();var positionEntityIds=new List<Guid>();var organizationEntityIds=new List<Guid>();var groupEntityIds=new List<Guid>();
-            foreach(var x in entries){if(!TryParseEntityGuid(x.EntityId,out var eid))continue;switch(x.EntityType){case "Permission":permissionEntityIds.Add(eid);break;case "Employee":case "Session":employeeEntityIds.Add(eid);break;case "Position":positionEntityIds.Add(eid);break;case "Organization":organizationEntityIds.Add(eid);break;case "PermissionGroup":groupEntityIds.Add(eid);break;}}
+            var eids=entries.Where(x=>x.EmployeeId.HasValue).Select(x=>x.EmployeeId!.Value).Distinct().ToList();
+            var pids=entries.Where(x=>x.ActivePositionId.HasValue).Select(x=>x.ActivePositionId!.Value).Distinct().ToList();
+            var employees=await db.Employees.AsNoTracking().Where(x=>eids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.FullName,token);
+            var positions=await db.Positions.AsNoTracking().Where(x=>pids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.Name,token);
+            var permissionEntityIds=new List<Guid>();
+            var employeeEntityIds=new List<Guid>();
+            var positionEntityIds=new List<Guid>();
+            var organizationEntityIds=new List<Guid>();
+            var groupEntityIds=new List<Guid>();
+            foreach(var x in entries)
+            {
+                if(!TryParseEntityGuid(x.EntityId,out var eid))continue;
+                switch(x.EntityType)
+                {
+                    case "Permission":permissionEntityIds.Add(eid);
+                    break;
+                    case "Employee":case "Session":employeeEntityIds.Add(eid);
+                    break;
+                    case "Position":positionEntityIds.Add(eid);
+                    break;
+                    case "Organization":organizationEntityIds.Add(eid);
+                    break;
+                    case "PermissionGroup":groupEntityIds.Add(eid);
+                    break;
+                }
+            }
             var permissionNames=await db.Permissions.AsNoTracking().Where(x=>permissionEntityIds.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.Name,token);
             var employeeEntityNames=await db.Employees.AsNoTracking().Where(x=>employeeEntityIds.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.FullName,token);
             var positionEntityNames=await db.Positions.AsNoTracking().Where(x=>positionEntityIds.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.Name,token);
             var organizationNames=await db.Organizations.AsNoTracking().Where(x=>organizationEntityIds.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.Name,token);
             var groupNames=await db.PermissionGroups.AsNoTracking().Where(x=>groupEntityIds.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.Name,token);
-            string? ResolveEntityName(string entityType,string? entityId){if(!TryParseEntityGuid(entityId,out var id))return null;return entityType switch{"Permission"=>permissionNames.GetValueOrDefault(id),"Employee" or "Session"=>employeeEntityNames.GetValueOrDefault(id),"Position"=>positionEntityNames.GetValueOrDefault(id),"Organization"=>organizationNames.GetValueOrDefault(id),"PermissionGroup"=>groupNames.GetValueOrDefault(id),_=>null};}
-            var rows=entries.Select(x=>new AuditRow(x.Id,x.OccurredAtUtc,x.EmployeeId,x.ActivePositionId,x.EmployeeId is Guid ei&&employees.TryGetValue(ei,out var en)?en:null,x.ActivePositionId is Guid pi&&positions.TryGetValue(pi,out var pn)?pn:null,x.Action,x.EntityType,x.EntityId,ResolveEntityName(x.EntityType,x.EntityId),x.BeforeJson,x.AfterJson)).ToList();token.ThrowIfCancellationRequested();_rows=rows;
+            string? ResolveEntityName(string entityType,string? entityId)
+            {
+                if(!TryParseEntityGuid(entityId,out var id))return null;
+                return entityType switch{"Permission"=>permissionNames.GetValueOrDefault(id),"Employee" or "Session"=>employeeEntityNames.GetValueOrDefault(id),"Position"=>positionEntityNames.GetValueOrDefault(id),"Organization"=>organizationNames.GetValueOrDefault(id),"PermissionGroup"=>groupNames.GetValueOrDefault(id),_=>null};
+            }
+            var rows=entries.Select(x=>new AuditRow(x.Id,x.OccurredAtUtc,x.EmployeeId,x.ActivePositionId,x.EmployeeId is Guid ei&&employees.TryGetValue(ei,out var en)?en:null,x.ActivePositionId is Guid pi&&positions.TryGetValue(pi,out var pn)?pn:null,x.Action,x.EntityType,x.EntityId,ResolveEntityName(x.EntityType,x.EntityId),x.BeforeJson,x.AfterJson)).ToList();
+            token.ThrowIfCancellationRequested();
+            _rows=rows;
         }
         catch(OperationCanceledException)when(token.IsCancellationRequested){}
-        finally{if(ReferenceEquals(_loadCts,cts)){_loading=false;await InvokeAsync(StateHasChanged);}}
+        finally
+        {
+            if(ReferenceEquals(_loadCts,cts))
+            {
+                _loading=false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
     }
     // Build the database query from the applied filters.
     private IQueryable<AuditEntry> ApplyFilter(ApplicationDbContext db)
@@ -339,9 +408,21 @@
         var query=db.AuditEntries.AsNoTracking().Where(x=>_applied.Source=="all"||(_applied.Source=="archived"?x.ArchivedAtUtc!=null:x.ArchivedAtUtc==null));
             if(!string.IsNullOrWhiteSpace(_applied.EntityType))query=query.Where(x=>x.EntityType==_applied.EntityType.Trim());
             if(!string.IsNullOrWhiteSpace(_applied.Action))query=query.Where(x=>x.Action==_applied.Action);
-            if(!string.IsNullOrWhiteSpace(_applied.EntityId)){var idPart=PhoneBookText.ForDatabase(_applied.EntityId.Trim().TrimStart('#'));query=query.Where(x=>x.EntityId!=null&&EF.Functions.Like(x.EntityId,"%"+idPart+"%"));}
-            if(_applied.From.HasValue){var from=DateTime.SpecifyKind(_applied.From.Value.Date,DateTimeKind.Local).ToUniversalTime();query=query.Where(x=>x.OccurredAtUtc>=from);}
-            if(_applied.To.HasValue){var to=DateTime.SpecifyKind(_applied.To.Value.Date.AddDays(1),DateTimeKind.Local).ToUniversalTime();query=query.Where(x=>x.OccurredAtUtc<to);}
+            if(!string.IsNullOrWhiteSpace(_applied.EntityId))
+            {
+                var idPart=PhoneBookText.ForDatabase(_applied.EntityId.Trim().TrimStart('#'));
+                query=query.Where(x=>x.EntityId!=null&&EF.Functions.Like(x.EntityId,"%"+idPart+"%"));
+            }
+            if(_applied.From.HasValue)
+            {
+                var from=DateTime.SpecifyKind(_applied.From.Value.Date,DateTimeKind.Local).ToUniversalTime();
+                query=query.Where(x=>x.OccurredAtUtc>=from);
+            }
+            if(_applied.To.HasValue)
+            {
+                var to=DateTime.SpecifyKind(_applied.To.Value.Date.AddDays(1),DateTimeKind.Local).ToUniversalTime();
+                query=query.Where(x=>x.OccurredAtUtc<to);
+            }
             if(_applied.EmployeeId is Guid eidFilter)query=query.Where(x=>x.EmployeeId==eidFilter);
             if(_applied.PositionId is Guid pidFilter)query=query.Where(x=>x.ActivePositionId==pidFilter);
         return query;
@@ -376,15 +457,23 @@
             foreach(var prop in doc.RootElement.EnumerateObject())result[GetPropertyText(prop.Name)]=ExportValue(prop.Value);
             return result;
         }
-        catch(JsonException){return new(){["مقدار"]=json};}
+        catch(JsonException)
+        {
+            return new(){["مقدار"]=json};
+        }
     }
     private static string ExportValue(JsonElement v)=>v.ValueKind switch{JsonValueKind.Null=>"-",JsonValueKind.True=>"بله",JsonValueKind.False=>"خیر",JsonValueKind.String=>v.GetString()??"-",_=>v.ToString()};
     /// <summary>All fields of one snapshot as "label: value · label: value".</summary>
-    private static string DescribeJson(string? json){var d=ReadJson(json);return d is null?"":string.Join(" · ",d.Select(p=>$"{p.Key}: {p.Value}"));}
+    private static string DescribeJson(string? json)
+    {
+        var d=ReadJson(json);
+        return d is null?"":string.Join(" · ",d.Select(p=>$"{p.Key}: {p.Value}"));
+    }
     /// <summary>Only the fields that differ, as "label: before ← after"; a created or deleted entity has nothing to compare.</summary>
     private static string DescribeChanges(string? before,string? after)
     {
-        var b=ReadJson(before);var a=ReadJson(after);
+        var b=ReadJson(before);
+        var a=ReadJson(after);
         if(b is null||a is null)return "";
         var keys=b.Keys.Union(a.Keys);
         return string.Join(" · ",keys.Where(k=>b.GetValueOrDefault(k,"-")!=a.GetValueOrDefault(k,"-")).Select(k=>$"{k}: {b.GetValueOrDefault(k,"-")} ← {a.GetValueOrDefault(k,"-")}"));
@@ -394,15 +483,17 @@
     private async Task ExportAsync()
     {
         if(_exporting)return;
-        if(!_hasSearched){AppState.AddToast("ابتدا جستجو کنید.",ToastLevel.Info);return;}
+        if(!_hasSearched)
+        {
+            AppState.AddToast("ابتدا جستجو کنید.",ToastLevel.Info);
+            return;
+        }
         _exporting=true;
         try
         {
             await Reports.ExportTableAsync(ReportPermissions.AuditLog, "audit-log",
                 ["زمان","کاربر","سمت فعال","عملیات","موجودیت","شناسه موجودیت","تغییرات","قبل از تغییر","بعد از تغییر"],
-                db=>ApplySort(db,ApplyFilter(db)).ThenBy(x=>x.Id),
-                async(db,chunk,ct)=>
-                {
+                db=>ApplySort(db,ApplyFilter(db)).ThenBy(x=>x.Id), async(db,chunk,ct)=> {
                     var eids=chunk.Where(x=>x.EmployeeId.HasValue).Select(x=>x.EmployeeId!.Value).Distinct().ToList();
                     var pids=chunk.Where(x=>x.ActivePositionId.HasValue).Select(x=>x.ActivePositionId!.Value).Distinct().ToList();
                     var employees=await db.Employees.AsNoTracking().Where(x=>eids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,x=>x.FullName,ct);
@@ -419,14 +510,59 @@
                         DescribeJson(x.AfterJson)]).ToList();
                 });
         }
-        finally{_exporting=false;}
+        finally
+        {
+            _exporting=false;
+        }
     }
     // Clear button; while a search is running it cancels that search instead.
-    private async Task ClearOrCancelAsync(){if(_loading){_loadCts?.Cancel();return;}_applied=new AuditFilter(null,null,"","","",null,null,"");_source="";_resetKey++;_employeeId=null;_positionId=null;_employeeSearch="";_positionSearch="";_entityType="";_entityId="";_action="";_fromDate=null;_toDate=null;_page=1;_totalCount=0;_rows.Clear();_selected=null;_hasSearched=false;await InvokeAsync(StateHasChanged);}
-    private async Task OnPageSizeChangedAsync(int size){_pageSize=size;_page=1;if(_hasSearched)await LoadPageAsync(1);}
-    private async Task GoToPageAsync(int p){if(_hasSearched)await LoadPageAsync(p);}
+    private async Task ClearOrCancelAsync()
+    {
+        if(_loading)
+        {
+            _loadCts?.Cancel();
+            return;
+        }
+        _applied=new AuditFilter(null,null,"","","",null,null,"");
+        _source="";
+        _resetKey++;
+        _employeeId=null;
+        _positionId=null;
+        _employeeSearch="";
+        _positionSearch="";
+        _entityType="";
+        _entityId="";
+        _action="";
+        _fromDate=null;
+        _toDate=null;
+        _page=1;
+        _totalCount=0;
+        _rows.Clear();
+        _selected=null;
+        _hasSearched=false;
+        await InvokeAsync(StateHasChanged);
+    }
+    private async Task OnPageSizeChangedAsync(int size)
+    {
+        _pageSize=size;
+        _page=1;
+        if(_hasSearched)await LoadPageAsync(1);
+    }
+    private async Task GoToPageAsync(int p)
+    {
+        if(_hasSearched)await LoadPageAsync(p);
+    }
     // Clicking a column heading sorts by it; clicking again reverses the order.
-    private async Task SortByAsync(string column){if(_sortBy==column)_sortDesc=!_sortDesc;else{_sortBy=column;_sortDesc=false;}await LoadPageAsync(1);}
+    private async Task SortByAsync(string column)
+    {
+        if(_sortBy==column)_sortDesc=!_sortDesc;
+        else
+        {
+            _sortBy=column;
+            _sortDesc=false;
+        }
+        await LoadPageAsync(1);
+    }
     private static readonly IReadOnlyList<(string Key, string Text)> _sourceOptions = [("archived", "بایگانی‌شده"), ("all", "همه (جاری و بایگانی‌شده)")];
     private static readonly IReadOnlyList<(string Key, string Text)> _actionOptions = new[] { AuditActions.Created, AuditActions.Updated, AuditActions.Deleted }.Concat(AuditActions.Events).Select(a => (a, GetActionText(a))).ToList();
     // The kinds of record that can be chosen in the filter.
@@ -569,7 +705,42 @@
     // Dates and numbers are shown with the Persian calendar and Persian digits.
     private static string ToPersianDate(DateTime date)=>PersianText.ToPersianDate(date);
     // Draw the before / after values of an event as a small table of field name and value.
-    private RenderFragment RenderJson(string? json)=>builder=>{if(string.IsNullOrWhiteSpace(json)){builder.AddMarkupContent(0,"<div class='empty-state admin-change-empty'><i class='ti " + Icons.Inactive + "'></i><strong>بدون تغییر</strong><span>در این مرحله داده‌ای ثبت نشده است.</span></div>");return;}try{using var doc=JsonDocument.Parse(json);var i=0;builder.OpenElement(i++,"div");builder.AddAttribute(i++,"class","effective-list admin-json-properties");foreach(var p in doc.RootElement.EnumerateObject()){builder.OpenElement(i++,"div");builder.AddAttribute(i++,"class","effective-row admin-json-property");builder.OpenElement(i++,"strong");builder.AddAttribute(i++,"class","admin-json-key");builder.AddContent(i++,GetPropertyText(p.Name));builder.CloseElement();builder.OpenElement(i++,"span");builder.AddAttribute(i++,"class","admin-json-value");builder.AddAttribute(i++,"lang","en");builder.AddAttribute(i++,"data-persian-digits","off");builder.AddContent(i++,FormatJsonValue(p.Name,p.Value));builder.CloseElement();builder.CloseElement();}builder.CloseElement();}catch{builder.AddMarkupContent(0,$"<div class='admin-json-fallback'><span>داده خام</span><pre dir='ltr'>{System.Net.WebUtility.HtmlEncode(json)}</pre></div>");}};
+    private RenderFragment RenderJson(string? json)=>builder=>
+    {
+        if(string.IsNullOrWhiteSpace(json))
+        {
+            builder.AddMarkupContent(0,"<div class='empty-state admin-change-empty'><i class='ti " + Icons.Inactive + "'></i><strong>بدون تغییر</strong><span>در این مرحله داده‌ای ثبت نشده است.</span></div>");
+            return;
+        }
+        try
+        {
+            using var doc=JsonDocument.Parse(json);
+            var i=0;
+            builder.OpenElement(i++,"div");
+            builder.AddAttribute(i++,"class","effective-list admin-json-properties");
+            foreach(var p in doc.RootElement.EnumerateObject())
+            {
+                builder.OpenElement(i++,"div");
+                builder.AddAttribute(i++,"class","effective-row admin-json-property");
+                builder.OpenElement(i++,"strong");
+                builder.AddAttribute(i++,"class","admin-json-key");
+                builder.AddContent(i++,GetPropertyText(p.Name));
+                builder.CloseElement();
+                builder.OpenElement(i++,"span");
+                builder.AddAttribute(i++,"class","admin-json-value");
+                builder.AddAttribute(i++,"lang","en");
+                builder.AddAttribute(i++,"data-persian-digits","off");
+                builder.AddContent(i++,FormatJsonValue(p.Name,p.Value));
+                builder.CloseElement();
+                builder.CloseElement();
+            }
+            builder.CloseElement();
+        }
+        catch
+        {
+            builder.AddMarkupContent(0,$"<div class='admin-json-fallback'><span>داده خام</span><pre dir='ltr'>{System.Net.WebUtility.HtmlEncode(json)}</pre></div>");
+        }
+    };
     private static string GetPropertyText(string n)=>n switch{"Id"=>"شناسه","Code"=>"کد","Name"=>"نام","FullName"=>"نام و نام خانوادگی","Username"=>"نام کاربری","IsActive"=>"فعال","OrganizationId"=>"سازمان","PositionId"=>"سمت","EmployeeId"=>"کارمند","PermissionId"=>"مجوز","GroupId"=>"گروه مجوز","StartedAt"=>"تاریخ شروع","EndedAt"=>"تاریخ پایان",
         "AvatarKey"=>"تصویر پروفایل","Ip"=>"نشانی IP","Path"=>"مسیر","Permission"=>"مجوز","RowCount"=>"تعداد ردیف","Reason"=>"دلیل","FromPositionId"=>"از سمت","ToPositionId"=>"به سمت",
         "MinLength"=>"حداقل طول","MaxLength"=>"حداکثر طول","RequireUppercase"=>"حرف بزرگ","RequireLowercase"=>"حرف کوچک","RequireDigit"=>"رقم","RequireSymbol"=>"نماد","DisallowUsername"=>"ممنوعیت نام کاربری در رمز","DisallowCommonPasswords"=>"ممنوعیت رمزهای رایج","DisallowReuseOfCurrent"=>"ممنوعیت تکرار رمز فعلی","UpdatedAtUtc"=>"زمان ویرایش",
@@ -630,5 +801,10 @@
     }
     // One event as shown in the list.
     private sealed record AuditRow(Guid Id,DateTime OccurredAtUtc,Guid? EmployeeId,Guid? ActivePositionId,string? EmployeeName,string? PositionName,string Action,string EntityType,string? EntityId,string? EntityName,string? BeforeJson,string? AfterJson);
-    public async ValueTask DisposeAsync(){_loadCts?.Cancel();_loadCts?.Dispose();await Task.CompletedTask;}
+    public async ValueTask DisposeAsync()
+    {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        await Task.CompletedTask;
+    }
 }
