@@ -77,7 +77,11 @@ public sealed class DashboardService(IDbContextFactory<ApplicationDbContext> dbF
         var firstLocal = calendar.ToDateTime(firstIndex / 12, firstIndex % 12 + 1, 1, 0, 0, 0, 0);
         var firstUtc = DateTime.SpecifyKind(firstLocal, DateTimeKind.Local).ToUniversalTime();
         var created = await all.Where(x => x.CreatedAtUtc >= firstUtc).Select(x => x.CreatedAtUtc).ToListAsync(ct);
-        var perMonth = created.GroupBy(d => { var l = d.ToLocalTime(); return calendar.GetYear(l) * 12 + calendar.GetMonth(l) - 1; }).ToDictionary(g => g.Key, g => g.Count());
+        var perMonth = created.GroupBy(d =>
+        {
+            var l = d.ToLocalTime();
+            return calendar.GetYear(l) * 12 + calendar.GetMonth(l) - 1;
+        }).ToDictionary(g => g.Key, g => g.Count());
         var months = Enumerable.Range(firstIndex, 12)
             .Select(i => new LabeledCount(PersianMonths[i % 12], perMonth.GetValueOrDefault(i), PersianText.ToPersianDigits((i / 12).ToString())))
             .ToList();

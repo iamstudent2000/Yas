@@ -128,7 +128,14 @@
             {
                 try
                 {
-                    await InvokeAsync(async () => { if (!_loading && !_exporting) { await LoadAsync(quiet: true); StateHasChanged(); } });
+                    await InvokeAsync(async () =>
+                    {
+                        if (!_loading && !_exporting)
+                        {
+                            await LoadAsync(quiet: true);
+                            StateHasChanged();
+                        }
+                    });
                 }
                 catch (Exception) when (!ct.IsCancellationRequested) { /* best effort: try again on the next tick */ }
             }

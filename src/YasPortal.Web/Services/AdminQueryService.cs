@@ -205,7 +205,11 @@ public sealed class AdminQueryService(IDbContextFactory<ApplicationDbContext> db
         var groupIds = groupRows.Select(x => x.GroupId).ToArray();
         var positionGroupAssignments = await db.UserPositionPermissionGroups.AsNoTracking().Where(x => groupIds.Contains(x.GroupId)).OrderBy(x => x.GroupId).ThenBy(x => x.Employee.FullName).ThenBy(x => x.Position.Name).Select(x => new { x.GroupId, x.EmployeeId, x.Employee.FullName, x.Employee.Username, PositionName = x.Position.Name }).ToListAsync(ct);
         var employeeGroupAssignments = await db.EmployeePermissionGroups.AsNoTracking().Where(x => groupIds.Contains(x.GroupId)).OrderBy(x => x.GroupId).ThenBy(x => x.Employee.FullName).Select(x => new { x.GroupId, x.EmployeeId, x.Employee.FullName, x.Employee.Username }).ToListAsync(ct);
-        var groups = groupRows.Select(g => { var assignments = positionGroupAssignments.Where(x => x.GroupId == g.GroupId).Select(x => new GroupAssignmentUsage(x.EmployeeId, x.FullName, x.Username, x.PositionName, "سمت")).Concat(employeeGroupAssignments.Where(x => x.GroupId == g.GroupId).Select(x => new GroupAssignmentUsage(x.EmployeeId, x.FullName, x.Username, null, "مستقیم به کارمند"))).GroupBy(x => new { x.EmployeeId, x.PositionName, x.Source }).Select(x => x.First()).OrderBy(x => x.EmployeeName).ThenBy(x => x.PositionName).ToList(); return new GroupPermissionUsage(g.GroupId, g.Name, g.Description, g.PermissionCount, assignments.Count, "گروه مجوز", assignments); }).ToList();
+        var groups = groupRows.Select(g =>
+        {
+            var assignments = positionGroupAssignments.Where(x => x.GroupId == g.GroupId).Select(x => new GroupAssignmentUsage(x.EmployeeId, x.FullName, x.Username, x.PositionName, "سمت")).Concat(employeeGroupAssignments.Where(x => x.GroupId == g.GroupId).Select(x => new GroupAssignmentUsage(x.EmployeeId, x.FullName, x.Username, null, "مستقیم به کارمند"))).GroupBy(x => new { x.EmployeeId, x.PositionName, x.Source }).Select(x => x.First()).OrderBy(x => x.EmployeeName).ThenBy(x => x.PositionName).ToList();
+            return new GroupPermissionUsage(g.GroupId, g.Name, g.Description, g.PermissionCount, assignments.Count, "گروه مجوز", assignments);
+        }).ToList();
         return new PermissionUsageDetails(permission.Id, permission.Name, permission.Code, direct, groups);
     }
     // Full (unpaged) permission list for the read-only Permissions page, optionally only used or only unused ones.
