@@ -34,4 +34,14 @@ public static class OwnAccountRule
         if (actorIsAdmin || !targetIsAdmin) return null;
         return "فقط مدیر سامانه می‌تواند رمز عبور یک مدیر سامانه را تغییر دهد.";
     }
+
+    /// <summary>
+    /// A Persian reason an access change is refused, or null when it is allowed.
+    /// Nobody may take the access-management right away from their own account (they could no longer undo it).
+    /// </summary>
+    public static string? AccessManageLossRefusal(Guid? actorId, Guid targetId, bool hadAccessManage, bool willHaveAccessManage)
+    {
+        if (actorId != targetId) return null;
+        return hadAccessManage && !willHaveAccessManage ? "نمی‌توانید مجوز مدیریت دسترسی را از خودتان بردارید." : null;
+    }
 }

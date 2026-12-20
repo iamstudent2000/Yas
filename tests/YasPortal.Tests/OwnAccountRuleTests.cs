@@ -39,4 +39,18 @@ public sealed class OwnAccountRuleTests
         Assert.Null(OwnAccountRule.PasswordResetRefusal(actorIsAdmin: true, targetIsAdmin: true));
         Assert.Null(OwnAccountRule.PasswordResetRefusal(actorIsAdmin: true, targetIsAdmin: false));
     }
+
+    [Fact]
+    public void Nobody_may_remove_their_own_access_management_right()
+    {
+        var me = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        // losing the right from your own account is refused
+        Assert.NotNull(OwnAccountRule.AccessManageLossRefusal(me, me, hadAccessManage: true, willHaveAccessManage: false));
+        // keeping it, or never having had it, is fine
+        Assert.Null(OwnAccountRule.AccessManageLossRefusal(me, me, hadAccessManage: true, willHaveAccessManage: true));
+        Assert.Null(OwnAccountRule.AccessManageLossRefusal(me, me, hadAccessManage: false, willHaveAccessManage: false));
+        // changing someone else is fine
+        Assert.Null(OwnAccountRule.AccessManageLossRefusal(me, other, hadAccessManage: true, willHaveAccessManage: false));
+    }
 }
