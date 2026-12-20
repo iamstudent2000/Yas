@@ -35,7 +35,11 @@ else
     }
 
     // When the avatar changes elsewhere (the profile page), reload it and redraw.
-    private void OnChanged() => _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
 
     // Stop listening when the widget goes away.
     public void Dispose() => Avatars.Changed -= OnChanged;

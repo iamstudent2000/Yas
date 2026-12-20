@@ -261,7 +261,11 @@
     private Task ItemSortBy(string col)
     {
         var (key, desc) = TableSort.Toggle(_sort, _sortDesc, col);
-        return SetFilterAsync(() => { _sort = key; _sortDesc = desc; });
+        return SetFilterAsync(() =>
+        {
+            _sort = key;
+            _sortDesc = desc;
+        });
     }
 
     // Switch between the categories tab and the items tab.
@@ -331,7 +335,11 @@
     private Task SortValueChangedAsync(string value)
     {
         var (key, desc) = SortSelect.Split(value);
-        return SetFilterAsync(() => { _sort = string.IsNullOrEmpty(key) ? "category" : key; _sortDesc = desc; });
+        return SetFilterAsync(() =>
+        {
+            _sort = string.IsNullOrEmpty(key) ? "category" : key;
+            _sortDesc = desc;
+        });
     }
 
     private static string? Blank(string? k) => string.IsNullOrEmpty(k) ? null : k;
@@ -415,7 +423,11 @@
     {
         if (_moveTo is not Guid category) return;
         var ids = _selected.ToList();
-        await RunAsync(() => Store.MoveItemsToCategoryAsync(ids, category), "کالاهای انتخاب‌شده به گروه جدید منتقل شدند.", () => { _selected.Clear(); _moveTo = null; });
+        await RunAsync(() => Store.MoveItemsToCategoryAsync(ids, category), "کالاهای انتخاب‌شده به گروه جدید منتقل شدند.", () =>
+        {
+            _selected.Clear();
+            _moveTo = null;
+        });
     }
 
     // Export button: download the items matching the filters as a file (a CSV, or a PDF when «خروجی PDF» was chosen).

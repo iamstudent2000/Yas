@@ -78,7 +78,11 @@ public sealed class StoreReportService(IDbContextFactory<ApplicationDbContext> d
         var groups = await q.GroupBy(m => m.ItemId).Select(g => new { g.Key, Qty = -g.Sum(m => m.Delta), Times = g.Count(m => m.Kind == StockMovementKind.Issue) }).ToListAsync(ct);
         var items = (await store.AllItemsAsync(new StoreItemFilter(), ct)).ToDictionary(i => i.Id);
         var rows = groups.Where(g => items.ContainsKey(g.Key)).OrderByDescending(g => g.Qty)
-            .Select(g => { var i = items[g.Key]; return (IReadOnlyList<string>)[i.Code, i.Name, i.CategoryName, i.Unit, Num(g.Qty), g.Times.ToString()]; }).ToList();
+            .Select(g =>
+            {
+                var i = items[g.Key];
+                return (IReadOnlyList<string>)[i.Code, i.Name, i.CategoryName, i.Unit, Num(g.Qty), g.Times.ToString()];
+            }).ToList();
         return new("کالاهای تحویل‌شده", "مقدار خارج‌شده از انبار برای هر کالا در بازهٔ انتخاب‌شده (بیشترین در بالا). واحدها فرق دارند، پس مقدارها را با هم جمع نکنید.", ["کد", "کالا", "گروه", "واحد", "مقدار تحویل", "تعداد دفعات"], rows);
     }
 

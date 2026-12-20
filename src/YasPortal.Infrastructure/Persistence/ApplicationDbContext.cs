@@ -308,33 +308,154 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Audit trail: indexed by time, by kind and id of record, by person, and by archive state for fast filtering.
-        modelBuilder.Entity<AuditEntry>(e => { e.HasKey(x => x.Id); e.Property(x => x.Action).HasMaxLength(100).IsRequired(); e.Property(x => x.EntityType).HasMaxLength(200).IsRequired(); e.Property(x => x.EntityId).HasMaxLength(500); e.Property(x => x.BeforeJson).HasColumnType("nvarchar(max)"); e.Property(x => x.AfterJson).HasColumnType("nvarchar(max)"); e.HasIndex(x => x.OccurredAtUtc); e.HasIndex(x => new { x.EntityType, x.EntityId }); e.HasIndex(x => x.EmployeeId); e.HasIndex(x => new { x.ArchivedAtUtc, x.OccurredAtUtc }); });
+        modelBuilder.Entity<AuditEntry>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Action).HasMaxLength(100).IsRequired();
+            e.Property(x => x.EntityType).HasMaxLength(200).IsRequired();
+            e.Property(x => x.EntityId).HasMaxLength(500);
+            e.Property(x => x.BeforeJson).HasColumnType("nvarchar(max)");
+            e.Property(x => x.AfterJson).HasColumnType("nvarchar(max)");
+            e.HasIndex(x => x.OccurredAtUtc);
+            e.HasIndex(x => new { x.EntityType, x.EntityId });
+            e.HasIndex(x => x.EmployeeId);
+            e.HasIndex(x => new { x.ArchivedAtUtc, x.OccurredAtUtc });
+        });
         // Organizations: name and code must each be unique.
-        modelBuilder.Entity<Organization>(e => { e.HasKey(x => x.Id); e.HasIndex(x => x.Name).IsUnique(); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Name).HasMaxLength(200).IsRequired(); e.Property(x => x.Code).HasMaxLength(50).IsRequired(); });
+        modelBuilder.Entity<Organization>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+        });
         // Employees: username (the login) and code are unique; an organization cannot be deleted while it has employees;
         // if the remembered last active position is deleted, it is simply cleared.
-        modelBuilder.Entity<Employee>(e => { e.HasKey(x => x.Id); e.HasIndex(x => x.Username).IsUnique(); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Code).HasMaxLength(50).IsRequired(); e.Property(x => x.Username).HasMaxLength(256).IsRequired(); e.Property(x => x.FullName).HasMaxLength(256).IsRequired(); e.Property(x => x.PasswordHash).HasMaxLength(512); e.Property(x => x.AvatarKey).HasMaxLength(Employee.AvatarKeyMaxLength); e.HasOne(x => x.Organization).WithMany(x => x.Employees).HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict); e.HasOne<Position>().WithMany().HasForeignKey(x => x.LastActivePositionId).OnDelete(DeleteBehavior.SetNull); });
+        modelBuilder.Entity<Employee>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Username).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Username).HasMaxLength(256).IsRequired();
+            e.Property(x => x.FullName).HasMaxLength(256).IsRequired();
+            e.Property(x => x.PasswordHash).HasMaxLength(512);
+            e.Property(x => x.AvatarKey).HasMaxLength(Employee.AvatarKeyMaxLength);
+            e.HasOne(x => x.Organization).WithMany(x => x.Employees).HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Position>().WithMany().HasForeignKey(x => x.LastActivePositionId).OnDelete(DeleteBehavior.SetNull);
+        });
         // Home page link groups, nested by parent group; a group with children cannot be deleted.
-        modelBuilder.Entity<LinkGroup>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Name).HasMaxLength(LinkGroup.NameMax).IsRequired(); e.HasIndex(x => x.ParentId); e.HasOne<LinkGroup>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<LinkGroup>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(LinkGroup.NameMax).IsRequired();
+            e.HasIndex(x => x.ParentId);
+            e.HasOne<LinkGroup>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
         // User guides, indexed by whether they are on and by their display order.
-        modelBuilder.Entity<UserGuide>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Title).HasMaxLength(UserGuide.TitleMax).IsRequired(); e.Property(x => x.Summary).HasMaxLength(UserGuide.SummaryMax); e.Property(x => x.ContentHtml).IsRequired(); e.HasIndex(x => new { x.IsActive, x.SortOrder }); e.HasIndex(x => x.GroupId); });
+        modelBuilder.Entity<UserGuide>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Title).HasMaxLength(UserGuide.TitleMax).IsRequired();
+            e.Property(x => x.Summary).HasMaxLength(UserGuide.SummaryMax);
+            e.Property(x => x.ContentHtml).IsRequired();
+            e.HasIndex(x => new { x.IsActive, x.SortOrder });
+            e.HasIndex(x => x.GroupId);
+        });
         // Guide groups: the name is unique, so the same group can never exist twice.
-        modelBuilder.Entity<UserGuideGroup>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Name).HasMaxLength(UserGuideGroup.NameMax).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
+        modelBuilder.Entity<UserGuideGroup>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(UserGuideGroup.NameMax).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+        });
         // Store groups.
-        modelBuilder.Entity<StoreCategory>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Name).HasMaxLength(StoreCategory.NameMax).IsRequired(); });
+        modelBuilder.Entity<StoreCategory>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(StoreCategory.NameMax).IsRequired();
+        });
         // Store items: unique code, quantities with up to 3 decimals, prices with 2 decimals, shown in the shop by default,
         // request opening and closing dates; a group cannot be deleted while it has items.
-        modelBuilder.Entity<StoreItem>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Code).HasMaxLength(StoreItem.CodeMax).IsRequired(); e.Property(x => x.Name).HasMaxLength(StoreItem.NameMax).IsRequired(); e.Property(x => x.Unit).HasMaxLength(StoreItem.UnitMax).IsRequired(); e.Property(x => x.Description).HasMaxLength(StoreItem.DescriptionMax); e.Property(x => x.MaxPerRequest).HasPrecision(18, 3); e.Property(x => x.Price).HasPrecision(18, 2); e.Property(x => x.IsVisible).HasDefaultValue(true); e.Property(x => x.RequestOpensOn).HasColumnType("datetime2(0)"); e.Property(x => x.RequestClosesOn).HasColumnType("datetime2(0)"); e.HasIndex(x => x.Code).IsUnique(); e.HasIndex(x => x.CategoryId); e.HasOne<StoreCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<StoreItem>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Code).HasMaxLength(StoreItem.CodeMax).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(StoreItem.NameMax).IsRequired();
+            e.Property(x => x.Unit).HasMaxLength(StoreItem.UnitMax).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(StoreItem.DescriptionMax);
+            e.Property(x => x.MaxPerRequest).HasPrecision(18, 3);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.IsVisible).HasDefaultValue(true);
+            e.Property(x => x.RequestOpensOn).HasColumnType("datetime2(0)");
+            e.Property(x => x.RequestClosesOn).HasColumnType("datetime2(0)");
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.CategoryId);
+            e.HasOne<StoreCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
         // Stock ledger: every movement of an item; items with movements cannot be deleted, so the history stays.
-        modelBuilder.Entity<StoreStockMovement>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Delta).HasPrecision(18, 3); e.Property(x => x.Reference).HasMaxLength(StoreStockMovement.ReferenceMax); e.Property(x => x.Note).HasMaxLength(StoreStockMovement.NoteMax); e.HasIndex(x => new { x.ItemId, x.CreatedAtUtc }); e.HasOne<StoreItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict); });
-        modelBuilder.Entity<StoreOrder>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Note).HasMaxLength(StoreOrder.NoteMax); e.Property(x => x.IssueNote).HasMaxLength(StoreOrder.NoteMax); e.Property(x => x.SalaryDeductionAcceptedAmount).HasPrecision(18, 2); e.HasIndex(x => x.RequestId).IsUnique(); e.HasIndex(x => new { x.EmployeeId, x.CreatedAtUtc }); e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade); e.HasOne<WorkflowRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Restrict); });
-        modelBuilder.Entity<StoreOrderLine>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.ItemCode).HasMaxLength(StoreItem.CodeMax).IsRequired(); e.Property(x => x.ItemName).HasMaxLength(StoreItem.NameMax).IsRequired(); e.Property(x => x.Unit).HasMaxLength(StoreItem.UnitMax).IsRequired(); e.Property(x => x.Quantity).HasPrecision(18, 3); e.Property(x => x.UnitPrice).HasPrecision(18, 2); e.HasIndex(x => x.OrderId); e.HasOne<StoreItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict); });
-        modelBuilder.Entity<StoreLotteryEntry>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Quantity).HasPrecision(18, 3); e.Property(x => x.UnitPrice).HasPrecision(18, 2); e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20); e.HasIndex(x => new { x.ItemId, x.EmployeeId }).IsUnique().HasFilter("[Status] = N'Applied'"); e.HasIndex(x => new { x.EmployeeId, x.AppliedAtUtc }); e.HasOne<StoreItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict); });
-        modelBuilder.Entity<ContactGroup>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Name).HasMaxLength(ContactGroup.NameMax).IsRequired(); });
+        modelBuilder.Entity<StoreStockMovement>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Delta).HasPrecision(18, 3);
+            e.Property(x => x.Reference).HasMaxLength(StoreStockMovement.ReferenceMax);
+            e.Property(x => x.Note).HasMaxLength(StoreStockMovement.NoteMax);
+            e.HasIndex(x => new { x.ItemId, x.CreatedAtUtc });
+            e.HasOne<StoreItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StoreOrder>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Note).HasMaxLength(StoreOrder.NoteMax);
+            e.Property(x => x.IssueNote).HasMaxLength(StoreOrder.NoteMax);
+            e.Property(x => x.SalaryDeductionAcceptedAmount).HasPrecision(18, 2);
+            e.HasIndex(x => x.RequestId).IsUnique();
+            e.HasIndex(x => new { x.EmployeeId, x.CreatedAtUtc });
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<WorkflowRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StoreOrderLine>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.ItemCode).HasMaxLength(StoreItem.CodeMax).IsRequired();
+            e.Property(x => x.ItemName).HasMaxLength(StoreItem.NameMax).IsRequired();
+            e.Property(x => x.Unit).HasMaxLength(StoreItem.UnitMax).IsRequired();
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.HasIndex(x => x.OrderId);
+            e.HasOne<StoreItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StoreLotteryEntry>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => new { x.ItemId, x.EmployeeId }).IsUnique().HasFilter("[Status] = N'Applied'");
+            e.HasIndex(x => new { x.EmployeeId, x.AppliedAtUtc });
+            e.HasOne<StoreItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ContactGroup>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(ContactGroup.NameMax).IsRequired();
+        });
         // Phone book contacts: text length limits for each field; a group cannot be deleted while it has contacts.
         modelBuilder.Entity<Contact>(e =>
         {
-            e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.FullName).HasMaxLength(Contact.NameMax).IsRequired();
             e.Property(x => x.JobTitle).HasMaxLength(Contact.TitleMax);
             e.Property(x => x.Extension).HasMaxLength(Contact.NumberMax);
@@ -346,58 +467,278 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasOne<ContactGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
         });
         // Home page links: title and address required; a group cannot be deleted while it has links.
-        modelBuilder.Entity<PortalLink>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Title).HasMaxLength(PortalLink.TitleMax).IsRequired(); e.Property(x => x.Url).HasMaxLength(PortalLink.UrlMax).IsRequired(); e.Property(x => x.Description).HasMaxLength(PortalLink.DescriptionMax); e.HasIndex(x => x.GroupId); e.HasOne<LinkGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<PortalLink>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Title).HasMaxLength(PortalLink.TitleMax).IsRequired();
+            e.Property(x => x.Url).HasMaxLength(PortalLink.UrlMax).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(PortalLink.DescriptionMax);
+            e.HasIndex(x => x.GroupId);
+            e.HasOne<LinkGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
+        });
         // File attached to a home slide: one file per slide, deleted together with the slide.
         // Files of a guide: removed together with the guide.
         // The file of a link: one row per link, removed together with the link.
-        modelBuilder.Entity<PortalLinkFile>(e => { e.HasKey(x => x.LinkId); e.Property(x => x.LinkId).ValueGeneratedNever(); e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired(); e.Property(x => x.ContentType).HasMaxLength(150).IsRequired(); e.Property(x => x.Content).IsRequired(); e.HasOne<PortalLink>().WithOne().HasForeignKey<PortalLinkFile>(x => x.LinkId).OnDelete(DeleteBehavior.Cascade); });
-        modelBuilder.Entity<UserGuideAttachment>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired(); e.Property(x => x.ContentType).HasMaxLength(150).IsRequired(); e.Property(x => x.Content).IsRequired(); e.HasOne<UserGuide>().WithMany().HasForeignKey(x => x.GuideId).OnDelete(DeleteBehavior.Cascade); e.HasIndex(x => x.GuideId); });
-        modelBuilder.Entity<HomeSlideAttachment>(e => { e.HasKey(x => x.SlideId); e.Property(x => x.SlideId).ValueGeneratedNever(); e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired(); e.Property(x => x.ContentType).HasMaxLength(150).IsRequired(); e.Property(x => x.Content).IsRequired(); e.HasOne<HomeSlide>().WithOne().HasForeignKey<HomeSlideAttachment>(x => x.SlideId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<PortalLinkFile>(e =>
+        {
+            e.HasKey(x => x.LinkId);
+            e.Property(x => x.LinkId).ValueGeneratedNever();
+            e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Content).IsRequired();
+            e.HasOne<PortalLink>().WithOne().HasForeignKey<PortalLinkFile>(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<UserGuideAttachment>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Content).IsRequired();
+            e.HasOne<UserGuide>().WithMany().HasForeignKey(x => x.GuideId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.GuideId);
+        });
+        modelBuilder.Entity<HomeSlideAttachment>(e =>
+        {
+            e.HasKey(x => x.SlideId);
+            e.Property(x => x.SlideId).ValueGeneratedNever();
+            e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Content).IsRequired();
+            e.HasOne<HomeSlide>().WithOne().HasForeignKey<HomeSlideAttachment>(x => x.SlideId).OnDelete(DeleteBehavior.Cascade);
+        });
         // Gallery pictures: a list ordered by the administrator; the bytes sit in their own table and go with the picture.
-        modelBuilder.Entity<GalleryImage>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Title).HasMaxLength(GalleryImage.TitleMax).IsRequired(); e.Property(x => x.Caption).HasMaxLength(GalleryImage.CaptionMax); e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired(); e.Property(x => x.ContentType).HasMaxLength(150).IsRequired(); e.HasIndex(x => new { x.IsActive, x.SortOrder }); e.HasIndex(x => x.GroupId); });
-        modelBuilder.Entity<GalleryGroup>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Name).HasMaxLength(GalleryGroup.NameMax).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
-        modelBuilder.Entity<GalleryImageFile>(e => { e.HasKey(x => x.ImageId); e.Property(x => x.ImageId).ValueGeneratedNever(); e.Property(x => x.Content).IsRequired(); e.HasOne<GalleryImage>().WithOne().HasForeignKey<GalleryImageFile>(x => x.ImageId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<GalleryImage>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Title).HasMaxLength(GalleryImage.TitleMax).IsRequired();
+            e.Property(x => x.Caption).HasMaxLength(GalleryImage.CaptionMax);
+            e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.HasIndex(x => new { x.IsActive, x.SortOrder });
+            e.HasIndex(x => x.GroupId);
+        });
+        modelBuilder.Entity<GalleryGroup>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(GalleryGroup.NameMax).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+        modelBuilder.Entity<GalleryImageFile>(e =>
+        {
+            e.HasKey(x => x.ImageId);
+            e.Property(x => x.ImageId).ValueGeneratedNever();
+            e.Property(x => x.Content).IsRequired();
+            e.HasOne<GalleryImage>().WithOne().HasForeignKey<GalleryImageFile>(x => x.ImageId).OnDelete(DeleteBehavior.Cascade);
+        });
         // Home slides: text length limits, optional start and end dates, indexed by on/off and order.
-        modelBuilder.Entity<HomeTile>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Title).HasMaxLength(HomeTile.TitleMax).IsRequired(); e.Property(x => x.Text).HasMaxLength(HomeTile.TextMax); e.Property(x => x.Icon).HasMaxLength(HomeSlide.IconMax).IsRequired(); e.Property(x => x.Url).HasMaxLength(HomeTile.UrlMax).IsRequired(); });
-        modelBuilder.Entity<HomeSlide>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Title).HasMaxLength(HomeSlide.TitleMax).IsRequired(); e.Property(x => x.Text).HasMaxLength(HomeSlide.TextMax).IsRequired(); e.Property(x => x.Icon).HasMaxLength(HomeSlide.IconMax).IsRequired(); e.Property(x => x.LinkText).HasMaxLength(HomeSlide.LinkTextMax); e.Property(x => x.LinkUrl).HasMaxLength(HomeSlide.LinkUrlMax); e.Property(x => x.StartsOn).HasColumnType("date"); e.Property(x => x.ExpiresOn).HasColumnType("date"); e.HasIndex(x => new { x.IsActive, x.SortOrder }); });
+        modelBuilder.Entity<HomeTile>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Title).HasMaxLength(HomeTile.TitleMax).IsRequired();
+            e.Property(x => x.Text).HasMaxLength(HomeTile.TextMax);
+            e.Property(x => x.Icon).HasMaxLength(HomeSlide.IconMax).IsRequired();
+            e.Property(x => x.Url).HasMaxLength(HomeTile.UrlMax).IsRequired();
+        });
+        modelBuilder.Entity<HomeSlide>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Title).HasMaxLength(HomeSlide.TitleMax).IsRequired();
+            e.Property(x => x.Text).HasMaxLength(HomeSlide.TextMax).IsRequired();
+            e.Property(x => x.Icon).HasMaxLength(HomeSlide.IconMax).IsRequired();
+            e.Property(x => x.LinkText).HasMaxLength(HomeSlide.LinkTextMax);
+            e.Property(x => x.LinkUrl).HasMaxLength(HomeSlide.LinkUrlMax);
+            e.Property(x => x.StartsOn).HasColumnType("date");
+            e.Property(x => x.ExpiresOn).HasColumnType("date");
+            e.HasIndex(x => new { x.IsActive, x.SortOrder });
+        });
         // Settings row for the audit archive; its id is set by the application.
-        modelBuilder.Entity<AuditArchiveSetting>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); });
+        modelBuilder.Entity<AuditArchiveSetting>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
         // Settings row for the password policy; its id is set by the application.
-        modelBuilder.Entity<PasswordPolicy>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); });
+        modelBuilder.Entity<PasswordPolicy>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
         // Positions: unique name and code, arranged in a tree by parent position, active by default, belong to an organization.
-        modelBuilder.Entity<Position>(e => { e.HasKey(x => x.Id); e.HasIndex(x => x.Name).IsUnique(); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Code).HasMaxLength(50).IsRequired(); e.Property(x => x.Name).HasMaxLength(200).IsRequired(); e.HasOne(x => x.ParentPosition).WithMany(x => x.Children).HasForeignKey(x => x.ParentPositionId).OnDelete(DeleteBehavior.Restrict); e.Property(x => x.IsActive).HasDefaultValue(true); e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => x.OrganizationId); });
+        modelBuilder.Entity<Position>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.HasOne(x => x.ParentPosition).WithMany(x => x.Children).HasForeignKey(x => x.ParentPositionId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.IsActive).HasDefaultValue(true);
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.OrganizationId);
+        });
         // A person holding a position. The unique index on the position covers only rows with no end date, so a position
         // has at most one current occupant; ended assignments stay as history.
-        modelBuilder.Entity<EmployeePosition>(e => { e.HasKey(x => new { x.EmployeeId, x.PositionId }); e.HasOne(x => x.Employee).WithMany(x => x.Positions).HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => x.PositionId).IsUnique().HasFilter("[EndedAt] IS NULL"); });
+        modelBuilder.Entity<EmployeePosition>(e =>
+        {
+            e.HasKey(x => new { x.EmployeeId, x.PositionId });
+            e.HasOne(x => x.Employee).WithMany(x => x.Positions).HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.PositionId).IsUnique().HasFilter("[EndedAt] IS NULL");
+        });
         // History of who held each position and when; again only one open (not ended) row per position.
-        modelBuilder.Entity<PositionAssignmentHistory>(e => { e.HasKey(x => x.Id); e.HasIndex(x => new { x.EmployeeId, x.StartedAt }); e.HasIndex(x => new { x.PositionId, x.StartedAt }); e.HasIndex(x => x.PositionId).IsUnique().HasFilter("[EndedAt] IS NULL"); e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<PositionAssignmentHistory>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.EmployeeId, x.StartedAt });
+            e.HasIndex(x => new { x.PositionId, x.StartedAt });
+            e.HasIndex(x => x.PositionId).IsUnique().HasFilter("[EndedAt] IS NULL");
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict);
+        });
         // Permission catalog: each permission code is unique.
-        modelBuilder.Entity<Permission>(e => { e.HasKey(x => x.Id); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Code).HasMaxLength(200).IsRequired(); e.Property(x => x.Name).HasMaxLength(300).IsRequired(); });
+        modelBuilder.Entity<Permission>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(300).IsRequired();
+        });
         // A permission granted to a person while they hold a specific position (the employee track).
-        modelBuilder.Entity<UserPositionPermission>(e => { e.HasKey(x => new { x.EmployeeId, x.PositionId, x.PermissionId }); e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict); e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<UserPositionPermission>(e =>
+        {
+            e.HasKey(x => new { x.EmployeeId, x.PositionId, x.PermissionId });
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade);
+        });
         // A permission granted directly to an administrator (the admin track).
-        modelBuilder.Entity<EmployeePermission>(e => { e.HasKey(x => new { x.EmployeeId, x.PermissionId }); e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<EmployeePermission>(e =>
+        {
+            e.HasKey(x => new { x.EmployeeId, x.PermissionId });
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade);
+        });
         // Permission groups: bundles of permissions with a unique name and code.
-        modelBuilder.Entity<PermissionGroup>(e => { e.HasKey(x => x.Id); e.HasIndex(x => x.Name).IsUnique(); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Code).HasMaxLength(50).IsRequired(); e.Property(x => x.Name).HasMaxLength(200).IsRequired(); e.Property(x => x.Description).HasMaxLength(500); });
+        modelBuilder.Entity<PermissionGroup>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(500);
+        });
         // Which permissions belong to which group.
-        modelBuilder.Entity<PermissionGroupPermission>(e => { e.HasKey(x => new { x.GroupId, x.PermissionId }); e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<PermissionGroupPermission>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.PermissionId });
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.Cascade);
+        });
         // A permission group granted to a person for a specific position.
-        modelBuilder.Entity<UserPositionPermissionGroup>(e => { e.HasKey(x => new { x.EmployeeId, x.PositionId, x.GroupId }); e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict); e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<UserPositionPermissionGroup>(e =>
+        {
+            e.HasKey(x => new { x.EmployeeId, x.PositionId, x.GroupId });
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
         // A permission group granted directly to an administrator.
-        modelBuilder.Entity<EmployeePermissionGroup>(e => { e.HasKey(x => new { x.EmployeeId, x.GroupId }); e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<EmployeePermissionGroup>(e =>
+        {
+            e.HasKey(x => new { x.EmployeeId, x.GroupId });
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
         // Approval step definitions per request type; the type and rules are stored as readable text, indexed by type and order.
-        modelBuilder.Entity<WorkflowStepDefinition>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.WorkflowType).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.Name).HasMaxLength(200).IsRequired(); e.Property(x => x.ApproverRuleKind).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.ApprovalMode).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.RejectPolicy).HasConversion<string>().HasMaxLength(50).IsRequired(); e.HasIndex(x => new { x.WorkflowType, x.Order }); e.HasOne<Position>().WithMany().HasForeignKey(x => x.ApproverPositionId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<WorkflowStepDefinition>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.WorkflowType).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.ApproverRuleKind).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.ApprovalMode).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.RejectPolicy).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.HasIndex(x => new { x.WorkflowType, x.Order });
+            e.HasOne<Position>().WithMany().HasForeignKey(x => x.ApproverPositionId).OnDelete(DeleteBehavior.Restrict);
+        });
         // Requests: Revision guards against two people changing the same request at once; the status and type are stored as
         // text; the filled-in form is stored as one JSON text; creator, requester and position cannot be deleted while used.
-        modelBuilder.Entity<WorkflowRequest>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Revision).IsConcurrencyToken(); e.Property(x => x.ForceCloseReason).HasMaxLength(1000); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ForceClosedByEmployeeId).OnDelete(DeleteBehavior.Restrict); e.Property(x => x.WorkflowType).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.Status).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.FieldValuesJson).HasColumnType("nvarchar(max)").IsRequired(); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.CreatedByEmployeeId).OnDelete(DeleteBehavior.Restrict); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.RequesterEmployeeId).OnDelete(DeleteBehavior.Restrict); e.HasOne<Position>().WithMany().HasForeignKey(x => x.RequesterPositionId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => new { x.RequesterEmployeeId, x.CreatedAtUtc }); e.HasIndex(x => new { x.WorkflowType, x.Status }); });
+        modelBuilder.Entity<WorkflowRequest>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.Property(x => x.ForceCloseReason).HasMaxLength(1000);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ForceClosedByEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.WorkflowType).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.FieldValuesJson).HasColumnType("nvarchar(max)").IsRequired();
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.CreatedByEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.RequesterEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Position>().WithMany().HasForeignKey(x => x.RequesterPositionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.RequesterEmployeeId, x.CreatedAtUtc });
+            e.HasIndex(x => new { x.WorkflowType, x.Status });
+        });
         // Files attached to a request: deleted together with the request; the uploader cannot be deleted while referenced.
-        modelBuilder.Entity<WorkflowRequestAttachment>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired(); e.Property(x => x.ContentType).HasMaxLength(150).IsRequired(); e.Property(x => x.Content).IsRequired(); e.HasOne<WorkflowRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.UploadedByEmployeeId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => x.RequestId); });
+        modelBuilder.Entity<WorkflowRequestAttachment>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.FileName).HasMaxLength(UploadRules.FileNameMax).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Content).IsRequired();
+            e.HasOne<WorkflowRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.UploadedByEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.RequestId);
+        });
         // Steps of a request: unique per request, round, order and approver; indexed by approver and status for inboxes.
-        modelBuilder.Entity<WorkflowRequestStep>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Name).HasMaxLength(200).IsRequired(); e.Property(x => x.Status).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.Comment).HasMaxLength(2000); e.HasOne<WorkflowRequest>().WithMany(x => x.Steps).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade); e.HasOne<WorkflowStepDefinition>().WithMany().HasForeignKey(x => x.StepDefinitionId).OnDelete(DeleteBehavior.Restrict); e.HasOne<Position>().WithMany().HasForeignKey(x => x.ApproverPositionId).OnDelete(DeleteBehavior.Restrict); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ActedByEmployeeId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => new { x.ApproverPositionId, x.Status }); e.HasIndex(x => new { x.RequestId, x.Round, x.Order, x.ApproverPositionId }).IsUnique(); e.Property(x => x.ApprovalMode).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.RejectPolicy).HasConversion<string>().HasMaxLength(50).IsRequired(); });
+        modelBuilder.Entity<WorkflowRequestStep>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.Comment).HasMaxLength(2000);
+            e.HasOne<WorkflowRequest>().WithMany(x => x.Steps).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<WorkflowStepDefinition>().WithMany().HasForeignKey(x => x.StepDefinitionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Position>().WithMany().HasForeignKey(x => x.ApproverPositionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ActedByEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ApproverPositionId, x.Status });
+            e.HasIndex(x => new { x.RequestId, x.Round, x.Order, x.ApproverPositionId }).IsUnique();
+            e.Property(x => x.ApprovalMode).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.RejectPolicy).HasConversion<string>().HasMaxLength(50).IsRequired();
+        });
         // Actions by the requester (such as cancelling or reopening), indexed by request, round and time.
-        modelBuilder.Entity<WorkflowRequesterAction>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(50).IsRequired(); e.Property(x => x.Reason).HasMaxLength(1000); e.HasOne<WorkflowRequest>().WithMany(x => x.RequesterActions).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => new { x.RequestId, x.Round, x.AtUtc }); });
+        modelBuilder.Entity<WorkflowRequesterAction>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.Property(x => x.Reason).HasMaxLength(1000);
+            e.HasOne<WorkflowRequest>().WithMany(x => x.RequesterActions).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.RequestId, x.Round, x.AtUtc });
+        });
         // Decisions on steps, kept as history, indexed by request, round, order and time.
-        modelBuilder.Entity<WorkflowStepDecision>(e => { e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(50).IsRequired(); e.HasOne<WorkflowRequest>().WithMany(x => x.StepDecisions).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ActedByEmployeeId).OnDelete(DeleteBehavior.Restrict); e.HasOne<Position>().WithMany().HasForeignKey(x => x.ApproverPositionId).OnDelete(DeleteBehavior.Restrict); e.HasIndex(x => new { x.RequestId, x.Round, x.Order, x.ActedAtUtc }); e.HasIndex(x => x.StepId); });
+        modelBuilder.Entity<WorkflowStepDecision>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(50).IsRequired();
+            e.HasOne<WorkflowRequest>().WithMany(x => x.StepDecisions).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.ActedByEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Position>().WithMany().HasForeignKey(x => x.ApproverPositionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.RequestId, x.Round, x.Order, x.ActedAtUtc });
+            e.HasIndex(x => x.StepId);
+        });
         // The approver inbox history filters decisions by the position that decided, newest first.
         modelBuilder.Entity<WorkflowStepDecision>().HasIndex(x => new { x.ApproverPositionId, x.ActedAtUtc });
         // Append-only field history (spec §11.3). Indexed per §20.1: request, actor and timestamp.
@@ -467,7 +808,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasIndex(x => x.EmployeeId);
         });
         // Per-employee appearance settings: cosmetic only, one row per employee, never audited.
-        modelBuilder.Entity<WaitingReminderSetting>(e => { e.HasKey(x => x.EmployeeId); e.Property(x => x.EmployeeId).ValueGeneratedNever(); e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade); });
+        modelBuilder.Entity<WaitingReminderSetting>(e =>
+        {
+            e.HasKey(x => x.EmployeeId);
+            e.Property(x => x.EmployeeId).ValueGeneratedNever();
+            e.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+        });
         // Appearance choices (theme, accent, font, text size, density) are stored as text; one row per employee.
         modelBuilder.Entity<UserUiPreference>(e =>
         {

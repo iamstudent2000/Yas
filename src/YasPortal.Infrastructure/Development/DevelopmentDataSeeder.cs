@@ -104,7 +104,12 @@ public static class DevelopmentDataSeeder
             foreach (var (code, name) in CreateForOthersPermissions.All)
             {
                 var target = await db.Permissions.SingleOrDefaultAsync(x => x.Code == code, ct);
-                if (target is null) { target = new Permission(code, name); db.Permissions.Add(target); await db.SaveChangesAsync(ct); }
+                if (target is null)
+                {
+                    target = new Permission(code, name);
+                    db.Permissions.Add(target);
+                    await db.SaveChangesAsync(ct);
+                }
                 foreach (var g in await db.EmployeePermissions.Where(x => x.PermissionId == legacy.Id).ToListAsync(ct))
                     if (!await db.EmployeePermissions.AnyAsync(x => x.EmployeeId == g.EmployeeId && x.PermissionId == target.Id, ct))
                         db.EmployeePermissions.Add(new EmployeePermission(g.EmployeeId, target.Id));

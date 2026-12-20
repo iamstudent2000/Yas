@@ -58,7 +58,14 @@ else
     {
         if (Modal && !_wasModal)
         {
-            try { await _dialog.FocusAsync(); } catch { /* the page may be closing; losing focus here is harmless */ }
+            try
+            {
+                await _dialog.FocusAsync();
+            }
+            catch
+            {
+                // the page may be closing; losing focus here is harmless
+            }
         }
         _wasModal = Modal;
     }
