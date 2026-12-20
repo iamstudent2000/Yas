@@ -17,7 +17,7 @@
     <div class="stage-card rt-stage @stateClass @(parallel ? "is-parallel" : "")">
         <div class="stage-card-head">
             <span class="rt-stage-icon @stateClass"><i class="ti @WorkflowDisplay.StageStateIcon(summary.State)"></i></span>
-            <strong>مرحله @ToPersianDigits(stage.Key.ToString())</strong>
+            <strong>مرحله @PersianText.ToPersianDigits(stage.Key.ToString())</strong>
             @* Parallel stage badges: whether one approval is enough or all are needed, whether a rejection counts at once or after everybody answered. *@
             @if (parallel)
             {
@@ -26,7 +26,7 @@
                 <span class="badge badge-muted">@(members[0].RejectPolicy == ParallelRejectPolicy.WaitForAll ? "رد پس از پاسخ همه" : "رد فوری")</span>
                 @if (members[0].ApprovalMode == ParallelApprovalMode.All)
                 {
-                    <span class="rt-stage-progress">@ToPersianDigits(summary.Approved.ToString()) از @ToPersianDigits(summary.Total.ToString()) تایید</span>
+                    <span class="rt-stage-progress">@PersianText.ToPersianDigits(summary.Approved.ToString()) از @PersianText.ToPersianDigits(summary.Total.ToString()) تایید</span>
                 }
             }
             <span class="badge @WorkflowDisplay.StageStateBadgeClass(summary.State) rt-stage-status">@WorkflowDisplay.StageStateLabel(summary.State)</span>
@@ -56,7 +56,7 @@
                             }
                             @if (earlierPasses.Count > 0)
                             {
-                                <span class="badge badge-muted">بازگشت خورده — @ToPersianDigits((earlierPasses.Count + 1).ToString())مین بار در حال بررسی</span>
+                                <span class="badge badge-muted">بازگشت خورده — @PersianText.ToPersianDigits((earlierPasses.Count + 1).ToString())مین بار در حال بررسی</span>
                             }
                         </div>
                         <div class="approval-step-meta">
@@ -150,12 +150,4 @@
 
     /// <summary>Whether to show the current holder's name on the current (awaiting-action) step too, not just queued ones.</summary>
     [Parameter] public bool ShowHolderForCurrentStep { get; set; } = true;
-
-    // Shows numbers with Persian digits instead of 0-9.
-    private static string ToPersianDigits(string value)
-    {
-        const string digits = "۰۱۲۳۴۵۶۷۸۹";
-        var chars = value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray();
-        return new string(chars);
-    }
 }

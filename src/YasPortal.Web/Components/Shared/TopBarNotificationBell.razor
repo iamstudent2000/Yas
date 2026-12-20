@@ -12,7 +12,7 @@
     <i class="ti @Icons.Bell"></i>
     @if (_unread > 0)
     {
-        <span class="notification-bell-badge">@(_unread > 99 ? "۹۹+" : ToPersianDigits(_unread.ToString()))</span>
+        <span class="notification-bell-badge">@(_unread > 99 ? "۹۹+" : PersianText.ToPersianDigits(_unread.ToString()))</span>
     }
 </a>
 
@@ -99,12 +99,5 @@
         _timer?.Dispose();
         _cts?.Dispose();
         return ValueTask.CompletedTask;
-    }
-
-    // Converts 0-9 into Persian digits.
-    private static string ToPersianDigits(string value)
-    {
-        const string digits = "۰۱۲۳۴۵۶۷۸۹";
-        return new string(value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray());
     }
 }

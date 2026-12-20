@@ -103,14 +103,14 @@
                     {
                         var removed = _removeIds.Contains(file.Id);
                         <div class="guide-file-row @(removed ? "is-removed" : "")">
-                            <i class="ti @Icons.Attachment"></i><span>@file.FileName</span><small>@SizeText(file.SizeBytes)</small>
+                            <i class="ti @Icons.Attachment"></i><span>@file.FileName</span><small>@PersianText.FileSize(file.SizeBytes)</small>
                             <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleRemove(file.Id)">@(removed ? "نگه‌داشتن" : "حذف")</button>
                         </div>
                     }
                     @foreach (var file in _newFiles)
                     {
                         <div class="guide-file-row is-new">
-                            <i class="ti @Icons.Attachment"></i><span>@file.Name</span><small>@SizeText(file.Content.Length)</small><span class="badge badge-info">جدید</span>
+                            <i class="ti @Icons.Attachment"></i><span>@file.Name</span><small>@PersianText.FileSize(file.Content.Length)</small><span class="badge badge-info">جدید</span>
                             <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _newFiles.Remove(file)">حذف</button>
                         </div>
                     }
@@ -328,9 +328,6 @@
     // otherwise cut the browser's link to the file before the guide is saved.
     private sealed record PendingFile(string Name, byte[] Content);
     private int _pickKey;
-
-    private static string SizeText(long bytes) =>
-        PersianText.ToPersianDigits(bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} مگابایت" : $"{Math.Max(1, bytes / 1024)} کیلوبایت");
 
     // Mark an existing file for removal (or take the mark back); nothing is deleted until the guide is saved.
     // The progress bar shown while a picked file is being read.

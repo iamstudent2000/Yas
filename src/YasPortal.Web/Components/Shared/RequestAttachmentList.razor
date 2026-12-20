@@ -11,7 +11,7 @@
         @foreach (var file in _files)
         {
             <div class="field-summary-item">
-                <span>@SizeText(file.SizeBytes)</span>
+                <span>@PersianText.FileSize(file.SizeBytes)</span>
                 <strong><a href="/requests/files/@file.Id" download="@file.FileName">@file.FileName</a></strong>
             </div>
         }
@@ -39,8 +39,4 @@
         _files = await Attachments.ListAsync(Request.Id);
         _loadedFor = Request.Id;
     }
-
-    // Turns a byte count into a short text in Persian digits, in kilobytes or megabytes.
-    private static string SizeText(long bytes) =>
-        PersianText.ToPersianDigits(bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} مگابایت" : $"{Math.Max(1, bytes / 1024)} کیلوبایت");
 }

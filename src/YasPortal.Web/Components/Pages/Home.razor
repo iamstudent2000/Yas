@@ -60,7 +60,7 @@ else
                         }
                         @if (slide.FileSlideId is Guid fileId)
                         {
-                            <a class="btn btn-secondary" href="/landing/files/@fileId" download="@slide.FileName" target="_blank" rel="noopener"><i class="ti ti-paperclip"></i> @slide.FileName <small dir="ltr">(@FileSizeText(slide.FileSize))</small></a>
+                            <a class="btn btn-secondary" href="/landing/files/@fileId" download="@slide.FileName" target="_blank" rel="noopener"><i class="ti ti-paperclip"></i> @slide.FileName <small dir="ltr">(@PersianText.FileSize(slide.FileSize))</small></a>
                         }
                     </div>
                 </div>
@@ -244,8 +244,6 @@ else
             tiles.Add(new(notifications.Href, "اعلان‌ها", Icons.Bell, unread));
         return tiles;
     }
-
-    private static string FileSizeText(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024.0:0.#} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
     private void Go(int to)
     {

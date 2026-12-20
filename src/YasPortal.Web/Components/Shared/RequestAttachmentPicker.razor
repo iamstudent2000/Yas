@@ -8,7 +8,7 @@
 @* The upload box is hidden once the allowed number of files is reached; below it the chosen files are listed with a remove button. *@
 <div class="form-field is-wide attachment-picker">
     <label class="form-label">
-        <i class="ti @Icons.Attachment"></i> پیوست (اختیاری، حداکثر @ToPersianDigits(WorkflowRequestAttachment.MaxFilesPerRequest.ToString()) فایل، هر کدام تا @ToPersianDigits((UploadRules.MaxBytes / (1024 * 1024)).ToString()) مگابایت)
+        <i class="ti @Icons.Attachment"></i> پیوست (اختیاری، حداکثر @PersianText.ToPersianDigits(WorkflowRequestAttachment.MaxFilesPerRequest.ToString()) فایل، هر کدام تا @PersianText.ToPersianDigits((UploadRules.MaxBytes / (1024 * 1024)).ToString()) مگابایت)
     </label>
     @if (Files.Count < WorkflowRequestAttachment.MaxFilesPerRequest)
     {
@@ -24,7 +24,7 @@
                 <li>
                     <i class="ti @Icons.Attachment"></i>
                     <span>@file.Name</span>
-                    <small>@SizeText(file.Content.LongLength)</small>
+                    <small>@PersianText.FileSize(file.Content.LongLength)</small>
                     <button type="button" class="btn btn-secondary btn-sm" title="حذف پیوست" @onclick="() => Files.Remove(file)"><i class="ti @Icons.Delete"></i></button>
                 </li>
             }
@@ -50,7 +50,7 @@
         // One more than the room, so picking too many is noticed instead of silently dropping the extras.
         var picked = e.GetMultipleFiles(WorkflowRequestAttachment.MaxFilesPerRequest + 1);
         if (picked.Count > room)
-            AppState.AddToast($"حداکثر {ToPersianDigits(WorkflowRequestAttachment.MaxFilesPerRequest.ToString())} فایل می‌توان پیوست کرد.", ToastLevel.Error);
+            AppState.AddToast($"حداکثر {PersianText.ToPersianDigits(WorkflowRequestAttachment.MaxFilesPerRequest.ToString())} فایل می‌توان پیوست کرد.", ToastLevel.Error);
 
         foreach (var file in picked.Take(room))
         {
@@ -74,10 +74,4 @@
         }
         _inputKey++;   // a fresh input, so the same file can be picked again after removing it
     }
-
-    // Turns a byte count into a short text in kilobytes or megabytes, written with Persian digits.
-    private static string SizeText(long bytes) =>
-        ToPersianDigits(bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} مگابایت" : $"{Math.Max(1, bytes / 1024)} کیلوبایت");
-
-    private static string ToPersianDigits(string value) => PersianText.ToPersianDigits(value);
 }
