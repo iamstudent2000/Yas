@@ -165,7 +165,8 @@ public sealed class WorkflowRequestFilter
         // Requester name is part of the full name found through the requester's employee record.
         if (!string.IsNullOrWhiteSpace(RequesterName))
         {
-            var name = PhoneBookText.ForDatabase(RequesterName).Trim(); var name2 = PhoneBookText.ForDatabasePersian(RequesterName).Trim();
+            var name = PhoneBookText.ForDatabase(RequesterName).Trim();
+            var name2 = PhoneBookText.ForDatabasePersian(RequesterName).Trim();
             query = query.Where(x => db.Employees.Any(e => e.Id == x.RequesterEmployeeId && (e.FullName.Contains(name) || e.FullName.Contains(name2))));
         }
         if (!string.IsNullOrWhiteSpace(StepName))

@@ -147,8 +147,14 @@
         _wait = new CancellationTokenSource();
         var token = _wait.Token;
         await EnsureLoadedAsync();
-        try { await Task.Delay(250, token); }
-        catch (TaskCanceledException) { return; }
+        try
+        {
+            await Task.Delay(250, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
         _query = _typed;
     }
 

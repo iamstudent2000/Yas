@@ -37,13 +37,21 @@
     protected override async Task OnParametersSetAsync()
     {
         var section = SectionNav.Find(Group);
-        if (section is null) { _tabs = []; return; }
+        if (section is null)
+        {
+            _tabs = [];
+            return;
+        }
         _title = section.Title;
         var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         _tabs = await SectionNav.VisibleAsync(AuthorizationService, user, section);
         if (_tabs.Any(t => t.BadgeKey is not null))
         {
-            if (!_subscribed) { AppState.OnChange += OnAppStateChanged; _subscribed = true; }
+            if (!_subscribed)
+            {
+                AppState.OnChange += OnAppStateChanged;
+                _subscribed = true;
+            }
             await RefreshBadgesAsync(user);
         }
     }

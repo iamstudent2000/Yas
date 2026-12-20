@@ -140,8 +140,14 @@ public sealed class RequestReportBuilder(
     {
         var request = data.Request;
         Dictionary<string, string?> values;
-        try { values = JsonSerializer.Deserialize<Dictionary<string, string?>>(request.FieldValuesJson) ?? []; }
-        catch (JsonException) { values = []; }
+        try
+        {
+            values = JsonSerializer.Deserialize<Dictionary<string, string?>>(request.FieldValuesJson) ?? [];
+        }
+        catch (JsonException)
+        {
+            values = [];
+        }
 
         var parts = WorkflowFieldCatalog.GetParts(request.WorkflowType);
         var multi = parts.Count > 1;

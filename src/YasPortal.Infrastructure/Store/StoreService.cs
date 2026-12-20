@@ -130,7 +130,8 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var category = await db.StoreCategories.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (category is null) return StoreResult.Fail("گروه پیدا نشد.");
-        if (active) category.Activate(); else category.Deactivate();
+        if (active) category.Activate();
+        else category.Deactivate();
         await db.SaveChangesAsync(ct);
         return StoreResult.Success;
     }
@@ -222,7 +223,8 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (f.CategoryId is Guid cid) q = q.Where(x => x.CategoryId == cid);
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
-            var s = PhoneBookText.ForDatabase(f.Search).Trim(); var s2 = PhoneBookText.ForDatabasePersian(f.Search).Trim();
+            var s = PhoneBookText.ForDatabase(f.Search).Trim();
+            var s2 = PhoneBookText.ForDatabasePersian(f.Search).Trim();
             q = q.Where(x => (x.Name.Contains(s) || x.Name.Contains(s2)) || (x.Code.Contains(s) || x.Code.Contains(s2)));
         }
         if (f.InStock is true) q = q.Where(x => x.Stock > 0);
@@ -237,10 +239,14 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         }
         switch (f.Window)
         {
-            case StoreWindowFilter.Always: q = q.Where(x => x.RequestOpensOn == null && x.RequestClosesOn == null); break;
-            case StoreWindowFilter.Open: q = q.Where(x => (x.RequestOpensOn == null || x.RequestOpensOn <= today) && (x.RequestClosesOn == null || x.RequestClosesOn >= today)); break;
-            case StoreWindowFilter.NotYet: q = q.Where(x => x.RequestOpensOn != null && x.RequestOpensOn > today); break;
-            case StoreWindowFilter.Closed: q = q.Where(x => x.RequestClosesOn != null && x.RequestClosesOn < today); break;
+            case StoreWindowFilter.Always: q = q.Where(x => x.RequestOpensOn == null && x.RequestClosesOn == null);
+            break;
+            case StoreWindowFilter.Open: q = q.Where(x => (x.RequestOpensOn == null || x.RequestOpensOn <= today) && (x.RequestClosesOn == null || x.RequestClosesOn >= today));
+            break;
+            case StoreWindowFilter.NotYet: q = q.Where(x => x.RequestOpensOn != null && x.RequestOpensOn > today);
+            break;
+            case StoreWindowFilter.Closed: q = q.Where(x => x.RequestClosesOn != null && x.RequestClosesOn < today);
+            break;
         }
         return q;
     }
@@ -335,7 +341,11 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
     {
         if (ids.Count == 0) return StoreResult.Fail("هیچ کالایی انتخاب نشده است.");
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        foreach (var item in await db.StoreItems.Where(x => ids.Contains(x.Id)).ToListAsync(ct)) { if (active) item.Activate(); else item.Deactivate(); }
+        foreach (var item in await db.StoreItems.Where(x => ids.Contains(x.Id)).ToListAsync(ct))
+        {
+            if (active) item.Activate();
+            else item.Deactivate();
+        }
         await db.SaveChangesAsync(ct);
         return StoreResult.Success;
     }
@@ -358,7 +368,8 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var item = await db.StoreItems.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return StoreResult.Fail("کالا پیدا نشد.");
-        if (active) item.Activate(); else item.Deactivate();
+        if (active) item.Activate();
+        else item.Deactivate();
         await db.SaveChangesAsync(ct);
         return StoreResult.Success;
     }
@@ -380,7 +391,10 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
     {
         StoreStockMovement movement;
         try { movement = new StoreStockMovement(itemId, kind, quantity, reference, note, byEmployeeId); }
-        catch (ArgumentException) { return StoreResult.Fail("مقدار باید عددی غیر صفر با حداکثر سه رقم اعشار باشد (برای ورود، خروج و برگشت مثبت)."); }
+        catch (ArgumentException)
+        {
+            return StoreResult.Fail("مقدار باید عددی غیر صفر با حداکثر سه رقم اعشار باشد (برای ورود، خروج و برگشت مثبت).");
+        }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var item = await db.StoreItems.AsNoTracking().FirstOrDefaultAsync(x => x.Id == itemId, ct);
@@ -414,7 +428,8 @@ public sealed class StoreService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (toUtcExclusive is DateTime t) q = q.Where(x => x.m.CreatedAtUtc < t);
         if (!string.IsNullOrWhiteSpace(text))
         {
-            var s = PhoneBookText.ForDatabase(text).Trim(); var s2 = PhoneBookText.ForDatabasePersian(text).Trim();
+            var s = PhoneBookText.ForDatabase(text).Trim();
+            var s2 = PhoneBookText.ForDatabasePersian(text).Trim();
             q = q.Where(x => (x.m.Reference != null && (x.m.Reference.Contains(s) || x.m.Reference.Contains(s2))) || (x.m.Note != null && (x.m.Note.Contains(s) || x.m.Note.Contains(s2))));
         }
         var total = await q.CountAsync(ct);

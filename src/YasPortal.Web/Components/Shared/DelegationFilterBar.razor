@@ -34,8 +34,18 @@
         /// <summary>True while a search or status choice narrows the list (sorting alone does not).</summary>
         public bool IsActive => AppliedCount > 0;
 
-        public void Apply() { AppliedSearch = Search.Trim(); AppliedStatus = Status; }
-        public void Reset() { Search = ""; Status = ""; AppliedSearch = ""; AppliedStatus = ""; }
+        public void Apply()
+        {
+            AppliedSearch = Search.Trim();
+            AppliedStatus = Status;
+        }
+        public void Reset()
+        {
+            Search = "";
+            Status = "";
+            AppliedSearch = "";
+            AppliedStatus = "";
+        }
     }
 
     // The page hands in the filter state it owns; this bar edits it.
@@ -76,7 +86,20 @@
         SortSelect.Option("position:asc", "نام سمت"),
     ];
 
-    private Task SearchAsync() { State.Apply(); return Changed.InvokeAsync(); }
-    private Task ClearAsync() { State.Reset(); _resetKey++; return Changed.InvokeAsync(); }
-    private Task OnSortAsync(string value) { State.Sort = value; return Changed.InvokeAsync(); }
+    private Task SearchAsync()
+    {
+        State.Apply();
+        return Changed.InvokeAsync();
+    }
+    private Task ClearAsync()
+    {
+        State.Reset();
+        _resetKey++;
+        return Changed.InvokeAsync();
+    }
+    private Task OnSortAsync(string value)
+    {
+        State.Sort = value;
+        return Changed.InvokeAsync();
+    }
 }

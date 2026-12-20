@@ -141,8 +141,14 @@
         Audit.PendingExportFilters = FilterSnapshot?.Invoke();
         // tells the page's export which file to make; always switched off again, even if the export fails
         ExportFile.Pdf = pdf;
-        try { await callback.InvokeAsync(); }
-        finally { ExportFile.Pdf = false; }
+        try
+        {
+            await callback.InvokeAsync();
+        }
+        finally
+        {
+            ExportFile.Pdf = false;
+        }
     }
 
     // Search: ignored if one is already running; otherwise the page reloads, and the search with its filters is written to the audit log.

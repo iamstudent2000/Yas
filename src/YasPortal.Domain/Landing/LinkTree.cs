@@ -74,7 +74,11 @@ public sealed class LinkTree
             var seen = new HashSet<Guid>();
             while (current is Guid id)
             {
-                if (!byId.TryGetValue(id, out var g) || !g.IsActive || !seen.Add(id)) { ok = false; break; }
+                if (!byId.TryGetValue(id, out var g) || !g.IsActive || !seen.Add(id))
+                {
+                    ok = false;
+                    break;
+                }
                 current = g.ParentId;
             }
             if (ok) visible.Add(group.Id);
