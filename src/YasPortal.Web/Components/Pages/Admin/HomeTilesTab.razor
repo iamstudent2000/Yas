@@ -6,6 +6,7 @@
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IPermissionChecker PermissionChecker
 @inject AppState AppState
+@inject ILogger<HomeTilesTab> Logger
 
 @* The "کاشی‌ها" tab of /admin/links: the (at most four) big tiles of the last section of the home page. People with the view permission *@
 @* can look; people with the manage permission can add, edit, switch on or off and delete tiles. Adding is closed while four tiles exist. *@
@@ -176,31 +177,47 @@ else
     // Switch a tile on or off.
     private async Task ToggleAsync(Guid id)
     {
-        if (!await AllowedAsync()) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var tile = await db.HomeTiles.SingleOrDefaultAsync(x => x.Id == id);
-        if (tile is not null)
+        try
         {
-            if (tile.IsActive) tile.Deactivate(); else tile.Activate();
-            await db.SaveChangesAsync();
+            if (!await AllowedAsync()) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var tile = await db.HomeTiles.SingleOrDefaultAsync(x => x.Id == id);
+            if (tile is not null)
+            {
+                if (tile.IsActive) tile.Deactivate(); else tile.Activate();
+                await db.SaveChangesAsync();
+            }
+            await LoadAsync();
         }
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Delete a tile.
     private async Task DeleteAsync(Guid id)
     {
-        _confirmId = null;
-        if (!await AllowedAsync()) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var tile = await db.HomeTiles.SingleOrDefaultAsync(x => x.Id == id);
-        if (tile is not null)
+        try
         {
-            db.HomeTiles.Remove(tile);
-            await db.SaveChangesAsync();
-            AppState.AddToast("کاشی حذف شد.", ToastLevel.Success);
+            _confirmId = null;
+            if (!await AllowedAsync()) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var tile = await db.HomeTiles.SingleOrDefaultAsync(x => x.Id == id);
+            if (tile is not null)
+            {
+                db.HomeTiles.Remove(tile);
+                await db.SaveChangesAsync();
+                AppState.AddToast("کاشی حذف شد.", ToastLevel.Success);
+            }
+            if (_editingId == id) ResetForm();
+            await LoadAsync();
         }
-        if (_editingId == id) ResetForm();
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "DeleteAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
+        }
     }
 }

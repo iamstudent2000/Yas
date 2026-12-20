@@ -14,6 +14,7 @@
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IPermissionChecker PermissionChecker
 @inject AppState AppState
+@inject ILogger<PortalLinks> Logger
 
 @* Admin page for the links shown on the portal home page (address /admin/links). Links are arranged in groups, and groups *@
 @* can sit inside other groups up to a limited depth. People with the view permission can look; people with the manage *@
@@ -539,37 +540,53 @@
     // Switch a group on or off.
     private async Task ToggleGroupAsync(Guid id)
     {
-        if (!await AllowedAsync()) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var group = await db.LinkGroups.SingleOrDefaultAsync(x => x.Id == id);
-        if (group is not null)
+        try
         {
-            if (group.IsActive) group.Deactivate(); else group.Activate();
-            await db.SaveChangesAsync();
+            if (!await AllowedAsync()) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var group = await db.LinkGroups.SingleOrDefaultAsync(x => x.Id == id);
+            if (group is not null)
+            {
+                if (group.IsActive) group.Deactivate(); else group.Activate();
+                await db.SaveChangesAsync();
+            }
+            await LoadAsync();
         }
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleGroupAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Delete a group. Refused while it still has sub-groups or links: they must be moved or deleted first.
     private async Task DeleteGroupAsync(Guid id)
     {
-        _confirmGroupId = null;
-        if (!await AllowedAsync()) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        if (await db.LinkGroups.AnyAsync(x => x.ParentId == id) || await db.PortalLinks.AnyAsync(x => x.GroupId == id))
+        try
         {
-            AppState.AddToast("این گروه خالی نیست؛ ابتدا زیرگروه‌ها و پیوندهایش را جابه‌جا یا حذف کنید.", ToastLevel.Error);
-            return;
+            _confirmGroupId = null;
+            if (!await AllowedAsync()) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            if (await db.LinkGroups.AnyAsync(x => x.ParentId == id) || await db.PortalLinks.AnyAsync(x => x.GroupId == id))
+            {
+                AppState.AddToast("این گروه خالی نیست؛ ابتدا زیرگروه‌ها و پیوندهایش را جابه‌جا یا حذف کنید.", ToastLevel.Error);
+                return;
+            }
+            var group = await db.LinkGroups.SingleOrDefaultAsync(x => x.Id == id);
+            if (group is not null)
+            {
+                db.LinkGroups.Remove(group);
+                await db.SaveChangesAsync();
+                AppState.AddToast("گروه حذف شد.", ToastLevel.Success);
+            }
+            if (_editingGroupId == id) ResetGroupForm();
+            await LoadAsync();
         }
-        var group = await db.LinkGroups.SingleOrDefaultAsync(x => x.Id == id);
-        if (group is not null)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            db.LinkGroups.Remove(group);
-            await db.SaveChangesAsync();
-            AppState.AddToast("گروه حذف شد.", ToastLevel.Success);
+            Logger.LogError(ex, "DeleteGroupAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
         }
-        if (_editingGroupId == id) ResetGroupForm();
-        await LoadAsync();
     }
 
     // ---- links ----
@@ -661,32 +678,48 @@
     // Switch a link on or off.
     private async Task ToggleLinkAsync(Guid id)
     {
-        if (!await AllowedAsync()) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var link = await db.PortalLinks.SingleOrDefaultAsync(x => x.Id == id);
-        if (link is not null)
+        try
         {
-            if (link.IsActive) link.Deactivate(); else link.Activate();
-            await db.SaveChangesAsync();
+            if (!await AllowedAsync()) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var link = await db.PortalLinks.SingleOrDefaultAsync(x => x.Id == id);
+            if (link is not null)
+            {
+                if (link.IsActive) link.Deactivate(); else link.Activate();
+                await db.SaveChangesAsync();
+            }
+            await LoadAsync();
         }
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "ToggleLinkAsync failed");
+            AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // Delete a link.
     private async Task DeleteLinkAsync(Guid id)
     {
-        _confirmLinkId = null;
-        if (!await AllowedAsync()) return;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var link = await db.PortalLinks.SingleOrDefaultAsync(x => x.Id == id);
-        if (link is not null)
+        try
         {
-            db.PortalLinks.Remove(link);
-            await db.SaveChangesAsync();
-            AppState.AddToast("پیوند حذف شد.", ToastLevel.Success);
+            _confirmLinkId = null;
+            if (!await AllowedAsync()) return;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var link = await db.PortalLinks.SingleOrDefaultAsync(x => x.Id == id);
+            if (link is not null)
+            {
+                db.PortalLinks.Remove(link);
+                await db.SaveChangesAsync();
+                AppState.AddToast("پیوند حذف شد.", ToastLevel.Success);
+            }
+            if (_editingLinkId == id) ResetLinkForm();
+            await LoadAsync();
         }
-        if (_editingLinkId == id) ResetLinkForm();
-        await LoadAsync();
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "DeleteLinkAsync failed");
+            AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
+        }
     }
 
     // ---- bulk import ----
