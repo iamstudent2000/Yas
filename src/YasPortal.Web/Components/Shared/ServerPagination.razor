@@ -11,16 +11,16 @@
                     @* Drop-down for how many rows to show per page. *@
                     @foreach (var size in PageSizes)
                     {
-                        <option value="@size">@ToPersianDigits(size.ToString())</option>
+                        <option value="@size">@PersianText.ToPersianDigits(size.ToString())</option>
                     }
                 </select>
                 <i class="ti @Icons.ChevronDown server-pagination-size-icon"></i>
             </div>
             <span>مورد</span>
         </div>
-        <span class="server-pagination-info"><strong>@ToPersianDigits((((Page - 1) * PageSize) +
-                                                1).ToString())–@ToPersianDigits(Math.Min(Page * PageSize, TotalCount).ToString())</strong><span
-            class="server-pagination-info-muted">از @ToPersianDigits(TotalCount.ToString("N0"))</span></span>
+        <span class="server-pagination-info"><strong>@PersianText.ToPersianDigits((((Page - 1) * PageSize) +
+                                                1).ToString())–@PersianText.ToPersianDigits(Math.Min(Page * PageSize, TotalCount).ToString())</strong><span
+            class="server-pagination-info-muted">از @PersianText.ToPersianDigits(TotalCount.ToString("N0"))</span></span>
             @* Previous / next buttons and page numbers (at most five at a time, with first and last page and '...' for gaps). *@
             @* Hidden when everything fits on one page. *@
             @if (TotalPages > 1)
@@ -31,7 +31,7 @@
                     @if (Pages.First() > 1)
                     {
                         <button type="button" class="server-pagination-page" disabled="@Busy"
-                                @onclick="() => GoAsync(1)">@ToPersianDigits("1")</button>
+                                @onclick="() => GoAsync(1)">@PersianText.ToPersianDigits("1")</button>
                         @if (Pages.First() > 2)
                         {
                             <span class="server-pagination-ellipsis">…</span>
@@ -41,7 +41,7 @@
                     {
                         <button type="button" class="server-pagination-page @(p == Page ? "active" : "")" disabled="@Busy"
                                 aria-current="@(p == Page ? "page" : null)"
-                                @onclick="() => GoAsync(p)">@ToPersianDigits(p.ToString())</button>
+                                @onclick="() => GoAsync(p)">@PersianText.ToPersianDigits(p.ToString())</button>
                     }
                     @if (Pages.Last() < TotalPages)
                     {
@@ -50,7 +50,7 @@
                             <span class="server-pagination-ellipsis">…</span>
                         }
                         <button type="button" class="server-pagination-page" disabled="@Busy"
-                                @onclick="() => GoAsync(TotalPages)">@ToPersianDigits(TotalPages.ToString())</button>
+                                @onclick="() => GoAsync(TotalPages)">@PersianText.ToPersianDigits(TotalPages.ToString())</button>
                     }
                     <button type="button" class="server-pagination-nav" disabled="@(Page >= TotalPages || Busy)"
                             @onclick="() => GoAsync(Page + 1)" aria-label="صفحه بعدی"><i class="ti @Icons.PageNext"></i></button>
@@ -81,10 +81,6 @@ Math.Min(TotalPages, 5));
         if (int.TryParse(args.Value?.ToString(), out var
 size) && PageSizes.Contains(size)) return PageSizeChanged.InvokeAsync(size); return Task.CompletedTask;
     }
-    // Shows numbers with Persian digits instead of 0-9.
-    private static string ToPersianDigits(string
-value) => value.Replace('0', '۰').Replace('1', '۱').Replace('2', '۲').Replace('3', '۳').Replace('4', '۴').Replace('5',
-'۵').Replace('6', '۶').Replace('7', '۷').Replace('8', '۸').Replace('9', '۹');
 }
 <style>
     .server-pagination {

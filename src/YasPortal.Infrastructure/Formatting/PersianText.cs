@@ -37,4 +37,13 @@ public static class PersianText
         var chars = value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray();
         return new string(chars);
     }
+
+    // A file size as short Persian text: kilobytes below one megabyte, megabytes above, with Persian digits.
+    public static string FileSize(long bytes)
+    {
+        var text = bytes >= 1024 * 1024
+            ? $"{(bytes / 1024d / 1024d).ToString("0.#", CultureInfo.InvariantCulture)} مگابایت"
+            : $"{Math.Max(1, bytes / 1024)} کیلوبایت";
+        return ToPersianDigits(text);
+    }
 }

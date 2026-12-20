@@ -58,7 +58,7 @@
             <p class="muted" style="margin-top:10px">
                 @if (_autoEnabled)
                 {
-                    <span>روش فعال: <strong>خودکار</strong> — هر روز رویدادهای قدیمی‌تر از @ToPersianDigits(_savedMonths.ToString()) ماه بایگانی می‌شود.</span>
+                    <span>روش فعال: <strong>خودکار</strong> — هر روز رویدادهای قدیمی‌تر از @PersianText.ToPersianDigits(_savedMonths.ToString()) ماه بایگانی می‌شود.</span>
                 }
                 else
                 {
@@ -66,7 +66,7 @@
                 }
                 @if (_lastRunUtc is DateTime lastRun)
                 {
-                    <span> آخرین اجرای خودکار: @ToPersianDate(lastRun.ToLocalTime()) @ToPersianDigits(lastRun.ToLocalTime().ToString("HH:mm")) (@ToPersianDigits(_lastRunCount.ToString("N0")) رویداد)</span>
+                    <span> آخرین اجرای خودکار: @ToPersianDate(lastRun.ToLocalTime()) @PersianText.ToPersianDigits(lastRun.ToLocalTime().ToString("HH:mm")) (@PersianText.ToPersianDigits(_lastRunCount.ToString("N0")) رویداد)</span>
                 }
             </p>
             <div class="admin-row-grid" style="margin-top:12px">
@@ -78,7 +78,7 @@
                 </div></div>
                 @if (_archiveCount is int n)
                 {
-                    <div class="form-field"><span class="badge badge-muted">@ToPersianDigits(n.ToString("N0")) رویداد قابل بایگانی است</span></div>
+                    <div class="form-field"><span class="badge badge-muted">@PersianText.ToPersianDigits(n.ToString("N0")) رویداد قابل بایگانی است</span></div>
                 }
             </div>
         </section>
@@ -114,7 +114,7 @@
             </div>
             @if (_hasSearched)
             {
-                <span class="badge badge-muted"><i class="ti @Icons.EventCount"></i> @ToPersianDigits(_totalCount.ToString("N0")) رویداد</span>
+                <span class="badge badge-muted"><i class="ti @Icons.EventCount"></i> @PersianText.ToPersianDigits(_totalCount.ToString("N0")) رویداد</span>
             }
             else
             {
@@ -148,7 +148,7 @@
                     @foreach(var row in _rows){
                         var local=row.OccurredAtUtc.ToLocalTime();
                         <tr @key="row.Id">
-                            <td class="date-cell"><strong>@ToPersianDate(local)</strong><small class="muted">@ToPersianDigits(local.ToString("HH:mm:ss"))</small></td>
+                            <td class="date-cell"><strong>@ToPersianDate(local)</strong><small class="muted">@PersianText.ToPersianDigits(local.ToString("HH:mm:ss"))</small></td>
                             <td><div class="admin-actor"><span class="admin-avatar"><i class="ti @Icons.User"></i></span><span class="admin-truncate" lang="en" data-persian-digits="off" title="@(row.EmployeeName ?? (row.EmployeeId is null ? "سیستم" : row.EmployeeId.ToString()))">@(row.EmployeeName ?? (row.EmployeeId is null ? "سیستم" : row.EmployeeId.ToString()))</span></div></td>
                             <td><span class="admin-truncate" lang="en" data-persian-digits="off" title="@(row.PositionName ?? "-")">@(row.PositionName ?? (row.ActivePositionId is null ? "-" : row.ActivePositionId.ToString()))</span></td>
                             <td><span class="admin-action @GetActionClass(row.Action)"><i class="ti @GetActionIcon(row.Action)"></i>@GetActionText(row.Action)</span></td>
@@ -169,7 +169,7 @@
         <div class="admin-modal-overlay" @onclick="CloseDetails">
             <section class="admin-modal" dir="rtl" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
                 <header class="admin-modal-header">
-                    <div><div class="muted">جزئیات رویداد</div><h2>@GetActionText(_selected.Action) · @GetEntityText(_selected.EntityType)</h2><div class="muted"><i class="ti @Icons.Clock"></i> @ToPersianDate(_selected.OccurredAtUtc.ToLocalTime()) @ToPersianDigits(_selected.OccurredAtUtc.ToLocalTime().ToString("HH:mm:ss"))</div></div>
+                    <div><div class="muted">جزئیات رویداد</div><h2>@GetActionText(_selected.Action) · @GetEntityText(_selected.EntityType)</h2><div class="muted"><i class="ti @Icons.Clock"></i> @ToPersianDate(_selected.OccurredAtUtc.ToLocalTime()) @PersianText.ToPersianDigits(_selected.OccurredAtUtc.ToLocalTime().ToString("HH:mm:ss"))</div></div>
                     <button type="button" class="btn btn-secondary btn-sm" @onclick="CloseDetails" aria-label="بستن"><i class="ti @Icons.Close"></i></button>
                 </header>
                 <div class="admin-modal__body">
@@ -568,7 +568,6 @@
         AuditEntityTypes.Session=>"نشست",AuditEntityTypes.Report=>"گزارش / فهرست",AuditEntityTypes.Access=>"دسترسی",AuditEntityTypes.Notification=>"اعلان",AuditEntityTypes.AuditRecord=>"رویداد ثبت‌شده",_=>e};
     // Dates and numbers are shown with the Persian calendar and Persian digits.
     private static string ToPersianDate(DateTime date)=>PersianText.ToPersianDate(date);
-    private static string ToPersianDigits(string value)=>PersianText.ToPersianDigits(value);
     // Draw the before / after values of an event as a small table of field name and value.
     private RenderFragment RenderJson(string? json)=>builder=>{if(string.IsNullOrWhiteSpace(json)){builder.AddMarkupContent(0,"<div class='empty-state admin-change-empty'><i class='ti " + Icons.Inactive + "'></i><strong>بدون تغییر</strong><span>در این مرحله داده‌ای ثبت نشده است.</span></div>");return;}try{using var doc=JsonDocument.Parse(json);var i=0;builder.OpenElement(i++,"div");builder.AddAttribute(i++,"class","effective-list admin-json-properties");foreach(var p in doc.RootElement.EnumerateObject()){builder.OpenElement(i++,"div");builder.AddAttribute(i++,"class","effective-row admin-json-property");builder.OpenElement(i++,"strong");builder.AddAttribute(i++,"class","admin-json-key");builder.AddContent(i++,GetPropertyText(p.Name));builder.CloseElement();builder.OpenElement(i++,"span");builder.AddAttribute(i++,"class","admin-json-value");builder.AddAttribute(i++,"lang","en");builder.AddAttribute(i++,"data-persian-digits","off");builder.AddContent(i++,FormatJsonValue(p.Name,p.Value));builder.CloseElement();builder.CloseElement();}builder.CloseElement();}catch{builder.AddMarkupContent(0,$"<div class='admin-json-fallback'><span>داده خام</span><pre dir='ltr'>{System.Net.WebUtility.HtmlEncode(json)}</pre></div>");}};
     private static string GetPropertyText(string n)=>n switch{"Id"=>"شناسه","Code"=>"کد","Name"=>"نام","FullName"=>"نام و نام خانوادگی","Username"=>"نام کاربری","IsActive"=>"فعال","OrganizationId"=>"سازمان","PositionId"=>"سمت","EmployeeId"=>"کارمند","PermissionId"=>"مجوز","GroupId"=>"گروه مجوز","StartedAt"=>"تاریخ شروع","EndedAt"=>"تاریخ پایان",
@@ -594,7 +593,7 @@
             {
                 var utc=moment.Kind==DateTimeKind.Unspecified?DateTime.SpecifyKind(moment,DateTimeKind.Utc):moment.ToUniversalTime();
                 var local=utc.ToLocalTime();
-                return ToPersianDate(local)+" "+ToPersianDigits(local.ToString("HH:mm:ss"));
+                return ToPersianDate(local)+" "+PersianText.ToPersianDigits(local.ToString("HH:mm:ss"));
             }
             // Event details (searches, request views) store enums by name; show the same wording as the request pages.
             if(s is not null)

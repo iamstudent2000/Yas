@@ -64,7 +64,7 @@ else
                     @foreach (var file in _files)
                     {
                         <a class="guide-file" href="/guides/files/@file.Id" download="@file.FileName">
-                            <i class="ti @Icons.Attachment"></i><span>@file.FileName</span><small>@SizeText(file.SizeBytes)</small>
+                            <i class="ti @Icons.Attachment"></i><span>@file.FileName</span><small>@PersianText.FileSize(file.SizeBytes)</small>
                         </a>
                     }
                 </div>
@@ -81,10 +81,6 @@ else
     private UserGuide? _guide;
     private string _html = "";
     private IReadOnlyList<GuideFileItem> _files = [];
-
-    // Turns a byte count into a short text in Persian digits, in kilobytes or megabytes.
-    private static string SizeText(long bytes) =>
-        PersianText.ToPersianDigits(bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} مگابایت" : $"{Math.Max(1, bytes / 1024)} کیلوبایت");
 
     // Decide who is looking (signed in or not, may preview any guide, or is the author) and ask the provider for the guide.
     protected override async Task OnParametersSetAsync()

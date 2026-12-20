@@ -5,7 +5,7 @@
 @if (_headline is not null)
 {
     <span class="rq-now @(_days >= 3 ? "is-late" : "")">
-        <span class="rq-now-stage">مرحله @ToPersianDigits(_headline.StageNumber.ToString()) از @ToPersianDigits(_headline.StageCount.ToString())</span>
+        <span class="rq-now-stage">مرحله @PersianText.ToPersianDigits(_headline.StageNumber.ToString()) از @PersianText.ToPersianDigits(_headline.StageCount.ToString())</span>
         @* The names of the people or positions the request is waiting for (can be hidden by the page). *@
         @if (ShowWaitingFor)
         {
@@ -37,13 +37,6 @@
     {
         0 => "از امروز",
         1 => "از دیروز",
-        _ => $"{ToPersianDigits(_days.ToString())} روز است",
+        _ => $"{PersianText.ToPersianDigits(_days.ToString())} روز است",
     };
-
-    // Converts 0-9 into Persian digits.
-    private static string ToPersianDigits(string value)
-    {
-        const string digits = "۰۱۲۳۴۵۶۷۸۹";
-        return new string(value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray());
-    }
 }

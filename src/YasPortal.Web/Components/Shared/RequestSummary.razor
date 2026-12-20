@@ -83,7 +83,7 @@
                     }
                     else
                     {
-                        <text>@ToPersianDigits(view.Order.ToString())</text>
+                        <text>@PersianText.ToPersianDigits(view.Order.ToString())</text>
                     }
                 </span>
                 @if (i < stageViews.Count - 1)
@@ -107,7 +107,7 @@
     <div class="field-summary-item"><span>شناسه درخواست</span><strong dir="ltr">#@(Request.Id.ToString("N")[..8])</strong></div>
     @if (isMultiPart)
     {
-        <p class="round-heading">بخش @ToPersianDigits(formParts[0].Part.ToString()): @formParts[0].Title</p>
+        <p class="round-heading">بخش @PersianText.ToPersianDigits(formParts[0].Part.ToString()): @formParts[0].Title</p>
     }
     @foreach (var field in WorkflowFieldCatalog.GetFields(Request.WorkflowType, 1))
     {
@@ -131,7 +131,7 @@
             .Where(x => !string.IsNullOrWhiteSpace(x.Value))
             .ToList();
         <div class="field-summary">
-            <p class="round-heading">بخش @ToPersianDigits(part.Part.ToString()): @part.Title</p>
+            <p class="round-heading">بخش @PersianText.ToPersianDigits(part.Part.ToString()): @part.Title</p>
             @if (filled.Count == 0)
             {
                 <div class="field-summary-item"><span>وضعیت</span><strong class="muted">هنوز تکمیل نشده است</strong></div>
@@ -157,7 +157,7 @@
         {
             var by = EmployeeNames.TryGetValue(reopen.EmployeeId, out var reopenedBy) ? reopenedBy : null;
             <div class="field-summary-item">
-                <span>بازگشایی رد‌شده (دور @ToPersianDigits(reopen.Round.ToString()))</span>
+                <span>بازگشایی رد‌شده (دور @PersianText.ToPersianDigits(reopen.Round.ToString()))</span>
                 <strong>@(string.IsNullOrWhiteSpace(reopen.Reason) ? "—" : reopen.Reason)</strong>
                 <div class="approval-step-meta">@(by is null ? "" : by + " · ")@PersianText.ToPersianDateTime(reopen.AtUtc)</div>
             </div>
@@ -178,7 +178,7 @@
             var newText = field is null ? change.NewValue : WorkflowDisplay.FormatFieldValue(field, change.NewValue);
             var editor = EmployeeNames.TryGetValue(change.ChangedByEmployeeId, out var en) ? en : null;
             <div class="field-summary-item">
-                <span>@label (دور @ToPersianDigits(change.Round.ToString()))</span>
+                <span>@label (دور @PersianText.ToPersianDigits(change.Round.ToString()))</span>
                 <strong>@(string.IsNullOrWhiteSpace(oldText) ? "—" : oldText) ← @(string.IsNullOrWhiteSpace(newText) ? "—" : newText)</strong>
                 <div class="approval-step-meta">@(editor is null ? "" : editor + " · ")@PersianText.ToPersianDateTime(change.ChangedAtUtc)</div>
             </div>
@@ -206,7 +206,7 @@
     {
         @if (roundKeys.Count > 1)
         {
-            <p class="round-heading">دور @ToPersianDigits(roundKey.ToString()) (فعلی)</p>
+            <p class="round-heading">دور @PersianText.ToPersianDigits(roundKey.ToString()) (فعلی)</p>
         }
         @* The step-by-step approval flow of the current round. *@
         <RequestFlow Request="Request" RoundKey="roundKey" RoundSteps="roundSteps" IsCurrentRound="true"
@@ -221,7 +221,7 @@
             @* Button that opens or closes an earlier round. *@
             <button type="button" class="round-history-toggle" @onclick="() => ToggleRound(roundKey)">
                 <i class="ti @(expanded ? Icons.ChevronUp : Icons.ChevronDown)"></i>
-                <span>دور @ToPersianDigits(roundKey.ToString()) (پیشین — بازگشت به درخواست‌کننده)</span>
+                <span>دور @PersianText.ToPersianDigits(roundKey.ToString()) (پیشین — بازگشت به درخواست‌کننده)</span>
             </button>
             @* Only an expanded earlier round draws its flow. *@
             @if (expanded)
@@ -412,7 +412,7 @@ else
                 return (Icons.Awaiting, "is-awaiting",
                     waiting.Count == 1
                         ? "در انتظار تصمیم " + Who(waiting[0]) + "."
-                        : $"در انتظار {ToPersianDigits(waiting.Count.ToString())} تاییدکننده هم‌زمان: " + string.Join("، ", waiting.Select(Who)) + ".");
+                        : $"در انتظار {PersianText.ToPersianDigits(waiting.Count.ToString())} تاییدکننده هم‌زمان: " + string.Join("، ", waiting.Select(Who)) + ".");
             }
 
             case WorkflowRequestStatus.Approved:
@@ -432,13 +432,5 @@ else
             default:
                 return (Icons.ForceClose, "is-skipped", Request.ForceClosedByEmployeeId is not null ? "درخواست توسط مدیر سامانه بسته شد." : "درخواست لغو شد.");
         }
-    }
-
-    // Turn 0-9 into Persian digits for display.
-    private static string ToPersianDigits(string value)
-    {
-        const string digits = "۰۱۲۳۴۵۶۷۸۹";
-        var chars = value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray();
-        return new string(chars);
     }
 }

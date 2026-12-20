@@ -62,7 +62,7 @@
                             </span>
                         </div>
                         <div class="admin-list-meta">
-                            <span class="admin-pill"><i class="ti @Icons.StepCount"></i> @ToPersianDigits(StepCountFor(type).ToString()) مرحله فعال</span>
+                            <span class="admin-pill"><i class="ti @Icons.StepCount"></i> @PersianText.ToPersianDigits(StepCountFor(type).ToString()) مرحله فعال</span>
                             @* A type without any active step cannot take requests, so the card says it. *@
                             @if (StepCountFor(type) == 0)
                             {
@@ -93,7 +93,7 @@
                         <div class="empty-state" role="alert">
                             <i class="ti @Icons.Restricted"></i>
                             <strong>تغییر مراحل فعلاً ممکن نیست</strong>
-                            <span>@ToPersianDigits(_blockingCount.ToString()) درخواست فعال از این نوع در جریان است. تا زمانی که این درخواست‌ها تعیین تکلیف نشوند، مراحل این گردش‌کار قابل تغییر نیست.
+                            <span>@PersianText.ToPersianDigits(_blockingCount.ToString()) درخواست فعال از این نوع در جریان است. تا زمانی که این درخواست‌ها تعیین تکلیف نشوند، مراحل این گردش‌کار قابل تغییر نیست.
                                 <a href="/admin/active-requests">مشاهده و تعیین تکلیف درخواست‌های فعال</a></span>
                         </div>
                     }
@@ -157,8 +157,8 @@
                                     <option value="@PlacementEnd">مرحله جدید در انتهای مسیر</option>
                                     @foreach (var order in _steps.Select(x => x.Order).Distinct().OrderBy(x => x))
                                     {
-                                        <option value="@($"after:{order}")">مرحله جدید، بعد از مرحله @ToPersianDigits(order.ToString())</option>
-                                        <option value="@($"join:{order}")">تاییدکننده موازی در مرحله @ToPersianDigits(order.ToString())</option>
+                                        <option value="@($"after:{order}")">مرحله جدید، بعد از مرحله @PersianText.ToPersianDigits(order.ToString())</option>
+                                        <option value="@($"join:{order}")">تاییدکننده موازی در مرحله @PersianText.ToPersianDigits(order.ToString())</option>
                                     }
                                 </select>
                                 <p class="muted">«موازی» یعنی این تاییدکننده هم‌زمان با تاییدکننده‌های همان مرحله تصمیم می‌گیرد. شرط تکمیل و سیاست رد را در سرتیتر کارت همان مرحله تنظیم می‌کنید.</p>
@@ -183,7 +183,7 @@
                                 <option value="0">— هیچ بخشی (فقط تصمیم می‌گیرد) —</option>
                                 @foreach (var part in WorkflowFieldCatalog.GetParts(_selectedType).Where(p => p.Part > 1))
                                 {
-                                    <option value="@part.Part">بخش @ToPersianDigits(part.Part.ToString()): @part.Title</option>
+                                    <option value="@part.Part">بخش @PersianText.ToPersianDigits(part.Part.ToString()): @part.Title</option>
                                 }
                             </select>
                             <p class="muted">این فرم چندبخشی است. بخش اول را درخواست‌کننده پر می‌کند؛ هر بخش بعدی به یک مرحله‌ی تایید اختصاص می‌یابد: یک تاییدکننده، یا یک گروه موازی با شرط «تایید یکی کافی است» (هر عضوی که اول تایید کند بخش را پر می‌کند و تنظیم برای همه‌ی اعضای گروه یکسان می‌شود). مرحله‌ی «ارجاع پله‌به‌پله» نمی‌تواند بخشی را تکمیل کند. تاییدکننده پیش از تایید باید آن بخش را تکمیل کند.</p>
@@ -209,7 +209,7 @@
                                 @if (_canManage && HasDraft)
                                 {
                                     <div class="draft-bar" role="status">
-                                        <span><i class="ti @Icons.Alert"></i> تغییرات ذخیره‌نشده: @ToPersianDigits(DraftChangeCount.ToString()) مرحله</span>
+                                        <span><i class="ti @Icons.Alert"></i> تغییرات ذخیره‌نشده: @PersianText.ToPersianDigits(DraftChangeCount.ToString()) مرحله</span>
                                         <span class="form-actions">
                                             <button type="button" class="btn btn-primary" disabled="@_savingDraft" @onclick="SaveDraftAsync"><i class="ti @Icons.Save"></i> ذخیره تغییرات</button>
                                             <button type="button" class="btn btn-secondary" disabled="@_savingDraft" @onclick="CancelDraftAsync">انصراف</button>
@@ -251,7 +251,7 @@
                                                 var parallel = members.Count > 1;
                                                 <div class="stage-card @(parallel ? "is-parallel" : "")">
                                                     <div class="stage-card-head">
-                                                        <span class="admin-list-avatar">@ToPersianDigits(stage.Key.ToString())</span>
+                                                        <span class="admin-list-avatar">@PersianText.ToPersianDigits(stage.Key.ToString())</span>
                                                         <strong>@(parallel ? "مرحله موازی" : "مرحله")</strong>
                                                         @if (parallel)
                                                         {
@@ -291,7 +291,7 @@
                                                                     }
                                                                     @if (WorkflowFieldCatalog.GetStepPart(step.WorkflowType, step.FillsPart) is { } fillsPart)
                                                                     {
-                                                                        <span class="badge badge-info"><i class="ti @Icons.Edit"></i> تکمیل بخش @ToPersianDigits(fillsPart.Part.ToString()): @fillsPart.Title</span>
+                                                                        <span class="badge badge-info"><i class="ti @Icons.Edit"></i> تکمیل بخش @PersianText.ToPersianDigits(fillsPart.Part.ToString()): @fillsPart.Title</span>
                                                                     }
                                                                 </span>
                                                                 <span class="stage-actions">
@@ -347,7 +347,7 @@
                                                     {
                                                         <div class="stage-card @(stage.IsParallel ? "is-parallel" : "")">
                                                             <div class="stage-card-head">
-                                                                <span class="admin-list-avatar">@ToPersianDigits(stage.Number.ToString())</span>
+                                                                <span class="admin-list-avatar">@PersianText.ToPersianDigits(stage.Number.ToString())</span>
                                                                 <strong>@(stage.IsParallel ? "مرحله موازی" : "مرحله")</strong>
                                                                 @if (stage.IsParallel)
                                                                 {
@@ -551,7 +551,7 @@
         if (count == 0)
             return true;
 
-        AppState.AddToast($"این نوع گردش‌کار {ToPersianDigits(count.ToString())} درخواست فعال دارد که باید ابتدا تعیین تکلیف شود؛ تا آن زمان مراحل آن قابل تغییر نیست.", ToastLevel.Error);
+        AppState.AddToast($"این نوع گردش‌کار {PersianText.ToPersianDigits(count.ToString())} درخواست فعال دارد که باید ابتدا تعیین تکلیف شود؛ تا آن زمان مراحل آن قابل تغییر نیست.", ToastLevel.Error);
         return false;
     }
 
@@ -560,9 +560,9 @@
     private string DescribeRule(WorkflowStepDefinition step) => step.ApproverRuleKind switch
     {
         ApproverRuleKind.RequesterManagerLevel =>
-            $"{ToPersianDigits(step.ManagerLevel!.Value.ToString())} سطح بالاتر از درخواست‌کننده",
+            $"{PersianText.ToPersianDigits(step.ManagerLevel!.Value.ToString())} سطح بالاتر از درخواست‌کننده",
         ApproverRuleKind.EscalateToTreeLevel =>
-            $"ارجاع پله‌به‌پله از مدیر مستقیم تا سطح {ToPersianDigits(step.TreeLevel!.Value.ToString())} درخت سازمانی (از بالا)",
+            $"ارجاع پله‌به‌پله از مدیر مستقیم تا سطح {PersianText.ToPersianDigits(step.TreeLevel!.Value.ToString())} درخت سازمانی (از بالا)",
         _ => $"سمت ثابت: {(_positionNames.TryGetValue(step.ApproverPositionId!.Value, out var name) ? name : "؟")}" +
              $" — کارمند فعلی: {(_holderNames.TryGetValue(step.ApproverPositionId!.Value, out var holder) ? holder : "سمت خالی است")}",
     };
@@ -698,12 +698,12 @@
         }
         if (_ruleKind == ApproverRuleKind.RequesterManagerLevel && (_managerLevel < 1 || _managerLevel > WorkflowStepDefinition.MaxManagerLevel))
         {
-            AppState.AddToast($"سطح مدیریت باید بین ۱ و {ToPersianDigits(WorkflowStepDefinition.MaxManagerLevel.ToString())} باشد.", ToastLevel.Error);
+            AppState.AddToast($"سطح مدیریت باید بین ۱ و {PersianText.ToPersianDigits(WorkflowStepDefinition.MaxManagerLevel.ToString())} باشد.", ToastLevel.Error);
             return;
         }
         if (_ruleKind == ApproverRuleKind.EscalateToTreeLevel && (_treeLevel < 1 || _treeLevel > WorkflowStepDefinition.MaxTreeLevel))
         {
-            AppState.AddToast($"سطح درخت سازمانی باید بین ۱ و {ToPersianDigits(WorkflowStepDefinition.MaxTreeLevel.ToString())} باشد.", ToastLevel.Error);
+            AppState.AddToast($"سطح درخت سازمانی باید بین ۱ و {PersianText.ToPersianDigits(WorkflowStepDefinition.MaxTreeLevel.ToString())} باشد.", ToastLevel.Error);
             return;
         }
         if (_ruleKind == ApproverRuleKind.SpecificPosition && _approverPositionId is null)
@@ -1022,7 +1022,4 @@
 
     private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
 AdminQueries.SearchPositionsAsync(search, null, null, ct, activeOnly: true);
-
-    // Shows numbers with Persian digits instead of 0-9 (the shared helper).
-    private static string ToPersianDigits(string value) => PersianText.ToPersianDigits(value);
 }

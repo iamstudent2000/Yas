@@ -231,7 +231,7 @@
                                 <td>@image.SortOrder</td>
                                 <td><strong>@image.Title</strong>@if (image.Caption is not null) { <div class="muted">@image.Caption</div> }</td>
                                 <td>@if (image.GroupId is not null) { <span class="badge badge-info">@GroupLabel(image.GroupId)</span> } else { <span class="muted">—</span> }</td>
-                                <td><span dir="ltr">@image.FileName</span><div class="muted">@SizeText(image.SizeBytes)</div></td>
+                                <td><span dir="ltr">@image.FileName</span><div class="muted">@PersianText.FileSize(image.SizeBytes)</div></td>
                                 <td><span class="badge @(image.IsActive ? "badge-success" : "badge-muted")">@(image.IsActive ? "فعال" : "غیرفعال")</span></td>
                                 @* Edit, switch on/off and delete buttons only for people who may manage the gallery. *@
                                 @if (_canManage)
@@ -456,10 +456,6 @@
         await using var db = await DbFactory.CreateDbContextAsync();
         _images = await db.GalleryImages.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.CreatedAtUtc).ToListAsync();
     }
-
-    // A file size in words: kilobytes below one megabyte, megabytes above.
-    private static string SizeText(long bytes) =>
-        bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024.0):0.#} مگابایت" : $"{Math.Max(1, bytes / 1024)} کیلوبایت";
 
     // Fill the form with an existing picture so it can be changed. The page stays on the list; the form opens in a window over it.
     private void BeginEdit(GalleryImage image)

@@ -33,7 +33,7 @@
         </div>
         @* "Read all" clears the "new update" marks on every request that changed since the person last looked. *@
         <div class="form-actions">
-            <button class="btn btn-secondary" disabled="@(_unseenCount == 0)" @onclick="MarkAllSeenAsync"><i class="ti @Icons.ConfirmAll"></i> خواندن همه@(_unseenCount > 0 ? $" ({ToPersianDigits(_unseenCount.ToString())})" : "")</button>
+            <button class="btn btn-secondary" disabled="@(_unseenCount == 0)" @onclick="MarkAllSeenAsync"><i class="ti @Icons.ConfirmAll"></i> خواندن همه@(_unseenCount > 0 ? $" ({PersianText.ToPersianDigits(_unseenCount.ToString())})" : "")</button>
             <a class="btn btn-primary" href="/requests/new"><i class="ti @Icons.NewRequest"></i> درخواست جدید</a>
         </div>
     </div>
@@ -494,13 +494,6 @@
             return JsonSerializer.Deserialize<Dictionary<string, string?>>(json) ?? [];
         }
         catch (JsonException) { return []; }
-    }
-
-    private static string ToPersianDigits(string value)
-    {
-        const string digits = "۰۱۲۳۴۵۶۷۸۹";
-        var chars = value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray();
-        return new string(chars);
     }
 
     /// <summary>

@@ -18,7 +18,7 @@
                 <div class="pdp-selectors">
                     <div class="pdp-picker">
                         <button type="button" class="pdp-select pdp-picker-button" @onclick="ToggleYearPicker">
-                            @ToPersianDigits(_displayYear.ToString()) <span>⌄</span>
+                            @PersianText.ToPersianDigits(_displayYear.ToString()) <span>⌄</span>
                         </button>
                         @* Year list with a search box (years 1300 to 1450). *@
                         @if (_yearPickerOpen)
@@ -32,7 +32,7 @@
                                         foreach (var year in FilteredYears)
                                         {
                                             <button type="button" class="pdp-option @(year == _displayYear ? "active" : "")"
-                                                    @onclick="() => SelectYear(year)">@ToPersianDigits(year.ToString())</button>
+                                                    @onclick="() => SelectYear(year)">@PersianText.ToPersianDigits(year.ToString())</button>
                                         }
                                     }
                                     else
@@ -94,7 +94,7 @@
                     else
                     {
                         <button type="button" class="pdp-day @(cell.IsSelected ? "selected" : "") @(cell.IsToday ? "today" : "")"
-                                @onclick="() => Select(cell.Day)">@ToPersianDigits(cell.Day.ToString())</button>
+                                @onclick="() => Select(cell.Day)">@PersianText.ToPersianDigits(cell.Day.ToString())</button>
                     }
                 }
             </div>
@@ -202,10 +202,7 @@ day, 0, 0, 0, 0); Close(); await ValueChanged.InvokeAsync(_selected);
     private async Task Clear() { _selected = null; Close(); await ValueChanged.InvokeAsync(null); }
     // Digit and date text helpers: show Persian digits, and read them back as ordinary digits for searching.
     private string ToPersianDate(DateTime date) =>
-ToPersianDigits($"{_calendar.GetYear(date):0000}/{_calendar.GetMonth(date):00}/{_calendar.GetDayOfMonth(date):00}");
-    private static string ToPersianDigits(string value) => value.Replace("0", "۰").Replace("1", "۱").Replace("2",
-"۲").Replace("3", "۳").Replace("4", "۴").Replace("5", "۵").Replace("6", "۶").Replace("7", "۷").Replace("8",
-"۸").Replace("9", "۹");
+PersianText.ToPersianDigits($"{_calendar.GetYear(date):0000}/{_calendar.GetMonth(date):00}/{_calendar.GetDayOfMonth(date):00}");
     private static string NormalizeDigits(string value) => value.Replace("۰", "0").Replace("۱", "1").Replace("۲",
 "2").Replace("۳", "3").Replace("۴", "4").Replace("۵", "5").Replace("۶", "6").Replace("۷", "7").Replace("۸",
 "8").Replace("۹", "9");

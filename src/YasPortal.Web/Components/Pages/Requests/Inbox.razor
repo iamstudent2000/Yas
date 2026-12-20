@@ -50,7 +50,7 @@
     {
         @* Sub tabs in the shared style: the open tab is a solid button, the other is a plain one. *@
         <div class="form-actions no-print">
-            <button type="button" class="btn @(!_historyMode ? "btn-primary" : "btn-secondary")" @onclick="ShowPending"><i class="ti @Icons.Awaiting"></i> در انتظار من @(_pendingTotalCount > 0 ? $"({ToPersianDigits(_pendingTotalCount.ToString())})" : "")</button>
+            <button type="button" class="btn @(!_historyMode ? "btn-primary" : "btn-secondary")" @onclick="ShowPending"><i class="ti @Icons.Awaiting"></i> در انتظار من @(_pendingTotalCount > 0 ? $"({PersianText.ToPersianDigits(_pendingTotalCount.ToString())})" : "")</button>
             <button type="button" class="btn @(_historyMode ? "btn-primary" : "btn-secondary")" @onclick="ShowHistory"><i class="ti @Icons.History"></i> تاریخچه تصمیمات من</button>
         </div>
 
@@ -86,14 +86,14 @@
                         .Where(p => p is not null).GroupBy(p => p!).ToDictionary(g => g.Key, g => g.Count());
                 <div class="inbox-summary">
                     <label class="bulk-check-all"><input type="checkbox" disabled="@_bulkBusy" checked="@(_items.Count > 0 && _items.All(i => _bulkSelected.Contains(i.Request.Id)))" @onchange="e => SelectPageForBulk(e.Value is true)" /> انتخاب همه در این صفحه</label>
-                    <span><strong>@ToPersianDigits(_pendingTotalCount.ToString())</strong> درخواست در انتظار شما</span>
+                    <span><strong>@PersianText.ToPersianDigits(_pendingTotalCount.ToString())</strong> درخواست در انتظار شما</span>
                     <span><i class="ti @Icons.Age"></i> قدیمی‌ترین در این صفحه: @PersianText.FormatDuration(now - oldest) در انتظار</span>
                     @* Summary line above the cards: how many are waiting, how long the oldest one on this page has waited, and counts of critical and high priority. *@
                     @foreach (var priority in new[] { "بحرانی", "زیاد" })
                     {
                         if (byPriority.TryGetValue(priority, out var count))
                         {
-                            <span class="badge @(priority == "بحرانی" ? "badge-danger" : "badge-warning")">@priority: @ToPersianDigits(count.ToString())</span>
+                            <span class="badge @(priority == "بحرانی" ? "badge-danger" : "badge-warning")">@priority: @PersianText.ToPersianDigits(count.ToString())</span>
                         }
                     }
                     @if (_bulkSelected.Count == 0)
@@ -102,14 +102,14 @@
                     }
                     @if (_bulkSelected.Count > 0)
                     {
-                        <span class="bulk-count"><strong>@ToPersianDigits(_bulkSelected.Count.ToString())</strong> درخواست انتخاب شده</span>
+                        <span class="bulk-count"><strong>@PersianText.ToPersianDigits(_bulkSelected.Count.ToString())</strong> درخواست انتخاب شده</span>
                         <input class="form-control bulk-comment" maxlength="1000" placeholder="توضیح برای همه (برای رد الزامی است)" value="@_bulkComment" @oninput="e => _bulkComment = e.Value?.ToString() ?? string.Empty" />
                         <span class="bulk-actions">
                             @* Bulk decision: tick several requests, write one comment, and approve or reject them all. A confirmation step comes first, *@
                             @* and a comment is required for a bulk rejection. *@
                             @if (_bulkConfirm is WorkflowAction confirming)
                             {
-                                <button type="button" class="btn @(confirming == WorkflowAction.Approve ? "btn-primary" : "btn-danger")" disabled="@_bulkBusy" @onclick="BulkDecideAsync"><i class="ti @(confirming == WorkflowAction.Approve ? Icons.Approve : Icons.Reject)"></i> بله، @(confirming == WorkflowAction.Approve ? "تایید" : "رد") @ToPersianDigits(_bulkSelected.Count.ToString()) درخواست</button>
+                                <button type="button" class="btn @(confirming == WorkflowAction.Approve ? "btn-primary" : "btn-danger")" disabled="@_bulkBusy" @onclick="BulkDecideAsync"><i class="ti @(confirming == WorkflowAction.Approve ? Icons.Approve : Icons.Reject)"></i> بله، @(confirming == WorkflowAction.Approve ? "تایید" : "رد") @PersianText.ToPersianDigits(_bulkSelected.Count.ToString()) درخواست</button>
                                 <button type="button" class="btn btn-secondary" disabled="@_bulkBusy" @onclick="() => _bulkConfirm = null">انصراف</button>
                             }
                             else
@@ -188,7 +188,7 @@
                             @if (stepPart is not null)
                             {
                                 <div class="resubmit-panel">
-                                    <h3 class="section-title" style="font-size:12.5px;margin:0 0 8px"><i class="ti @Icons.Edit"></i> بخش @ToPersianDigits(stepPart.Part.ToString()): @stepPart.Title — پیش از تایید، این بخش را تکمیل کنید</h3>
+                                    <h3 class="section-title" style="font-size:12.5px;margin:0 0 8px"><i class="ti @Icons.Edit"></i> بخش @PersianText.ToPersianDigits(stepPart.Part.ToString()): @stepPart.Title — پیش از تایید، این بخش را تکمیل کنید</h3>
                                     <WorkflowFieldsForm Type="item.Request.WorkflowType" Part="stepPart.Part" Values="GetPartValues(item)" />
                                 </div>
                             }
@@ -674,7 +674,7 @@
             _bulkReport = report;
             _bulkSelected.Clear();
             _bulkComment = "";
-            AppState.AddToast($"{ToPersianDigits(done.ToString())} از {ToPersianDigits(report.Count.ToString())} درخواست ثبت شد.", done == report.Count ? ToastLevel.Success : ToastLevel.Info);
+            AppState.AddToast($"{PersianText.ToPersianDigits(done.ToString())} از {PersianText.ToPersianDigits(report.Count.ToString())} درخواست ثبت شد.", done == report.Count ? ToastLevel.Success : ToastLevel.Info);
             AppState.NotifyRequestBadgesChanged();
             await LoadAsync();
         }
@@ -1039,14 +1039,6 @@
         _historyResetKey++;
         _historyPage = 1;
         await LoadHistoryAsync();
-    }
-
-    // Shows numbers with Persian digits instead of 0-9.
-    private static string ToPersianDigits(string value)
-    {
-        const string digits = "۰۱۲۳۴۵۶۷۸۹";
-        var chars = value.Select(c => c is >= '0' and <= '9' ? digits[c - '0'] : c).ToArray();
-        return new string(chars);
     }
 
     // Which permission each kind of decision needs; the buttons are hidden without it and the permission is checked again on save.
