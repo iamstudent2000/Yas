@@ -234,4 +234,15 @@ public sealed class StoreOrderServiceTests
         public Task<ApplicationDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new ApplicationDbContext(options));
     }
+
+    // The database keeps an amount of 1 as 1.000; sending the same order again must still be recognised as a duplicate.
+    [Fact]
+    public async Task The_same_order_sent_again_is_refused_even_when_the_stored_amount_has_trailing_zeros()
+    {
+        var item = await AddItemAsync("DUP-1", stock: 10);
+        await AddOrderAsync(false, (item, 1.000m));
+        var result = await _orders.PlaceAsync(_employee, Guid.NewGuid(), new[] { (item.Id, 1m) }, null, Today);
+        Assert.False(result.Ok);
+        Assert.Contains("همین سفارش", result.Error);
+    }
 }

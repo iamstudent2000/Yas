@@ -237,6 +237,11 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         return new(true, null, order.Id);
     }
 
+    // A text that is the same for two orders asking for the same items and amounts. The amount is written without trailing zeros,
+    // because the database returns 1 as "1.000" while a new order holds "1"; without this the two would never look equal.
+    private static string OrderSignature(IEnumerable<StoreOrderLine> lines) =>
+        string.Join("|", lines.OrderBy(l => l.ItemId).Select(l => $"{l.ItemId}:{l.Quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}"));
+
     /// <summary>Checks the lines against the catalogue (active item, request period open today, not a lottery item, per-request maximum, stock) and sends the order for approval.</summary>
     /// <param name="shownTotal">The final price the page showed next to the tick box; if the price changed meanwhile the order is refused so the person can agree to the new amount.</param>
     /// <param name="acceptSalaryDeduction">The salary-deduction box was ticked. It is only needed when the order costs money (an item with a price). When an administrator places the order for someone, the administrator is recorded as the one who accepted.</param>
@@ -253,10 +258,12 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         if (StorePricing.NeedsDeductionConsent(total) && !acceptSalaryDeduction) return new(false, DeductionRequiredMessage(total));
 
         // a double click (or a second tab) must not send the same order twice: refuse an identical order sent in the last two minutes
+        // The check and the save below run in one serializable transaction, so two clicks at the same moment cannot both pass the check.
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var since = DateTime.UtcNow.AddMinutes(-2);
         var recent = await db.StoreOrders.AsNoTracking().Include(o => o.Lines).Where(o => o.EmployeeId == employeeId && o.CreatedAtUtc >= since).ToListAsync(ct);
-        var signature = string.Join("|", lines.OrderBy(l => l.ItemId).Select(l => $"{l.ItemId}:{l.Quantity}"));
-        if (recent.Any(o => string.Join("|", o.Lines.OrderBy(l => l.ItemId).Select(l => $"{l.ItemId}:{l.Quantity}")) == signature))
+        var signature = OrderSignature(lines);
+        if (recent.Any(o => OrderSignature(o.Lines) == signature))
             return new(false, "همین سفارش چند لحظه پیش ثبت شده است. فهرست «سفارش‌های من» را ببینید.");
 
         // Work out the approvers from the position the person is acting in; if no valid path exists the order is refused.
@@ -275,6 +282,7 @@ public sealed class StoreOrderService(IDbContextFactory<ApplicationDbContext> db
         db.StoreOrders.Add(order);
         await notifications.StageAsync(db, request, WorkflowNotificationEvent.Submitted, ct);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(true, null, order.Id);
     }
 
