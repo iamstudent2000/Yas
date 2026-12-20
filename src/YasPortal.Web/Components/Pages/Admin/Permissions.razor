@@ -309,18 +309,33 @@
     private const int UsagePageSize = 6;
 
     // On opening: find out whether the person may manage permissions, then load the list.
-    protected override async Task OnInitializedAsync() { _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminPermissionsManage); await LoadAsync(); }
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminPermissionsManage);
+        await LoadAsync();
+    }
 
     // Collapse or expand one area; the next two buttons do it for all areas at once.
-    private void ToggleArea(string key) { if (!_collapsedAreas.Add(key)) _collapsedAreas.Remove(key); }
+    private void ToggleArea(string key)
+    {
+        if (!_collapsedAreas.Add(key)) _collapsedAreas.Remove(key);
+    }
     private async Task ExpandAllAreas()
     {
         _collapsedAreas.Clear();
-        if (!string.IsNullOrWhiteSpace(_search)) { _search = _draftSearch = string.Empty; await LoadAsync(); }
+        if (!string.IsNullOrWhiteSpace(_search))
+        {
+            _search = _draftSearch = string.Empty;
+            await LoadAsync();
+        }
     }
     private async Task CollapseAllAreas()
     {
-        if (!string.IsNullOrWhiteSpace(_search)) { _search = _draftSearch = string.Empty; await LoadAsync(); }
+        if (!string.IsNullOrWhiteSpace(_search))
+        {
+            _search = _draftSearch = string.Empty;
+            await LoadAsync();
+        }
         _collapsedAreas = _permissions.Select(x => PermissionCatalog.AreaName(x.Code)).ToHashSet();
     }
 
@@ -337,7 +352,10 @@
             _directAssignmentCount = await db.UserPositionPermissions.CountAsync() + await db.EmployeePermissions.CountAsync();
             _groupMembershipCount = await db.PermissionGroupPermissions.CountAsync();
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private bool _exporting;
@@ -352,21 +370,35 @@
                 PersianText.ToPersianDigits(x.DirectAssignmentCount.ToString()), PersianText.ToPersianDigits(x.GroupMembershipCount.ToString())]).ToList();
             await Files.SaveAsync("مجوزها", "permissions", ["بخش", "نام مجوز", "کد", "تعداد تخصیص مستقیم", "تعداد گروه‌ها"], rows);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Expand or collapse the usage of one permission; opening it loads who and what uses it.
     private async Task ToggleUsage(Guid id)
     {
-        if (_expandedPermissionId == id) { _expandedPermissionId = null; _usage = null; return; }
+        if (_expandedPermissionId == id)
+        {
+            _expandedPermissionId = null;
+            _usage = null;
+            return;
+        }
         _expandedPermissionId = id;
         _usage = null;
         _directSearch = _groupsSearch = "";
         _directPage = _groupsPage = 1;
         _expandedUsageGroupId = null;
         _usageLoading = true;
-        try { _usage = await AdminQueries.GetPermissionUsageAsync(id); }
-        finally { _usageLoading = false; }
+        try
+        {
+            _usage = await AdminQueries.GetPermissionUsageAsync(id);
+        }
+        finally
+        {
+            _usageLoading = false;
+        }
     }
 
     private void ToggleUsageGroup(Guid groupId) => _expandedUsageGroupId = _expandedUsageGroupId == groupId ? null : groupId;
@@ -413,22 +445,35 @@
     private static readonly IReadOnlyList<(string Key, string Text)> _usageOptions = [("used", "در حال استفاده"), ("unused", "بدون استفاده")];
 
     // Edit button: copy the permission into the rename form. Cancel closes the form.
-    private void Edit(AdminQueryService.PermissionPageRow x) { if (!_canManage) return; _editingId = x.Id; _code = x.Code; _name = x.Name; }
-    private void Cancel() { _editingId = null; _code = _name = ""; }
+    private void Edit(AdminQueryService.PermissionPageRow x)
+    {
+        if (!_canManage) return;
+        _editingId = x.Id;
+        _code = x.Code;
+        _name = x.Name;
+    }
+    private void Cancel()
+    {
+        _editingId = null;
+        _code = _name = "";
+    }
 
     // Save button: the new name is required; only the display name changes, the code stays the same.
     private async Task Save()
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         var name = _name.Trim();
         if (_editingId is not Guid id || string.IsNullOrWhiteSpace(name))
         {
-            AppState.AddToast("نام مجوز الزامی است.", ToastLevel.Error); return;
+            AppState.AddToast("نام مجوز الزامی است.", ToastLevel.Error);
+            return;
         }
         await using var db = await DbFactory.CreateDbContextAsync();
         var permission = await db.Permissions.SingleAsync(x => x.Id == id);
         permission.Rename(permission.Code, name);
         await db.SaveChangesAsync();
         AppState.AddToast("نام مجوز ویرایش شد.", ToastLevel.Success);
-        Cancel(); await LoadAsync();
+        Cancel();
+        await LoadAsync();
     }
 }

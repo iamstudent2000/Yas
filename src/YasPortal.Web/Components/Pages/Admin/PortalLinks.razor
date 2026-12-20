@@ -358,14 +358,22 @@
     {
         var file = e.File;
         var error = UploadRules.Validate(file.Name, file.Size);
-        if (error is not null) { AppState.AddToast($"{file.Name}: {error}", ToastLevel.Error); _filePickKey++; return; }
+        if (error is not null)
+        {
+            AppState.AddToast($"{file.Name}: {error}", ToastLevel.Error);
+            _filePickKey++;
+            return;
+        }
         try
         {
             // Cancelled by the person: nothing is kept.
             var bytes = await _progress.ReadAsync(file);
             if (bytes is not null) _pickedFile = (file.Name, bytes);
         }
-        catch (IOException) { AppState.AddToast($"{file.Name}: خواندن فایل انجام نشد.", ToastLevel.Error); }
+        catch (IOException)
+        {
+            AppState.AddToast($"{file.Name}: خواندن فایل انجام نشد.", ToastLevel.Error);
+        }
         _filePickKey++;
     }
 
@@ -429,7 +437,11 @@
         var names = new List<string>();
         var byId = _groups.ToDictionary(x => x.Id);
         Guid? current = groupId;
-        while (current is Guid id && byId.TryGetValue(id, out var g) && names.Count < 10) { names.Insert(0, g.Name); current = g.ParentId; }
+        while (current is Guid id && byId.TryGetValue(id, out var g) && names.Count < 10)
+        {
+            names.Insert(0, g.Name);
+            current = g.ParentId;
+        }
         return names.Count == 0 ? "—" : string.Join(" › ", names);
     }
 
@@ -479,29 +491,50 @@
     private bool HasDraft => !string.IsNullOrWhiteSpace(_dSearch) || _dGroup is not null || _dStatus is not null;
 
     // Search button: apply what was typed and picked, and go back to the first page.
-    private void ApplyFilters() { (_search, _group, _status) = (_dSearch.Trim(), _dGroup, _dStatus); _page = 1; }
+    private void ApplyFilters()
+    {
+        (_search, _group, _status) = (_dSearch.Trim(), _dGroup, _dStatus);
+        _page = 1;
+    }
 
     // Clear button: forget every filter.
-    private void ClearFilters() { (_dSearch, _dGroup, _dStatus) = ("", null, null); ApplyFilters(); }
+    private void ClearFilters()
+    {
+        (_dSearch, _dGroup, _dStatus) = ("", null, null);
+        ApplyFilters();
+    }
 
     // Heading click: sort by that column (again = reverse) and go back to the first page.
-    private void SortBy(string column) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column); _page = 1; }
+    private void SortBy(string column)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column);
+        _page = 1;
+    }
 
     // Page size changed: show the first page of the new size.
-    private void PageSizeChanged(int size) { _pageSize = size; _page = 1; }
+    private void PageSizeChanged(int size)
+    {
+        _pageSize = size;
+        _page = 1;
+    }
 
     // ---- groups ----
 
     // Edit button on a group: copy it into the form.
     private void BeginEditGroup(LinkGroup group)
     {
-        _editingGroupId = group.Id; _groupName = group.Name; _groupParentId = group.ParentId; _groupOrder = group.SortOrder;
+        _editingGroupId = group.Id;
+        _groupName = group.Name;
+        _groupParentId = group.ParentId;
+        _groupOrder = group.SortOrder;
         _groupFormKey++;
     }
 
     private void ResetGroupForm()
     {
-        _editingGroupId = null; _groupName = ""; _groupParentId = null;
+        _editingGroupId = null;
+        _groupName = "";
+        _groupParentId = null;
         _groupOrder = _groups.Count == 0 ? 1 : _groups.Max(x => x.SortOrder) + 1;
         _groupFormKey++;
     }
@@ -516,11 +549,21 @@
             await using var db = await DbFactory.CreateDbContextAsync();
             var all = await db.LinkGroups.ToListAsync();
             var problem = LinkGroup.CheckParent(_editingGroupId ?? Guid.Empty, _groupParentId, all);
-            if (problem is not null) { AppState.AddToast(problem, ToastLevel.Error); return; }
+            if (problem is not null)
+            {
+                AppState.AddToast(problem, ToastLevel.Error);
+                return;
+            }
             if (_editingGroupId is Guid id)
             {
                 var group = all.SingleOrDefault(x => x.Id == id);
-                if (group is null) { AppState.AddToast("این گروه دیگر وجود ندارد.", ToastLevel.Error); ResetGroupForm(); await LoadAsync(); return; }
+                if (group is null)
+                {
+                    AppState.AddToast("این گروه دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetGroupForm();
+                    await LoadAsync();
+                    return;
+                }
                 group.Update(_groupName, _groupParentId, _groupOrder);
             }
             else
@@ -532,9 +575,18 @@
             await LoadAsync();
             ResetGroupForm();
         }
-        catch (ArgumentException ex) { AppState.AddToast(ex.ParamName == "name" ? $"نام گروه لازم است و حداکثر {LinkGroup.NameMax} نویسه باشد." : "اطلاعات گروه معتبر نیست.", ToastLevel.Error); }
-        catch (Exception) { AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (ArgumentException ex)
+        {
+            AppState.AddToast(ex.ParamName == "name" ? $"نام گروه لازم است و حداکثر {LinkGroup.NameMax} نویسه باشد." : "اطلاعات گروه معتبر نیست.", ToastLevel.Error);
+        }
+        catch (Exception)
+        {
+            AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Switch a group on or off.
@@ -547,7 +599,8 @@
             var group = await db.LinkGroups.SingleOrDefaultAsync(x => x.Id == id);
             if (group is not null)
             {
-                if (group.IsActive) group.Deactivate(); else group.Activate();
+                if (group.IsActive) group.Deactivate();
+                else group.Activate();
                 await db.SaveChangesAsync();
             }
             await LoadAsync();
@@ -594,9 +647,16 @@
     // Edit button on a link: copy it into the form.
     private async Task BeginEditLink(PortalLink link)
     {
-        _editingLinkId = link.Id; _linkTitle = link.Title; _linkUrl = link.Url; _linkDescription = link.Description ?? "";
-        _linkGroupId = link.GroupId; _linkOrder = link.SortOrder; _linkQuick = link.IsQuickAccess; _linkQuickOrder = link.QuickOrder;
-        _pickedFile = null; _filePickKey++;
+        _editingLinkId = link.Id;
+        _linkTitle = link.Title;
+        _linkUrl = link.Url;
+        _linkDescription = link.Description ?? "";
+        _linkGroupId = link.GroupId;
+        _linkOrder = link.SortOrder;
+        _linkQuick = link.IsQuickAccess;
+        _linkQuickOrder = link.QuickOrder;
+        _pickedFile = null;
+        _filePickKey++;
         // Show the name of the file this link already downloads, if it has one (only the name is read, not the file).
         _currentFileName = null;
         if (PortalLinkFile.IsFileUrl(link.Url))
@@ -609,8 +669,13 @@
 
     private void ResetLinkForm()
     {
-        _editingLinkId = null; _linkTitle = _linkUrl = _linkDescription = ""; _linkGroupId = null; _linkQuick = false;
-        _pickedFile = null; _currentFileName = null; _filePickKey++;
+        _editingLinkId = null;
+        _linkTitle = _linkUrl = _linkDescription = "";
+        _linkGroupId = null;
+        _linkQuick = false;
+        _pickedFile = null;
+        _currentFileName = null;
+        _filePickKey++;
         _linkOrder = _links.Count == 0 ? 1 : _links.Max(x => x.SortOrder) + 1;
         _linkQuickOrder = _links.Count(x => x.IsQuickAccess) + 1;
         _linkFormKey++;
@@ -632,7 +697,13 @@
             if (_editingLinkId is Guid id)
             {
                 var link = await db.PortalLinks.SingleOrDefaultAsync(x => x.Id == id);
-                if (link is null) { AppState.AddToast("این پیوند دیگر وجود ندارد.", ToastLevel.Error); ResetLinkForm(); await LoadAsync(); return; }
+                if (link is null)
+                {
+                    AppState.AddToast("این پیوند دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetLinkForm();
+                    await LoadAsync();
+                    return;
+                }
                 // A chosen file replaces the address with the file's download address.
                 link.Update(_linkTitle, _pickedFile is null ? _linkUrl : PortalLinkFile.UrlFor(id), _linkDescription, _linkGroupId, _linkOrder, _linkQuick, _linkQuickOrder);
                 var stored = await db.PortalLinkFiles.SingleOrDefaultAsync(x => x.LinkId == id);
@@ -671,8 +742,14 @@
                 _ => "اطلاعات پیوند معتبر نیست.",
             }, ToastLevel.Error);
         }
-        catch (Exception) { AppState.AddToast("ذخیره پیوند انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ذخیره پیوند انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Switch a link on or off.
@@ -685,7 +762,8 @@
             var link = await db.PortalLinks.SingleOrDefaultAsync(x => x.Id == id);
             if (link is not null)
             {
-                if (link.IsActive) link.Deactivate(); else link.Activate();
+                if (link.IsActive) link.Deactivate();
+                else link.Activate();
                 await db.SaveChangesAsync();
             }
             await LoadAsync();
@@ -741,7 +819,9 @@
             await using var db = await DbFactory.CreateDbContextAsync();
             var groups = await db.LinkGroups.ToListAsync();
             var links = await db.PortalLinks.ToListAsync();
-            var newGroups = 0; var added = 0; var duplicates = 0;
+            var newGroups = 0;
+            var added = 0;
+            var duplicates = 0;
             var nextGroupOrder = groups.Count == 0 ? 1 : groups.Max(x => x.SortOrder) + 1;
             var nextLinkOrder = links.Count == 0 ? 1 : links.Max(x => x.SortOrder) + 1;
 
@@ -760,7 +840,11 @@
                     }
                     parent = found.Id;
                 }
-                if (links.Any(x => x.GroupId == parent && string.Equals(x.Url, line.Url, StringComparison.OrdinalIgnoreCase))) { duplicates++; continue; }
+                if (links.Any(x => x.GroupId == parent && string.Equals(x.Url, line.Url, StringComparison.OrdinalIgnoreCase)))
+                {
+                    duplicates++;
+                    continue;
+                }
                 var link = new PortalLink(line.Title, line.Url!, line.Description, parent, nextLinkOrder++, false, 0);
                 db.PortalLinks.Add(link);
                 links.Add(link);
@@ -771,7 +855,13 @@
             _importText = ""; _importLines = null; _tab = "links";   // show the imported links
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("ورود گروهی انجام نشد؛ چیزی ذخیره نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ورود گروهی انجام نشد؛ چیزی ذخیره نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

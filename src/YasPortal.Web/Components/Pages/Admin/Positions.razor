@@ -226,7 +226,12 @@
     {
         _assigningPositionId = null;
         var q = _treeSearch.Trim();
-        if (q.Length == 0 && _occupancyFilter == "" && _activeFilter == "" && _organizationFilterId is null) { _visiblePositionIds = null; _treeMatchCount = 0; return; }
+        if (q.Length == 0 && _occupancyFilter == "" && _activeFilter == "" && _organizationFilterId is null)
+        {
+            _visiblePositionIds = null;
+            _treeMatchCount = 0;
+            return;
+        }
 
         // Text search (name/code) and the occupied/vacant filter combine; ancestors of every match stay visible so the tree keeps its shape.
         var matches = _positions
@@ -334,7 +339,11 @@
     }
 
     // On opening: find out whether the person may manage positions, then load the tree.
-    protected override async Task OnInitializedAsync() { _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminPositionsManage); await LoadAsync(); }
+    protected override async Task OnInitializedAsync()
+    {
+        _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminPositionsManage);
+        await LoadAsync();
+    }
 
     // Load every position with its current occupant and organisation, and rebuild the tree.
     private async Task LoadAsync()
@@ -400,7 +409,11 @@
             _collapsedNodeIds.Remove(positionId);
     }
 
-    private void ExpandAll() { ClearTreeSearch(); _collapsedNodeIds.Clear(); }
+    private void ExpandAll()
+    {
+        ClearTreeSearch();
+        _collapsedNodeIds.Clear();
+    }
 
     private void CollapseAll()
     {
@@ -412,7 +425,8 @@
 
     // Add-child button on a node: open the form (in a window) with that node as the parent.
     private void BeginCreateChild(Guid parentId)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         _assigningPositionId = null;
         _editingId = null;
         _code = "";
@@ -428,7 +442,8 @@
 
     // Edit button on a node: copy the position into the form.
     private void Edit(Guid id)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         _addingChild = false;
         _assigningPositionId = null;
         var p = _positions.Single(x => x.Id == id);
@@ -483,7 +498,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
     // PositionChangeGuard.StructureProblemAsync (not its own parent or branch, parent active, same organisation as the parent and the children).
     // Moving a position moves its whole branch, so it is refused while active requests are waiting on it.
     private async Task Save()
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         var code = _code.Trim();
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -575,7 +591,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
     // Open or close the 'assign an employee' box of a position.
     private void ToggleAssigning(Guid positionId)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (_assigningPositionId == positionId)
         {
             _assigningPositionId = null;
@@ -591,7 +608,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
     // When the position already has an occupant, ask for confirmation before replacing them.
     private void RequestReplaceConfirmation(Guid positionId)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (_employeeToAssign is null || _savingAssignment)
             return;
         _confirmingReassignPositionId = positionId;
@@ -602,7 +620,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
     // assignments stay in the history. If somebody else took the position at the same moment, nothing is changed and the
     // administrator is told.
     private async Task ReassignEmployeeAsync(Guid positionId)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (_positions.FirstOrDefault(x => x.Id == positionId)?.IsActive == false)
         {
             AppState.AddToast("سمت غیرفعال قابل تخصیص نیست.", ToastLevel.Error);
@@ -671,7 +690,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
     // End the current occupant's assignment so the position becomes vacant and can be assigned again.
     private async Task FreePosition(Guid positionId)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (_savingAssignment)
             return;
 
@@ -707,7 +727,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
     /// are listed so the admin can resolve them (§22.2). Child positions are not affected.
     /// </summary>
     private async Task DeactivateAsync(Guid id)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         _blockers = [];
         await using var db = await DbFactory.CreateDbContextAsync();
         var position = await db.Positions.SingleOrDefaultAsync(x => x.Id == id);
@@ -753,7 +774,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
     // Switch a position back on.
     private async Task ActivateAsync(Guid id)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         _blockers = [];
         await using var db = await DbFactory.CreateDbContextAsync();
         var position = await db.Positions.SingleOrDefaultAsync(x => x.Id == id);
@@ -771,7 +793,8 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
 
     // Delete a position, only if it was never used.
     private async Task Delete(Guid id)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         await using var db = await DbFactory.CreateDbContextAsync();
         if (await db.Positions.AnyAsync(x => x.ParentPositionId == id))
         {
@@ -1077,9 +1100,7 @@ CancellationToken ct) => AdminQueries.SearchAssignableEmployeesAsync(search, ct)
         builder.CloseElement();
     }
 
-    private void AddAsyncButton(RenderTreeBuilder builder, ref int seq, string css, string icon, string text, Func<Task>
-action)
-    {
+    private void AddAsyncButton(RenderTreeBuilder builder, ref int seq, string css, string icon, string text, Func<Task> action) {
         builder.OpenElement(seq++, "button");
         builder.AddAttribute(seq++, "class", css);
         builder.AddAttribute(seq++, "type", "button");

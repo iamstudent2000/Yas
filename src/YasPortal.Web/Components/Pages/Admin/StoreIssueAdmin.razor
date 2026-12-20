@@ -156,7 +156,11 @@
     private Guid? _confirmId, _undoId;
     private string _undoReason = "";
     // Open the undo box for an order (the person must then type a reason).
-    private void StartUndo(Guid id) { _undoId = id; _undoReason = ""; }
+    private void StartUndo(Guid id)
+    {
+        _undoId = id;
+        _undoReason = "";
+    }
 
     // Undo a hand-over as the signed-in storekeeper, with the reason typed. The goods go back into stock.
     private async Task UndoAsync(Guid id)
@@ -168,13 +172,24 @@
         try
         {
             var result = await Orders.UndoIssueAsync(id, me, _undoReason);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "برگشت تحویل انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "برگشت تحویل انجام نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast("تحویل برگشت خورد: کالاها به موجودی برگشتند و سفارش دوباره در انتظار تحویل است.", ToastLevel.Success);
-            _undoId = null; _undoReason = "";
+            _undoId = null;
+            _undoReason = "";
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("برگشت تحویل انجام نشد؛ چیزی تغییر نکرد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("برگشت تحویل انجام نشد؛ چیزی تغییر نکرد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
     // Optional note typed when handing over a single order.
     private string _note = "";
@@ -204,7 +219,11 @@
     private IReadOnlyList<IReadOnlyList<string>> ExportRows(IEnumerable<StoreOrderRow> orders) => orders.Select(o =>
     {
         var cells = new List<string> { o.Id.ToString("N")[..8].ToUpperInvariant(), o.RequesterName ?? "", PersianText.ToPersianDateTime(o.CreatedAtUtc), o.Summary, o.Total > 0 ? StoreMoney.Plain(o.Total) : "" };
-        if (_history) { cells.Add(o.IssuedAtUtc is DateTime d ? PersianText.ToPersianDateTime(d) : ""); cells.Add(o.IssuedByName ?? ""); }
+        if (_history)
+        {
+            cells.Add(o.IssuedAtUtc is DateTime d ? PersianText.ToPersianDateTime(d) : "");
+            cells.Add(o.IssuedByName ?? "");
+        }
         return (IReadOnlyList<string>)cells;
     }).ToList();
 
@@ -221,8 +240,14 @@
                 ExportHeaders(), ExportRows(all.Rows), filters.Length == 0 ? null : filters);
             if (all.Total > all.Rows.Count) AppState.AddToast("فقط ۲۰٬۰۰۰ ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
-        catch (Exception) { AppState.AddToast("ساخت فایل انجام نشد.", ToastLevel.Error); }
-        finally { _exporting = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ساخت فایل انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private async Task ApplyFiltersAsync()
@@ -234,16 +259,32 @@
     }
 
     // Clear button: empty the filters and reload.
-    private async Task ClearFiltersAsync() { _dSearch = ""; _dFrom = _dTo = null; await ApplyFiltersAsync(); }
+    private async Task ClearFiltersAsync()
+    {
+        _dSearch = "";
+        _dFrom = _dTo = null;
+        await ApplyFiltersAsync();
+    }
 
     // Sorting by a column heading, and switching tabs (which resets sorting and paging).
     private string? _sortBy;
     private bool _sortDesc;
-    private async Task SortByAsync(string col) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col); _pageNo = 1; await LoadAsync(); }
+    private async Task SortByAsync(string col)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col);
+        _pageNo = 1;
+        await LoadAsync();
+    }
 
     private async Task SwitchAsync(bool history)
     {
-        _history = history; _sortBy = null; _sortDesc = false; _pageNo = 1; _confirmId = null; _confirmBulk = false; _loading = true;
+        _history = history;
+        _sortBy = null;
+        _sortDesc = false;
+        _pageNo = 1;
+        _confirmId = null;
+        _confirmBulk = false;
+        _loading = true;
         // the dates mean "day sent" on one tab and "day handed over" on the other, so the filters start fresh on each tab
         (_search, _dSearch, _from, _to, _dFrom, _dTo) = ("", "", null, null, null, null);
         await LoadAsync();
@@ -255,8 +296,21 @@
     private bool _confirmBulk;
     private IReadOnlyList<string> _bulkReport = [];
 
-    private void ToggleSelect(Guid id, bool on) { _confirmBulk = false; if (on) _selected.Add(id); else _selected.Remove(id); }
-    private void SelectPage(bool on) { _confirmBulk = false; foreach (var r in _rows) { if (on) _selected.Add(r.Id); else _selected.Remove(r.Id); } }
+    private void ToggleSelect(Guid id, bool on)
+    {
+        _confirmBulk = false;
+        if (on) _selected.Add(id);
+        else _selected.Remove(id);
+    }
+    private void SelectPage(bool on)
+    {
+        _confirmBulk = false;
+        foreach (var r in _rows)
+        {
+            if (on) _selected.Add(r.Id);
+            else _selected.Remove(r.Id);
+        }
+    }
 
     /// <summary>Selects every order waiting for hand-over that matches the applied search and dates, not only the ones on this page.</summary>
     private async Task SelectAllPending()
@@ -283,17 +337,33 @@
             var done = results.Count(r => r.Result.Ok);
             _bulkReport = results.Select(r => $"{(r.Result.Ok ? "✔" : "✘")} سفارش {r.OrderId.ToString("N")[..8].ToUpperInvariant()} ({byId[r.OrderId].RequesterName}): {(r.Result.Ok ? "تحویل داده شد" : r.Result.Error)}").ToList();
             AppState.AddToast($"{PersianText.ToPersianDigits(done.ToString())} سفارش از {PersianText.ToPersianDigits(results.Count.ToString())} تحویل داده شد.", done == results.Count ? ToastLevel.Success : ToastLevel.Warning);
-            _selected.Clear(); _bulkNote = ""; _confirmBulk = false;
+            _selected.Clear();
+            _bulkNote = "";
+            _confirmBulk = false;
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("تحویل گروهی انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("تحویل گروهی انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Open or cancel the confirmation step for a single order.
-    private void StartIssue(Guid id) { _confirmId = id; _note = ""; }
+    private void StartIssue(Guid id)
+    {
+        _confirmId = id;
+        _note = "";
+    }
 
-    private void Cancel() { _confirmId = null; _note = ""; }
+    private void Cancel()
+    {
+        _confirmId = null;
+        _note = "";
+    }
 
     // Hand over one order as the signed-in storekeeper; the goods are deducted from stock.
     private async Task IssueAsync(Guid id)
@@ -305,16 +375,35 @@
         try
         {
             var result = await Orders.IssueAsync(id, me, _note);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "تحویل انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "تحویل انجام نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast("کالا تحویل داده شد و از موجودی کم شد.", ToastLevel.Success);
             Cancel();
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("تحویل کالا انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("تحویل کالا انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Page navigation handlers: go to another page, or change how many rows are shown per page.
-    private async Task PageChangedAsync(int p) { _pageNo = p; await LoadAsync(); }
-    private async Task PageSizeChangedAsync(int s) { _pageSize = s; _pageNo = 1; await LoadAsync(); }
+    private async Task PageChangedAsync(int p)
+    {
+        _pageNo = p;
+        await LoadAsync();
+    }
+    private async Task PageSizeChangedAsync(int s)
+    {
+        _pageSize = s;
+        _pageNo = 1;
+        await LoadAsync();
+    }
 }

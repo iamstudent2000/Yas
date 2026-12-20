@@ -333,7 +333,10 @@
     // The progress bar shown while a picked file is being read.
     private UploadProgress _progress = default!;
 
-    private void ToggleRemove(Guid id) { if (!_removeIds.Remove(id)) _removeIds.Add(id); }
+    private void ToggleRemove(Guid id)
+    {
+        if (!_removeIds.Remove(id)) _removeIds.Add(id);
+    }
 
     // Check each picked file (type and size) at once, read the good ones into memory and keep them until the guide is saved;
     // the total number of files is checked too.
@@ -342,9 +345,17 @@
         foreach (var file in e.GetMultipleFiles(UserGuideAttachment.MaxPerGuide))
         {
             var error = UploadRules.Validate(file.Name, file.Size);
-            if (error is not null) { AppState.AddToast($"{file.Name}: {error}", ToastLevel.Error); continue; }
+            if (error is not null)
+            {
+                AppState.AddToast($"{file.Name}: {error}", ToastLevel.Error);
+                continue;
+            }
             var countError = UserGuideAttachment.ValidateCount(_existingFiles.Count(f => !_removeIds.Contains(f.Id)) + _newFiles.Count + 1);
-            if (countError is not null) { AppState.AddToast(countError, ToastLevel.Error); break; }
+            if (countError is not null)
+            {
+                AppState.AddToast(countError, ToastLevel.Error);
+                break;
+            }
             try
             {
                 // Cancelled by the person: stop here and keep the files already added.
@@ -420,13 +431,16 @@
     // Edit button on a group: copy it into the form; the form opens in a window over the list.
     private void BeginEditGroup(UserGuideGroup group)
     {
-        _editGroupId = group.Id; _groupName = group.Name; _groupOrder = group.SortOrder;
+        _editGroupId = group.Id;
+        _groupName = group.Name;
+        _groupOrder = group.SortOrder;
     }
 
     // Cancel or finish: empty the group form (this also closes the edit window) and suggest the next free order number.
     private void ResetGroupForm()
     {
-        _editGroupId = null; _groupName = "";
+        _editGroupId = null;
+        _groupName = "";
         _groupOrder = _groups.Count == 0 ? 1 : _groups.Max(x => x.SortOrder) + 1;
     }
 
@@ -437,11 +451,20 @@
         _groupBusy = true;
         try
         {
-            if (!await MayManageGroupsAsync()) { AppState.AddToast(NotAllowedGroups, ToastLevel.Error); return; }
+            if (!await MayManageGroupsAsync())
+            {
+                AppState.AddToast(NotAllowedGroups, ToastLevel.Error);
+                return;
+            }
             var result = await GuideGroups.SaveAsync(_editGroupId, _groupName, _groupOrder);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "ذخیره گروه انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "ذخیره گروه انجام نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast(_editGroupId is null ? "گروه اضافه شد." : "گروه ذخیره شد.", ToastLevel.Success);
-            _editGroupId = null; _groupName = "";
+            _editGroupId = null;
+            _groupName = "";
             await LoadAsync();
             ResetGroupForm();
         }
@@ -449,7 +472,10 @@
         {
             AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error);
         }
-        finally { _groupBusy = false; }
+        finally
+        {
+            _groupBusy = false;
+        }
     }
 
     // Switch a group on or off. Off hides the group and its guides from readers.
@@ -459,9 +485,17 @@
         _groupBusy = true;
         try
         {
-            if (!await MayManageGroupsAsync()) { AppState.AddToast(NotAllowedGroups, ToastLevel.Error); return; }
+            if (!await MayManageGroupsAsync())
+            {
+                AppState.AddToast(NotAllowedGroups, ToastLevel.Error);
+                return;
+            }
             var result = await GuideGroups.SetActiveAsync(group.Id, !group.IsActive);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "تغییر وضعیت گروه انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "تغییر وضعیت گروه انجام نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast(group.IsActive ? "گروه غیرفعال شد." : "گروه فعال شد.", ToastLevel.Success);
             await LoadAsync();
         }
@@ -469,7 +503,10 @@
         {
             AppState.AddToast("تغییر وضعیت گروه انجام نشد.", ToastLevel.Error);
         }
-        finally { _groupBusy = false; }
+        finally
+        {
+            _groupBusy = false;
+        }
     }
 
     // Delete a group that no guide uses (the service refuses otherwise and says why).
@@ -480,9 +517,17 @@
         _groupBusy = true;
         try
         {
-            if (!await MayManageGroupsAsync()) { AppState.AddToast(NotAllowedGroups, ToastLevel.Error); return; }
+            if (!await MayManageGroupsAsync())
+            {
+                AppState.AddToast(NotAllowedGroups, ToastLevel.Error);
+                return;
+            }
             var result = await GuideGroups.DeleteAsync(id);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "حذف گروه انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "حذف گروه انجام نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast("گروه حذف شد.", ToastLevel.Success);
             if (_editGroupId == id) ResetGroupForm();
             await LoadAsync();
@@ -491,7 +536,10 @@
         {
             AppState.AddToast("حذف گروه انجام نشد.", ToastLevel.Error);
         }
-        finally { _groupBusy = false; }
+        finally
+        {
+            _groupBusy = false;
+        }
     }
 
     private const string NotAllowedGroups = "اجازه‌ی مدیریت گروه‌ها را ندارید.";
@@ -530,13 +578,25 @@
     private int _page = 1, _pageSize = 20;
 
     // Heading click: sort by that column (again = reverse) and go back to the first page.
-    private void SortBy(string column) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column); _page = 1; }
+    private void SortBy(string column)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column);
+        _page = 1;
+    }
 
     // Page size changed: show the first page of the new size.
-    private void PageSizeChanged(int size) { _pageSize = size; _page = 1; }
+    private void PageSizeChanged(int size)
+    {
+        _pageSize = size;
+        _page = 1;
+    }
 
     // Search button: apply what was typed and picked, and go back to the first page.
-    private void ApplyFilters() { (_search, _group, _status) = (_dSearch.Trim(), _dGroup, _dStatus); _page = 1; }
+    private void ApplyFilters()
+    {
+        (_search, _group, _status) = (_dSearch.Trim(), _dGroup, _dStatus);
+        _page = 1;
+    }
 
     // Clear button: forget every filter.
     private void ClearFilters()
@@ -592,7 +652,12 @@
         if (!_canViewAll)
         {
             // only their own guides; a person we cannot identify sees none (never the guides that have no recorded author)
-            if (_employeeId is not Guid me) { _guides = []; _authors = []; return; }
+            if (_employeeId is not Guid me)
+            {
+                _guides = [];
+                _authors = [];
+                return;
+            }
             query = query.Where(x => x.CreatedByEmployeeId == me);
         }
         _guides = await query.OrderBy(x => x.SortOrder).ThenBy(x => x.CreatedAtUtc).ToListAsync();
@@ -642,11 +707,18 @@
     private async Task BeginEdit(UserGuide guide)
     {
         _editingId = guide.Id;
-        _newFiles = []; _removeIds = []; _pickKey++;
+        _newFiles = [];
+        _removeIds = [];
+        _pickKey++;
         _existingFiles = (await GuideFiles.ListAttachmentsAsync(guide.Id)).ToList();
-        _title = guide.Title; _summary = guide.Summary ?? ""; _groupId = guide.GroupId; _visibility = guide.Visibility; _sortOrder = guide.SortOrder;
+        _title = guide.Title;
+        _summary = guide.Summary ?? "";
+        _groupId = guide.GroupId;
+        _visibility = guide.Visibility;
+        _sortOrder = guide.SortOrder;
         _initialHtml = GuideHtmlSanitizer.Sanitize(guide.ContentHtml);
-        _formKey++; _initEditor = true;
+        _formKey++;
+        _initEditor = true;
     }
 
     // Leave edit mode (this also closes the edit window) and empty the form.
@@ -663,9 +735,13 @@
         _editingId = null;
         _title = _summary = _initialHtml = "";
         _groupId = null;
-        _existingFiles = []; _removeIds = []; _newFiles = []; _pickKey++;
+        _existingFiles = [];
+        _removeIds = [];
+        _newFiles = [];
+        _pickKey++;
         _visibility = GuideVisibility.SignedIn;
-        _formKey++; _initEditor = true;
+        _formKey++;
+        _initEditor = true;
     }
 
     // Save a new guide or the changes to an edited one. The text typed in the editor is cleaned of unsafe content first,
@@ -678,29 +754,59 @@
         {
             // The text comes from the browser, so it is cleaned here before anything is stored.
             var html = GuideHtmlSanitizer.Sanitize(await _module.InvokeAsync<string>("getHtml", _host));
-            if (!UserGuide.HasText(html)) { AppState.AddToast("متن راهنما را بنویسید.", ToastLevel.Error); return; }
+            if (!UserGuide.HasText(html))
+            {
+                AppState.AddToast("متن راهنما را بنویسید.", ToastLevel.Error);
+                return;
+            }
 
             await using var db = await DbFactory.CreateDbContextAsync();
             if (_editingId is Guid id)
             {
                 var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
-                if (guide is null) { AppState.AddToast("این راهنما دیگر وجود ندارد.", ToastLevel.Error); ResetForm(); await LoadAsync(); return; }
-                if (!await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
+                if (guide is null)
+                {
+                    AppState.AddToast("این راهنما دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetForm();
+                    await LoadAsync();
+                    return;
+                }
+                if (!await MayEditAsync(guide))
+                {
+                    AppState.AddToast(NotAllowed, ToastLevel.Error);
+                    return;
+                }
                 // The chosen group must still exist and be on (a guide may keep a group that was switched off later).
                 var groupError = await GuideGroups.CheckChoiceAsync(_groupId, guide.GroupId);
-                if (groupError is not null) { AppState.AddToast(groupError, ToastLevel.Error); return; }
+                if (groupError is not null)
+                {
+                    AppState.AddToast(groupError, ToastLevel.Error);
+                    return;
+                }
                 guide.Update(_title, _summary, html, _visibility, _sortOrder, _groupId);
                 var kept = await db.UserGuideAttachments.CountAsync(x => x.GuideId == id && !_removeIds.Contains(x.Id));
                 var countError = UserGuideAttachment.ValidateCount(kept + _newFiles.Count);
-                if (countError is not null) { AppState.AddToast(countError, ToastLevel.Error); return; }
+                if (countError is not null)
+                {
+                    AppState.AddToast(countError, ToastLevel.Error);
+                    return;
+                }
                 await ApplyFilesAsync(db, id);
             }
             else
             {
                 // a new guide records who wrote it; without that a person who may edit only their own guides could never edit it again
-                if (!await MayCreateAsync()) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
+                if (!await MayCreateAsync())
+                {
+                    AppState.AddToast(NotAllowed, ToastLevel.Error);
+                    return;
+                }
                 var groupError = await GuideGroups.CheckChoiceAsync(_groupId, null);
-                if (groupError is not null) { AppState.AddToast(groupError, ToastLevel.Error); return; }
+                if (groupError is not null)
+                {
+                    AppState.AddToast(groupError, ToastLevel.Error);
+                    return;
+                }
                 var created = new UserGuide(_title, _summary, html, _visibility, _sortOrder, _employeeId, _groupId);
                 db.UserGuides.Add(created);
                 await ApplyFilesAsync(db, created.Id);
@@ -724,7 +830,10 @@
         {
             AppState.AddToast("ذخیره راهنما انجام نشد.", ToastLevel.Error);
         }
-        finally { _saving = false; }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     private const string NotAllowed = "اجازه‌ی تغییر این راهنما را ندارید.";
@@ -753,10 +862,15 @@
         {
             await using var db = await DbFactory.CreateDbContextAsync();
             var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
-            if (guide is not null && !await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
+            if (guide is not null && !await MayEditAsync(guide))
+            {
+                AppState.AddToast(NotAllowed, ToastLevel.Error);
+                return;
+            }
             if (guide is not null)
             {
-                if (guide.IsActive) guide.Deactivate(); else guide.Activate();
+                if (guide.IsActive) guide.Deactivate();
+                else guide.Activate();
                 guide.Touch();
                 await db.SaveChangesAsync();
             }
@@ -777,7 +891,11 @@
             _confirmDeleteId = null;
             await using var db = await DbFactory.CreateDbContextAsync();
             var guide = await db.UserGuides.SingleOrDefaultAsync(x => x.Id == id);
-            if (guide is not null && !await MayEditAsync(guide)) { AppState.AddToast(NotAllowed, ToastLevel.Error); return; }
+            if (guide is not null && !await MayEditAsync(guide))
+            {
+                AppState.AddToast(NotAllowed, ToastLevel.Error);
+                return;
+            }
             if (guide is not null)
             {
                 db.UserGuides.Remove(guide);
@@ -798,7 +916,10 @@
     public async ValueTask DisposeAsync()
     {
         if (_module is null) return;
-        try { await _module.DisposeAsync(); }
+        try
+        {
+            await _module.DisposeAsync();
+        }
         catch (JSDisconnectedException) { }
     }
 }

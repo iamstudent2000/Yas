@@ -302,7 +302,11 @@
     {
         if (_exporting || !await PermissionChecker.HasPermissionAsync(Perm.AdminPhoneBookView)) return;
         var shown = Shown;
-        if (shown.TotalContacts == 0) { AppState.AddToast("موردی برای خروجی وجود ندارد.", ToastLevel.Info); return; }
+        if (shown.TotalContacts == 0)
+        {
+            AppState.AddToast("موردی برای خروجی وجود ندارد.", ToastLevel.Info);
+            return;
+        }
         _exporting = true;
         try
         {
@@ -321,8 +325,14 @@
             Audit.PendingExportFilters = null;
             AppState.AddToast($"خروجی آماده شد ({written:N0} ردیف).", ToastLevel.Success);
         }
-        catch (Exception) { AppState.AddToast("ساخت فایل انجام نشد.", ToastLevel.Error); }
-        finally { _exporting = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ساخت فایل انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Every change re-checks the manage permission, instead of trusting the page alone.
@@ -337,14 +347,17 @@
     // Edit button on a group: copy it into the form. The page stays on the list; the form opens in a window over it.
     private Task BeginEditGroupAsync(ContactGroup group)
     {
-        _editingGroupId = group.Id; _groupName = group.Name; _groupOrder = group.SortOrder;
+        _editingGroupId = group.Id;
+        _groupName = group.Name;
+        _groupOrder = group.SortOrder;
         return Task.CompletedTask;
     }
 
     private void ResetGroupForm()
     {
         // Clearing the edit marker also closes the edit window, because the window is only shown while a group is being edited.
-        _editingGroupId = null; _groupName = "";
+        _editingGroupId = null;
+        _groupName = "";
         _groupOrder = _groups.Count == 0 ? 1 : _groups.Max(x => x.SortOrder) + 1;
     }
 
@@ -359,7 +372,13 @@
             if (_editingGroupId is Guid id)
             {
                 var group = await db.ContactGroups.SingleOrDefaultAsync(x => x.Id == id);
-                if (group is null) { AppState.AddToast("این گروه دیگر وجود ندارد.", ToastLevel.Error); ResetGroupForm(); await LoadAsync(); return; }
+                if (group is null)
+                {
+                    AppState.AddToast("این گروه دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetGroupForm();
+                    await LoadAsync();
+                    return;
+                }
                 group.Update(_groupName, _groupOrder);
             }
             else
@@ -371,9 +390,18 @@
             await LoadAsync();
             ResetGroupForm();
         }
-        catch (ArgumentException) { AppState.AddToast($"نام گروه لازم است و حداکثر {ContactGroup.NameMax} نویسه باشد.", ToastLevel.Error); }
-        catch (Exception) { AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (ArgumentException)
+        {
+            AppState.AddToast($"نام گروه لازم است و حداکثر {ContactGroup.NameMax} نویسه باشد.", ToastLevel.Error);
+        }
+        catch (Exception)
+        {
+            AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Switch a group on or off (a group that is off is shown with an "off" mark in the phone book).
@@ -384,7 +412,8 @@
         var group = await db.ContactGroups.SingleOrDefaultAsync(x => x.Id == id);
         if (group is not null)
         {
-            if (group.IsActive) group.Deactivate(); else group.Activate();
+            if (group.IsActive) group.Deactivate();
+            else group.Activate();
             await db.SaveChangesAsync();
         }
         await LoadAsync();
@@ -417,8 +446,15 @@
     // Edit button on a contact: copy it into the form. The page stays on the list; the form opens in a window over it.
     private Task BeginEditContactAsync(Contact c)
     {
-        _editingContactId = c.Id; _contactGroupId = c.GroupId; _fullName = c.FullName; _jobTitle = c.JobTitle ?? "";
-        _extension = c.Extension ?? ""; _phone = c.Phone ?? ""; _mobile = c.Mobile ?? ""; _email = c.Email ?? ""; _note = c.Note ?? "";
+        _editingContactId = c.Id;
+        _contactGroupId = c.GroupId;
+        _fullName = c.FullName;
+        _jobTitle = c.JobTitle ?? "";
+        _extension = c.Extension ?? "";
+        _phone = c.Phone ?? "";
+        _mobile = c.Mobile ?? "";
+        _email = c.Email ?? "";
+        _note = c.Note ?? "";
         _contactOrder = c.SortOrder;
         _contactFormKey++;
         return Task.CompletedTask;
@@ -428,7 +464,8 @@
     {
         // The chosen group is kept for the next contact, which makes typing a whole group quick.
         // Clearing the edit marker also closes the edit window, because the window is only shown while a contact is being edited.
-        _editingContactId = null; _fullName = _jobTitle = _extension = _phone = _mobile = _email = _note = "";
+        _editingContactId = null;
+        _fullName = _jobTitle = _extension = _phone = _mobile = _email = _note = "";
         _contactOrder = _contacts.Count == 0 ? 1 : _contacts.Max(x => x.SortOrder) + 1;
         _contactFormKey++;
     }
@@ -437,7 +474,11 @@
     private async Task SaveContactAsync()
     {
         if (_busy || !await AllowedAsync()) return;
-        if (_contactGroupId is not Guid groupId) { AppState.AddToast("گروه را انتخاب کنید.", ToastLevel.Error); return; }
+        if (_contactGroupId is not Guid groupId)
+        {
+            AppState.AddToast("گروه را انتخاب کنید.", ToastLevel.Error);
+            return;
+        }
         _busy = true;
         try
         {
@@ -450,7 +491,13 @@
             if (_editingContactId is Guid id)
             {
                 var contact = await db.Contacts.SingleOrDefaultAsync(x => x.Id == id);
-                if (contact is null) { AppState.AddToast("این مخاطب دیگر وجود ندارد.", ToastLevel.Error); ResetContactForm(); await LoadAsync(); return; }
+                if (contact is null)
+                {
+                    AppState.AddToast("این مخاطب دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetContactForm();
+                    await LoadAsync();
+                    return;
+                }
                 contact.Update(groupId, _fullName, _jobTitle, _extension, _phone, _mobile, _email, _note, _contactOrder);
             }
             else
@@ -475,8 +522,14 @@
                 _ => "اطلاعات مخاطب معتبر نیست.",
             }, ToastLevel.Error);
         }
-        catch (Exception) { AppState.AddToast("ذخیره مخاطب انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ذخیره مخاطب انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Switch a contact on or off (a contact that is off is shown with an "off" mark in the phone book).
@@ -487,7 +540,8 @@
         var contact = await db.Contacts.SingleOrDefaultAsync(x => x.Id == id);
         if (contact is not null)
         {
-            if (contact.IsActive) contact.Deactivate(); else contact.Activate();
+            if (contact.IsActive) contact.Deactivate();
+            else contact.Activate();
             await db.SaveChangesAsync();
         }
         await LoadAsync();
@@ -513,7 +567,11 @@
     // ---- bulk import ----
 
     // Preview button: read the pasted text line by line and show what would be imported, without saving anything.
-    private void PreviewImport() { _importLines = PhoneBookImportParser.Parse(_importText); _importPage = 1; }
+    private void PreviewImport()
+    {
+        _importLines = PhoneBookImportParser.Parse(_importText);
+        _importPage = 1;
+    }
 
     // Import button. Each good line goes into the group with the same name (the group is created when it does not exist yet).
     // A line that matches an existing contact in the same group (same name, extension, phone and mobile) is skipped as a duplicate.
@@ -532,7 +590,9 @@
             await using var db = await DbFactory.CreateDbContextAsync();
             var groups = await db.ContactGroups.ToListAsync();
             var contacts = await db.Contacts.ToListAsync();
-            var newGroups = 0; var added = 0; var duplicates = 0;
+            var newGroups = 0;
+            var added = 0;
+            var duplicates = 0;
             var nextGroupOrder = groups.Count == 0 ? 1 : groups.Max(x => x.SortOrder) + 1;
             var nextContactOrder = contacts.Count == 0 ? 1 : contacts.Max(x => x.SortOrder) + 1;
 
@@ -548,10 +608,7 @@
                     groups.Add(group);
                     newGroups++;
                 }
-                if (contacts.Any(x => x.GroupId == group.Id
-                    && string.Equals(PhoneBookText.Normalize(x.FullName), PhoneBookText.Normalize(line.FullName), StringComparison.OrdinalIgnoreCase)
-                    && x.Extension == line.Extension && x.Phone == line.Phone && x.Mobile == line.Mobile))
-                {
+                if (contacts.Any(x => x.GroupId == group.Id && string.Equals(PhoneBookText.Normalize(x.FullName), PhoneBookText.Normalize(line.FullName), StringComparison.OrdinalIgnoreCase) && x.Extension == line.Extension && x.Phone == line.Phone && x.Mobile == line.Mobile)) {
                     duplicates++;
                     continue;
                 }
@@ -562,11 +619,19 @@
             }
             await db.SaveChangesAsync();
             AppState.AddToast($"{added} مخاطب و {newGroups} گروه جدید اضافه شد" + (duplicates > 0 ? $"؛ {duplicates} مخاطب تکراری نادیده گرفته شد." : "."), ToastLevel.Success);
-            _importText = ""; _importLines = null; _tab = "list";
+            _importText = "";
+            _importLines = null;
+            _tab = "list";
             await LoadAsync();
             ResetContactForm();
         }
-        catch (Exception) { AppState.AddToast("ورود گروهی انجام نشد؛ چیزی ذخیره نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ورود گروهی انجام نشد؛ چیزی ذخیره نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

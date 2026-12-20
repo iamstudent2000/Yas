@@ -184,8 +184,14 @@
     private async Task ExportMovesAsync()
     {
         _exporting = true;
-        try { await ExportMovesCoreAsync(); }
-        finally { _exporting = false; }
+        try
+        {
+            await ExportMovesCoreAsync();
+        }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private async Task ExportMovesCoreAsync()
@@ -202,8 +208,18 @@
     private string? _mSort = "time";
     private bool _mDesc = true;
     // Sorting by a column heading on each tab; the movement log starts with the newest first.
-    private async Task LevelSortBy(string col) { (_lSort, _lDesc) = TableSort.Toggle(_lSort, _lDesc, col); _pageNo = 1; await LoadAsync(); }
-    private async Task MoveSortBy(string col) { (_mSort, _mDesc) = TableSort.Toggle(_mSort, _mDesc, col); _pageNo = 1; await LoadAsync(); }
+    private async Task LevelSortBy(string col)
+    {
+        (_lSort, _lDesc) = TableSort.Toggle(_lSort, _lDesc, col);
+        _pageNo = 1;
+        await LoadAsync();
+    }
+    private async Task MoveSortBy(string col)
+    {
+        (_mSort, _mDesc) = TableSort.Toggle(_mSort, _mDesc, col);
+        _pageNo = 1;
+        await LoadAsync();
+    }
     // Fixed choices: in stock or out of stock.
     private static readonly IReadOnlyList<(string Key, string Text)> StockOptions = [("in", "فقط موجود"), ("out", "فقط ناموجود")];
     // Paging, and the current page of stock levels or movements loaded from the database.
@@ -253,8 +269,16 @@
     private MovementPreview? _preview;
 
     private void ClearPreview() => _preview = null;
-    private void SetFormItem(string? k) { _formItemId = Guid.TryParse(k, out var g) ? g : null; _preview = null; }
-    private void SetFormKind(string? k) { _formKind = Enum.TryParse<StockMovementKind>(k, out var v) ? v : StockMovementKind.Receive; _preview = null; }
+    private void SetFormItem(string? k)
+    {
+        _formItemId = Guid.TryParse(k, out var g) ? g : null;
+        _preview = null;
+    }
+    private void SetFormKind(string? k)
+    {
+        _formKind = Enum.TryParse<StockMovementKind>(k, out var v) ? v : StockMovementKind.Receive;
+        _preview = null;
+    }
 
     // Check button: validate the form (item chosen, non-zero quantity, positive for receipts and issues, enough stock for an issue)
     // and compute the stock after the movement.
@@ -262,14 +286,34 @@
     private async Task PrepareAsync()
     {
         if (_busy) return;
-        if (_formItemId is null) { AppState.AddToast("کالا را انتخاب کنید.", ToastLevel.Error); return; }
-        if (!StoreNumber.TryParse(_formQuantity, out var quantity) || quantity == 0) { AppState.AddToast("مقدار را به صورت عدد (غیر صفر) وارد کنید.", ToastLevel.Error); return; }
+        if (_formItemId is null)
+        {
+            AppState.AddToast("کالا را انتخاب کنید.", ToastLevel.Error);
+            return;
+        }
+        if (!StoreNumber.TryParse(_formQuantity, out var quantity) || quantity == 0)
+        {
+            AppState.AddToast("مقدار را به صورت عدد (غیر صفر) وارد کنید.", ToastLevel.Error);
+            return;
+        }
         var item = await Store.GetItemAsync(_formItemId.Value);
-        if (item is null) { AppState.AddToast("این کالا دیگر وجود ندارد.", ToastLevel.Error); return; }
-        if (_formKind != StockMovementKind.Adjustment && quantity < 0) { AppState.AddToast("برای ورود، خروج و برگشت مقدار را مثبت وارد کنید؛ برای کم‌کردن موجودی از «اصلاح موجودی» با مقدار منفی استفاده کنید.", ToastLevel.Error); return; }
+        if (item is null)
+        {
+            AppState.AddToast("این کالا دیگر وجود ندارد.", ToastLevel.Error);
+            return;
+        }
+        if (_formKind != StockMovementKind.Adjustment && quantity < 0)
+        {
+            AppState.AddToast("برای ورود، خروج و برگشت مقدار را مثبت وارد کنید؛ برای کم‌کردن موجودی از «اصلاح موجودی» با مقدار منفی استفاده کنید.", ToastLevel.Error);
+            return;
+        }
         var current = await Store.StockOfAsync(item.Id);
         var after = current + (_formKind == StockMovementKind.Issue ? -quantity : quantity);
-        if (after < 0) { AppState.AddToast($"موجودی کافی نیست؛ موجودی فعلی {PersianText.ToPersianDigits(current.ToString("0.###"))} {item.Unit} است.", ToastLevel.Error); return; }
+        if (after < 0)
+        {
+            AppState.AddToast($"موجودی کافی نیست؛ موجودی فعلی {PersianText.ToPersianDigits(current.ToString("0.###"))} {item.Unit} است.", ToastLevel.Error);
+            return;
+        }
         _preview = new MovementPreview(item.Name, item.Unit, current, after);
     }
 
@@ -278,22 +322,47 @@
     {
         if (!_canManage || _busy) return;   // nothing is recorded without the manage permission
         if (_formItemId is null) { AppState.AddToast("کالا را انتخاب کنید.", ToastLevel.Error); return; }
-        if (!StoreNumber.TryParse(_formQuantity, out var quantity) || quantity == 0) { AppState.AddToast("مقدار را به صورت عدد (غیر صفر) وارد کنید.", ToastLevel.Error); return; }
+        if (!StoreNumber.TryParse(_formQuantity, out var quantity) || quantity == 0)
+        {
+            AppState.AddToast("مقدار را به صورت عدد (غیر صفر) وارد کنید.", ToastLevel.Error);
+            return;
+        }
         _busy = true;
         try
         {
             var result = await Store.RecordMovementAsync(_formItemId.Value, _formKind, quantity, _formReference, _formNote, _employeeId);
-            if (!result.Ok) { _preview = null; AppState.AddToast(result.Error ?? "ثبت نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                _preview = null;
+                AppState.AddToast(result.Error ?? "ثبت نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast("گردش انبار ثبت شد.", ToastLevel.Success);
-            _preview = null; _formItemId = null; _formQuantity = ""; _formReference = _formNote = ""; _formKind = StockMovementKind.Receive; _formKey++;
+            _preview = null;
+            _formItemId = null;
+            _formQuantity = "";
+            _formReference = _formNote = "";
+            _formKind = StockMovementKind.Receive;
+            _formKey++;
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("ثبت گردش انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ثبت گردش انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Switching tab starts again from page 1.
-    private async Task SwitchTabAsync(string tab) { _tab = tab; _pageNo = 1; await LoadAsync(); }
+    private async Task SwitchTabAsync(string tab)
+    {
+        _tab = tab;
+        _pageNo = 1;
+        await LoadAsync();
+    }
     // Search button on the levels tab: apply the typed filters and go back to page 1.
     private async Task ApplyLevelsAsync()
     {
@@ -305,7 +374,12 @@
     }
 
     // Clear button on the levels tab.
-    private async Task ClearLevelsAsync() { _dSearch = ""; _dCategory = _dStock = null; await ApplyLevelsAsync(); }
+    private async Task ClearLevelsAsync()
+    {
+        _dSearch = "";
+        _dCategory = _dStock = null;
+        await ApplyLevelsAsync();
+    }
 
     // Search button on the movement tab: apply the typed filters and go back to page 1.
     private async Task ApplyMovesAsync()
@@ -319,7 +393,22 @@
         await LoadAsync();
     }
 
-    private async Task ClearMovesAsync() { _dMoveItem = _dMoveKind = null; _dMoveText = ""; _dMoveFrom = _dMoveTo = null; await ApplyMovesAsync(); }
-    private async Task PageChangedAsync(int p) { _pageNo = p; await LoadAsync(); }
-    private async Task PageSizeChangedAsync(int s) { _pageSize = s; _pageNo = 1; await LoadAsync(); }
+    private async Task ClearMovesAsync()
+    {
+        _dMoveItem = _dMoveKind = null;
+        _dMoveText = "";
+        _dMoveFrom = _dMoveTo = null;
+        await ApplyMovesAsync();
+    }
+    private async Task PageChangedAsync(int p)
+    {
+        _pageNo = p;
+        await LoadAsync();
+    }
+    private async Task PageSizeChangedAsync(int s)
+    {
+        _pageSize = s;
+        _pageNo = 1;
+        await LoadAsync();
+    }
 }

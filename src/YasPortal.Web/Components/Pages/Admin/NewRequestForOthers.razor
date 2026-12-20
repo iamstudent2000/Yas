@@ -142,7 +142,10 @@
     private async Task EmployeeChanged(Guid? id)
     {
         _employeeId = id;
-        _positionId = null; _positionText = ""; _values = []; _files = [];
+        _positionId = null;
+        _positionText = "";
+        _values = [];
+        _files = [];
         if (id is Guid eid)
         {
             await using var db = await DbFactory.CreateDbContextAsync();
@@ -150,7 +153,11 @@
             _employeeText = emp is null ? "" : $"{emp.Code} — {emp.FullName} — {emp.Username}";
             _employeeName = emp?.FullName ?? "";
             var def = await AdminQueries.GetDefaultPositionAsync(eid);
-            if (def is not null) { _positionId = def.Id; _positionText = def.Text; }
+            if (def is not null)
+            {
+                _positionId = def.Id;
+                _positionText = def.Text;
+            }
         }
         else
         {
@@ -234,6 +241,9 @@
             AppState.AddToast($"درخواست برای {_employeeName} ثبت شد.", ToastLevel.Success);
             Navigation.NavigateTo("/admin/active-requests");
         }
-        finally { _submitting = false; }
+        finally
+        {
+            _submitting = false;
+        }
     }
 }

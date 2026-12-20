@@ -131,7 +131,11 @@ else
     private void BeginEdit(HomeTile tile)
     {
         _editingId = tile.Id;
-        _title = tile.Title; _text = tile.Text ?? ""; _url = tile.Url; _icon = tile.Icon; _order = tile.SortOrder;
+        _title = tile.Title;
+        _text = tile.Text ?? "";
+        _url = tile.Url;
+        _icon = tile.Icon;
+        _order = tile.SortOrder;
         _formKey++;
     }
 
@@ -146,13 +150,23 @@ else
             if (_editingId is Guid id)
             {
                 var tile = await db.HomeTiles.SingleOrDefaultAsync(x => x.Id == id);
-                if (tile is null) { AppState.AddToast("این کاشی دیگر وجود ندارد.", ToastLevel.Error); ResetForm(); await LoadAsync(); return; }
+                if (tile is null)
+                {
+                    AppState.AddToast("این کاشی دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetForm();
+                    await LoadAsync();
+                    return;
+                }
                 tile.Update(_title, _text, _icon, _url, _order);
             }
             else
             {
                 var full = HomeTile.ValidateCanAdd(await db.HomeTiles.CountAsync());
-                if (full is not null) { AppState.AddToast(full, ToastLevel.Error); return; }
+                if (full is not null)
+                {
+                    AppState.AddToast(full, ToastLevel.Error);
+                    return;
+                }
                 db.HomeTiles.Add(new HomeTile(_title, _text, _icon, _url, _order));
             }
             await db.SaveChangesAsync();
@@ -170,8 +184,14 @@ else
                 _ => "اطلاعات کاشی معتبر نیست.",
             }, ToastLevel.Error);
         }
-        catch (Exception) { AppState.AddToast("ذخیره کاشی انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ذخیره کاشی انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Switch a tile on or off.
@@ -184,7 +204,8 @@ else
             var tile = await db.HomeTiles.SingleOrDefaultAsync(x => x.Id == id);
             if (tile is not null)
             {
-                if (tile.IsActive) tile.Deactivate(); else tile.Activate();
+                if (tile.IsActive) tile.Deactivate();
+                else tile.Activate();
                 await db.SaveChangesAsync();
             }
             await LoadAsync();

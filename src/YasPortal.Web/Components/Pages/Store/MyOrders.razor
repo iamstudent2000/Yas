@@ -193,7 +193,12 @@
         && (_to is not DateTime t || l.AppliedAtUtc < t.Date.AddDays(1).ToUniversalTime());
 
     // Clicking a column heading on the orders table sorts by it (clicking again reverses the order).
-    private async Task SortByAsync(string col) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col); _pageNo = 1; await LoadAsync(); }
+    private async Task SortByAsync(string col)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col);
+        _pageNo = 1;
+        await LoadAsync();
+    }
 
     // On opening: find out who the person is and load their orders.
     protected override async Task OnInitializedAsync()
@@ -229,7 +234,10 @@
             await Files.SaveAsync("سفارش‌های من", "my-store-orders", ["شماره", "تاریخ ثبت", "اقلام", "مبلغ نهایی (تومان)", "وضعیت"], rows);
             if (total > all.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Colour of the status label: green once handed over, blue while approved but not yet handed over,
@@ -243,6 +251,15 @@
     };
 
     // Page navigation handlers: go to another page, or change how many rows are shown per page.
-    private async Task PageChangedAsync(int p) { _pageNo = p; await LoadAsync(); }
-    private async Task PageSizeChangedAsync(int s) { _pageSize = s; _pageNo = 1; await LoadAsync(); }
+    private async Task PageChangedAsync(int p)
+    {
+        _pageNo = p;
+        await LoadAsync();
+    }
+    private async Task PageSizeChangedAsync(int s)
+    {
+        _pageSize = s;
+        _pageNo = 1;
+        await LoadAsync();
+    }
 }

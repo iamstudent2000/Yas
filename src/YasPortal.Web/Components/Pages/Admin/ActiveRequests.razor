@@ -188,7 +188,12 @@
     private bool _sortDesc = false;
     private async Task SortByAsync(string column)
     {
-        if (_sortBy == column) _sortDesc = !_sortDesc; else { _sortBy = column; _sortDesc = false; }
+        if (_sortBy == column) _sortDesc = !_sortDesc;
+        else
+        {
+            _sortBy = column;
+            _sortDesc = false;
+        }
         _page = 1;
         await LoadAsync();
     }
@@ -203,7 +208,10 @@
         {
             await Reports.ExportRequestStepsAsync(ReportPermissions.ActiveRequests, "active-requests-steps", db => WorkflowRequestSort.Apply(_filter.Apply(db.WorkflowRequests.AsNoTracking().Active(), db), _sortBy, _sortDesc, db));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private bool _exporting;
@@ -217,7 +225,10 @@
         {
             await Reports.ExportRequestsAsync(ReportPermissions.ActiveRequests, "active-requests", db => WorkflowRequestSort.Apply(_filter.Apply(db.WorkflowRequests.AsNoTracking().Active(), db), _sortBy, _sortDesc, db));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Load one page of active requests, with their steps and history, and the names of the people involved.

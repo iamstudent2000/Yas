@@ -303,16 +303,32 @@
     }
 
     // Search button: apply what was typed and picked, and go back to the first page.
-    private void ApplyFilters() { (_search, _group, _status) = (_dSearch.Trim(), _dGroup, _dStatus); _page = 1; }
+    private void ApplyFilters()
+    {
+        (_search, _group, _status) = (_dSearch.Trim(), _dGroup, _dStatus);
+        _page = 1;
+    }
 
     // Clear button: forget every filter.
-    private void ClearFilters() { (_dSearch, _dGroup, _dStatus) = ("", null, null); ApplyFilters(); }
+    private void ClearFilters()
+    {
+        (_dSearch, _dGroup, _dStatus) = ("", null, null);
+        ApplyFilters();
+    }
 
     // Heading click: sort by that column (again = reverse) and go back to the first page.
-    private void SortBy(string column) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column); _page = 1; }
+    private void SortBy(string column)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column);
+        _page = 1;
+    }
 
     // Page size changed: show the first page of the new size.
-    private void PageSizeChanged(int size) { _pageSize = size; _page = 1; }
+    private void PageSizeChanged(int size)
+    {
+        _pageSize = size;
+        _page = 1;
+    }
 
     // ---- the form ----
     private Guid? _editingId, _confirmDeleteId;
@@ -362,12 +378,18 @@
     }
 
     // Edit button on a group: copy it into the form; the form opens in a window over the list.
-    private void BeginEditGroup(GalleryGroup group) { _editGroupId = group.Id; _groupName = group.Name; _groupOrder = group.SortOrder; }
+    private void BeginEditGroup(GalleryGroup group)
+    {
+        _editGroupId = group.Id;
+        _groupName = group.Name;
+        _groupOrder = group.SortOrder;
+    }
 
     // Cancel or finish: empty the group form (this also closes the edit window) and suggest the next free order number.
     private void ResetGroupForm()
     {
-        _editGroupId = null; _groupName = "";
+        _editGroupId = null;
+        _groupName = "";
         _groupOrder = _groups.Count == 0 ? 1 : _groups.Max(x => x.SortOrder) + 1;
     }
 
@@ -379,11 +401,20 @@
         _groupBusy = true;
         try
         {
-            if (!await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) { AppState.AddToast(NotAllowedGroups, ToastLevel.Error); return; }
+            if (!await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage))
+            {
+                AppState.AddToast(NotAllowedGroups, ToastLevel.Error);
+                return;
+            }
             var result = await GalleryGroups.SaveAsync(_editGroupId, _groupName, _groupOrder);
-            if (!result.Ok) { AppState.AddToast(result.Error!, ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error!, ToastLevel.Error);
+                return;
+            }
             AppState.AddToast(_editGroupId is null ? "گروه اضافه شد." : "گروه ذخیره شد.", ToastLevel.Success);
-            _editGroupId = null; _groupName = "";
+            _editGroupId = null;
+            _groupName = "";
             await LoadAsync();
             ResetGroupForm();
         }
@@ -392,7 +423,10 @@
             Logger.LogError(ex, "SaveGroupAsync failed");
             AppState.AddToast("ذخیره گروه انجام نشد.", ToastLevel.Error);
         }
-        finally { _groupBusy = false; }
+        finally
+        {
+            _groupBusy = false;
+        }
     }
 
     // Switch a group on or off. Off hides the group and its pictures from visitors.
@@ -402,9 +436,17 @@
         _groupBusy = true;
         try
         {
-            if (!await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) { AppState.AddToast(NotAllowedGroups, ToastLevel.Error); return; }
+            if (!await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage))
+            {
+                AppState.AddToast(NotAllowedGroups, ToastLevel.Error);
+                return;
+            }
             var result = await GalleryGroups.SetActiveAsync(group.Id, !group.IsActive);
-            if (!result.Ok) { AppState.AddToast(result.Error!, ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error!, ToastLevel.Error);
+                return;
+            }
             AppState.AddToast(group.IsActive ? "گروه غیرفعال شد." : "گروه فعال شد.", ToastLevel.Success);
             await LoadAsync();
         }
@@ -413,7 +455,10 @@
             Logger.LogError(ex, "ToggleGroupAsync failed");
             AppState.AddToast("تغییر وضعیت انجام نشد.", ToastLevel.Error);
         }
-        finally { _groupBusy = false; }
+        finally
+        {
+            _groupBusy = false;
+        }
     }
 
     // Delete a group that no picture uses (the service refuses otherwise and says why).
@@ -424,9 +469,17 @@
         _groupBusy = true;
         try
         {
-            if (!await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage)) { AppState.AddToast(NotAllowedGroups, ToastLevel.Error); return; }
+            if (!await PermissionChecker.HasPermissionAsync(Perm.AdminGalleryManage))
+            {
+                AppState.AddToast(NotAllowedGroups, ToastLevel.Error);
+                return;
+            }
             var result = await GalleryGroups.DeleteAsync(id);
-            if (!result.Ok) { AppState.AddToast(result.Error!, ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error!, ToastLevel.Error);
+                return;
+            }
             AppState.AddToast("گروه حذف شد.", ToastLevel.Success);
             if (_editGroupId == id) ResetGroupForm();
             await LoadAsync();
@@ -436,7 +489,10 @@
             Logger.LogError(ex, "DeleteGroupAsync failed");
             AppState.AddToast("حذف انجام نشد.", ToastLevel.Error);
         }
-        finally { _groupBusy = false; }
+        finally
+        {
+            _groupBusy = false;
+        }
     }
 
     // On opening: find out whether the person may manage the gallery, then load the pictures.
@@ -462,7 +518,10 @@
     {
         _editingId = image.Id;
         _editingUrl = GalleryImage.UrlFor(image.Id, image.Version);
-        _title = image.Title; _caption = image.Caption ?? ""; _sortOrder = image.SortOrder; _groupId = image.GroupId;
+        _title = image.Title;
+        _caption = image.Caption ?? "";
+        _sortOrder = image.SortOrder;
+        _groupId = image.GroupId;
         _files = [];
         _formKey++;
     }
@@ -493,7 +552,11 @@
         foreach (var file in picked)
         {
             var fileError = GalleryImage.ValidateFile(file.Name, file.Size);
-            if (fileError is not null) { error = file.Name + ": " + fileError; break; }
+            if (fileError is not null)
+            {
+                error = file.Name + ": " + fileError;
+                break;
+            }
         }
         if (error is not null)
         {
@@ -516,10 +579,20 @@
             if (_editingId is Guid id)
             {
                 var image = await db.GalleryImages.SingleOrDefaultAsync(x => x.Id == id);
-                if (image is null) { AppState.AddToast("این تصویر دیگر وجود ندارد.", ToastLevel.Error); ResetForm(); await LoadAsync(); return; }
+                if (image is null)
+                {
+                    AppState.AddToast("این تصویر دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetForm();
+                    await LoadAsync();
+                    return;
+                }
                 // The chosen group must still exist and be on (a picture may keep a group that was switched off later).
                 var groupError = await GalleryGroups.CheckChoiceAsync(_groupId, image.GroupId);
-                if (groupError is not null) { AppState.AddToast(groupError, ToastLevel.Error); return; }
+                if (groupError is not null)
+                {
+                    AppState.AddToast(groupError, ToastLevel.Error);
+                    return;
+                }
                 image.Update(_title, _caption, _sortOrder, _groupId);
                 // A picked file replaces the picture: the details and the bytes change together.
                 if (_files.Count == 1)
@@ -536,9 +609,17 @@
             }
             else
             {
-                if (_files.Count == 0) { AppState.AddToast("حداقل یک تصویر انتخاب کنید.", ToastLevel.Error); return; }
+                if (_files.Count == 0)
+                {
+                    AppState.AddToast("حداقل یک تصویر انتخاب کنید.", ToastLevel.Error);
+                    return;
+                }
                 var groupError = await GalleryGroups.CheckChoiceAsync(_groupId, null);
-                if (groupError is not null) { AppState.AddToast(groupError, ToastLevel.Error); return; }
+                if (groupError is not null)
+                {
+                    AppState.AddToast(groupError, ToastLevel.Error);
+                    return;
+                }
                 var order = _images.Count == 0 ? 1 : _images.Max(x => x.SortOrder) + 1;
                 foreach (var file in _files)
                 {
@@ -574,7 +655,10 @@
             Logger.LogError(ex, "Saving a gallery picture failed");   // the detail stays in the server log; the person sees a short message
             AppState.AddToast("ذخیره تصویر انجام نشد.", ToastLevel.Error);
         }
-        finally { _saving = false; }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     // The domain's messages are English; the person sees a Persian sentence for the field that failed.
@@ -596,7 +680,8 @@
             var image = await db.GalleryImages.SingleOrDefaultAsync(x => x.Id == id);
             if (image is not null)
             {
-                if (image.IsActive) image.Deactivate(); else image.Activate();
+                if (image.IsActive) image.Deactivate();
+                else image.Activate();
                 await db.SaveChangesAsync();
             }
             await LoadAsync();

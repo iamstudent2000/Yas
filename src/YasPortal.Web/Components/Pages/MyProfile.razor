@@ -237,7 +237,10 @@ employeeId);
         {
             AppState.AddToast("ذخیره یادآوری انجام نشد.", ToastLevel.Error);
         }
-        finally { _remindSaving = false; }
+        finally
+        {
+            _remindSaving = false;
+        }
     }
 
     private async Task PickAvatarAsync(string? key)
@@ -271,9 +274,7 @@ employeeId);
             _policy = await PolicyService.GetAsync();
             var employee = await Db.Employees.SingleOrDefaultAsync(x => x.Id == id);
             if (employee is null) return;
-            if (string.IsNullOrWhiteSpace(employee.PasswordHash)
-                || Hasher.VerifyHashedPassword(employee, employee.PasswordHash, _currentPassword) == PasswordVerificationResult.Failed)
-            {
+            if (string.IsNullOrWhiteSpace(employee.PasswordHash) || Hasher.VerifyHashedPassword(employee, employee.PasswordHash, _currentPassword) == PasswordVerificationResult.Failed) {
                 _errors.Add("رمز عبور فعلی درست نیست.");
                 return;
             }

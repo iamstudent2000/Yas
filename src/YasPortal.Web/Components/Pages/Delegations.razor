@@ -182,8 +182,16 @@
     private readonly DelegationFilterBar.FilterState _mineFilter = new();
     private readonly DelegationFilterBar.FilterState _receivedFilter = new();
 
-    private async Task OnMineFilterChangedAsync() { _minePage = 1; await LoadMineAsync(); }
-    private async Task OnReceivedFilterChangedAsync() { _receivedPage = 1; await LoadReceivedAsync(); }
+    private async Task OnMineFilterChangedAsync()
+    {
+        _minePage = 1;
+        await LoadMineAsync();
+    }
+    private async Task OnReceivedFilterChangedAsync()
+    {
+        _receivedPage = 1;
+        await LoadReceivedAsync();
+    }
 
     /// <summary>Applies the position-name search and the status choice in SQL; the status rules mirror <see cref="PositionDelegation.StatusOn"/>.</summary>
     private static IQueryable<PositionDelegation> ApplyFilter(IQueryable<PositionDelegation> query, ApplicationDbContext db, DelegationFilterBar.FilterState filter)
@@ -270,7 +278,10 @@
             var rows = await ApplySort(query, db, _mineFilter.Sort).Skip((_minePage - 1) * _minePageSize).Take(_minePageSize).ToListAsync();
             _mine = await MapAsync(db, rows);
         }
-        finally { _listBusy = false; }
+        finally
+        {
+            _listBusy = false;
+        }
     }
 
     // "Received" lists delegations given to any position the person holds today.
@@ -287,7 +298,10 @@
             var rows = await ApplySort(query, db, _receivedFilter.Sort).Skip((_receivedPage - 1) * _receivedPageSize).Take(_receivedPageSize).ToListAsync();
             _received = await MapAsync(db, rows);
         }
-        finally { _listBusy = false; }
+        finally
+        {
+            _listBusy = false;
+        }
     }
 
     private bool _exporting;
@@ -323,7 +337,10 @@
                     ReportExportService.Time(x.Delegation.CreatedAtUtc),
                 ]).ToList());
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     /// <summary>Keeps the page number valid after the list shrinks (a delegation cancelled on the last page, say).</summary>
@@ -345,10 +362,28 @@
             d.StatusOn(today))).ToList();
     }
 
-    private async Task GoToMinePageAsync(int page) { _minePage = page; await LoadMineAsync(); }
-    private async Task OnMinePageSizeChangedAsync(int size) { _minePageSize = size; _minePage = 1; await LoadMineAsync(); }
-    private async Task GoToReceivedPageAsync(int page) { _receivedPage = page; await LoadReceivedAsync(); }
-    private async Task OnReceivedPageSizeChangedAsync(int size) { _receivedPageSize = size; _receivedPage = 1; await LoadReceivedAsync(); }
+    private async Task GoToMinePageAsync(int page)
+    {
+        _minePage = page;
+        await LoadMineAsync();
+    }
+    private async Task OnMinePageSizeChangedAsync(int size)
+    {
+        _minePageSize = size;
+        _minePage = 1;
+        await LoadMineAsync();
+    }
+    private async Task GoToReceivedPageAsync(int page)
+    {
+        _receivedPage = page;
+        await LoadReceivedAsync();
+    }
+    private async Task OnReceivedPageSizeChangedAsync(int size)
+    {
+        _receivedPageSize = size;
+        _receivedPage = 1;
+        await LoadReceivedAsync();
+    }
 
     private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken ct) =>
         AdminQueries.SearchPositionsWithHoldersAsync(search, null, ct, activeOnly: true);
@@ -363,15 +398,39 @@
     private async Task CreateAsync()
     {
         if (_employeeId is not Guid me) return;
-        if (_delegatePositionId is not Guid delegatePos) { Fail("سمت دریافت‌کننده تفویض را انتخاب کنید."); return; }
-        if (_from is null || _to is null) { Fail("بازه تاریخ را کامل وارد کنید."); return; }
-        if (_to.Value.Date < _from.Value.Date) { Fail("تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد."); return; }
-        if (_to.Value.Date < DateTime.Now.Date) { Fail("بازه تفویض نمی‌تواند کاملاً در گذشته باشد."); return; }
+        if (_delegatePositionId is not Guid delegatePos)
+        {
+            Fail("سمت دریافت‌کننده تفویض را انتخاب کنید.");
+            return;
+        }
+        if (_from is null || _to is null)
+        {
+            Fail("بازه تاریخ را کامل وارد کنید.");
+            return;
+        }
+        if (_to.Value.Date < _from.Value.Date)
+        {
+            Fail("تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.");
+            return;
+        }
+        if (_to.Value.Date < DateTime.Now.Date)
+        {
+            Fail("بازه تفویض نمی‌تواند کاملاً در گذشته باشد.");
+            return;
+        }
 
         var admin = _canManage && _positionId is not null;
         var positionId = admin ? _positionId : (_canCreate ? _ownPositionId : null);
-        if (positionId is not Guid pos) { Fail("سمتی برای تفویض انتخاب نشده است."); return; }
-        if (pos == delegatePos) { Fail("یک سمت را نمی‌توان به خودش تفویض کرد."); return; }
+        if (positionId is not Guid pos)
+        {
+            Fail("سمتی برای تفویض انتخاب نشده است.");
+            return;
+        }
+        if (pos == delegatePos)
+        {
+            Fail("یک سمت را نمی‌توان به خودش تفویض کرد.");
+            return;
+        }
 
         _busy = true;
         try
@@ -393,7 +452,10 @@
             await NotificationSvc.StageDelegationReceivedAsync(db, delegation);
             await db.SaveChangesAsync();
             AppState.AddToast("تفویض ثبت شد.", ToastLevel.Success);
-            _delegatePositionId = null; _from = null; _to = null; _positionId = null;
+            _delegatePositionId = null;
+            _from = null;
+            _to = null;
+            _positionId = null;
         }
         catch (ArgumentException ex)
         {

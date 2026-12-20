@@ -404,7 +404,10 @@
             _permissions = (await AdminQueries.GetAllPermissionsAsync(_permissionSearch)).ToList();
             _permissionTotal = _permissions.Count;
         }
-        finally { _permissionLoading = false; }
+        finally
+        {
+            _permissionLoading = false;
+        }
     }
 
     // Loads the list of all permission groups shown in the groups card, filtered by the search text.
@@ -417,7 +420,10 @@
             _groups = (await AdminQueries.GetAllPermissionGroupsAsync(_groupSearch)).ToList();
             _groupTotal = _groups.Count;
         }
-        finally { _groupLoading = false; }
+        finally
+        {
+            _groupLoading = false;
+        }
     }
 
     // Search boxes only reload the list on Enter, Tab or when emptied, to avoid a database query per keystroke.
@@ -558,7 +564,10 @@
             AppState.AddToast("ذخیره دسترسی انجام نشد.", ToastLevel.Error);
             await ReloadAfterFailureAsync(null, null);
         }
-        finally { _saving = false; }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     // True when the given direct permissions or groups give the permission. A missing permission id counts as not held.

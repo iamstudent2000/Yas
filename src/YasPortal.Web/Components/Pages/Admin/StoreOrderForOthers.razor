@@ -177,7 +177,8 @@
     private async Task EmployeeChanged(Guid? id)
     {
         _employeeId = id;
-        _positionId = null; _positionText = "";
+        _positionId = null;
+        _positionText = "";
         ResetCart();
         if (id is Guid eid)
         {
@@ -186,13 +187,21 @@
             _employeeText = emp is null ? "" : $"{emp.Code} — {emp.FullName} — {emp.Username}";
             _employeeName = emp?.FullName ?? "";
             var def = await AdminQueries.GetDefaultPositionAsync(eid);
-            if (def is not null) { _positionId = def.Id; _positionText = def.Text; }
+            if (def is not null)
+            {
+                _positionId = def.Id;
+                _positionText = def.Text;
+            }
         }
         else _employeeText = _employeeName = "";
     }
 
     // A different position was chosen: the cart is cleared, because the rules depend on the position.
-    private void PositionChanged(Guid? id) { _positionId = id; ResetCart(); }
+    private void PositionChanged(Guid? id)
+    {
+        _positionId = id;
+        ResetCart();
+    }
 
     private void ItemChanged(Guid? id)
     {
@@ -203,31 +212,55 @@
     // Empty the cart and the item inputs.
     private void ResetCart()
     {
-        _lines.Clear(); _note = ""; _qtyText = ""; _accepted = false; _itemId = null; _itemText = ""; _itemKey++;
+        _lines.Clear();
+        _note = "";
+        _qtyText = "";
+        _accepted = false;
+        _itemId = null;
+        _itemText = "";
+        _itemKey++;
     }
 
-    private void RemoveLine(Guid itemId) { _lines.RemoveAll(l => l.ItemId == itemId); _accepted = false; }
+    private void RemoveLine(Guid itemId)
+    {
+        _lines.RemoveAll(l => l.ItemId == itemId);
+        _accepted = false;
+    }
 
     // Add button: the line is accepted only if it passes the shop's rules (stock, period, per-person maximum) for this employee.
     /// <summary>Checks the line (with what is already in the list) by the shop's own rules before adding it.</summary>
     private async Task AddLineAsync()
     {
         if (_busy || _employeeId is not Guid emp || _itemId is not Guid itemId || !_found.TryGetValue(itemId, out var item)) return;
-        if (!StoreNumber.TryParse(_qtyText, out var q) || q < 0) { AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error); return; }
+        if (!StoreNumber.TryParse(_qtyText, out var q) || q < 0)
+        {
+            AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error);
+            return;
+        }
         if (q == 0) q = 1;
         _busy = true;
         try
         {
             var wanted = _lines.Where(l => l.ItemId != itemId).Select(l => (l.ItemId, l.Quantity)).Append((itemId, q)).ToList();
             var checks = await Orders.CheckAsync(emp, wanted, DateTime.Now);
-            if (checks.TryGetValue(itemId, out var c) && c.Problem is not null) { AppState.AddToast(c.Problem, ToastLevel.Error); return; }
+            if (checks.TryGetValue(itemId, out var c) && c.Problem is not null)
+            {
+                AppState.AddToast(c.Problem, ToastLevel.Error);
+                return;
+            }
             _lines.RemoveAll(l => l.ItemId == itemId);
             _lines.Add(new Line(itemId, item.Code, item.Name, item.Unit, q, item.Price));
             _accepted = false; // the amount changed, so the agreement has to be confirmed again
             _itemId = null; _itemText = ""; _qtyText = ""; _itemKey++;
         }
-        catch (Exception) { AppState.AddToast("بررسی کالا انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("بررسی کالا انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Send button: re-check that the employee is still active and still holds the position, then place the order and
@@ -243,14 +276,27 @@
             {
                 var eligible = await check.Employees.AsNoTracking().AnyAsync(x => x.Id == emp && x.IsActive && !x.IsAdmin);
                 if (!eligible || !await Workflows.HoldsActivePositionAsync(emp, pos))
-                { AppState.AddToast("این کارمند دیگر سمت فعال انتخاب‌شده را ندارد؛ دوباره انتخاب کنید.", ToastLevel.Error); return; }
+                {
+                    AppState.AddToast("این کارمند دیگر سمت فعال انتخاب‌شده را ندارد؛ دوباره انتخاب کنید.", ToastLevel.Error);
+                    return;
+                }
             }
             var result = await Orders.PlaceAsync(emp, pos, _lines.Select(l => (l.ItemId, l.Quantity)).ToList(), _note, DateTime.Now, adminId, _accepted, Total);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "ثبت درخواست انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "ثبت درخواست انجام نشد.", ToastLevel.Error);
+                return;
+            }
             AppState.AddToast($"درخواست کالا برای {_employeeName} ثبت شد.", ToastLevel.Success);
             Navigation.NavigateTo("/admin/active-requests");
         }
-        catch (Exception) { AppState.AddToast("ثبت درخواست انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ثبت درخواست انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

@@ -322,16 +322,37 @@
     // ---------- Requests tab ----------
 
     // Requests tab: a search, a page change or a page-size change reloads the list (a new search returns to page 1).
-    private async Task OnFilterChangedAsync() { _reqPage = 1; _openRequestId = null; await LoadRequestsAsync(); }
-    private async Task GoToRequestPageAsync(int page) { _reqPage = page; _openRequestId = null; await LoadRequestsAsync(); }
-    private async Task OnRequestPageSizeChangedAsync(int size) { _reqPageSize = Math.Clamp(size, 1, 100); _reqPage = 1; _openRequestId = null; await LoadRequestsAsync(); }
+    private async Task OnFilterChangedAsync()
+    {
+        _reqPage = 1;
+        _openRequestId = null;
+        await LoadRequestsAsync();
+    }
+    private async Task GoToRequestPageAsync(int page)
+    {
+        _reqPage = page;
+        _openRequestId = null;
+        await LoadRequestsAsync();
+    }
+    private async Task OnRequestPageSizeChangedAsync(int size)
+    {
+        _reqPageSize = Math.Clamp(size, 1, 100);
+        _reqPage = 1;
+        _openRequestId = null;
+        await LoadRequestsAsync();
+    }
 
     private string _sortBy = WorkflowRequestSort.Created;
     private bool _sortDesc = true;
     // Clicking a column heading sorts by it; clicking again reverses the order.
     private async Task SortByAsync(string column)
     {
-        if (_sortBy == column) _sortDesc = !_sortDesc; else { _sortBy = column; _sortDesc = false; }
+        if (_sortBy == column) _sortDesc = !_sortDesc;
+        else
+        {
+            _sortBy = column;
+            _sortDesc = false;
+        }
         _reqPage = 1;
         _openRequestId = null;
         await LoadRequestsAsync();
@@ -348,7 +369,10 @@
             await Reports.ExportRequestStepsAsync(ReportPermissions.TeamRequests, "team-requests-steps", db => WorkflowRequestSort.Apply(
                 _filter.Apply(db.WorkflowRequests.AsNoTracking().Where(x => subordinateIds.Contains(x.RequesterPositionId)), db), _sortBy, _sortDesc, db));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private bool _exporting;
@@ -364,7 +388,10 @@
             await Reports.ExportRequestsAsync(ReportPermissions.TeamRequests, "team-requests", db => WorkflowRequestSort.Apply(
                 _filter.Apply(db.WorkflowRequests.AsNoTracking().Where(x => subordinateIds.Contains(x.RequesterPositionId)), db), _sortBy, _sortDesc, db));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Load one page of requests made from positions below the viewer. The restriction to subordinates is applied first, so the
@@ -402,7 +429,10 @@
 
             await LoadNamesAsync(db, _requests);
         }
-        finally { _reqLoading = false; }
+        finally
+        {
+            _reqLoading = false;
+        }
     }
 
     // ---------- Approvals tab ----------
@@ -439,22 +469,50 @@
     // Search button of the approvals tab: apply the typed filters and go back to page 1. Clear button: empty them.
     private async Task SearchApprovalsAsync()
     {
-        _apType = _dApType; _apOutcome = _dApOutcome; _apPosition = _dApPosition; _apFrom = _dApFrom; _apTo = _dApTo;
+        _apType = _dApType;
+        _apOutcome = _dApOutcome;
+        _apPosition = _dApPosition;
+        _apFrom = _dApFrom;
+        _apTo = _dApTo;
         await ApprovalFilterChangedAsync();
     }
 
     private async Task ClearApprovalsAsync()
     {
-        _apType = _dApType = null; _apOutcome = _dApOutcome = null; _apPosition = _dApPosition = null; _apFrom = _dApFrom = null; _apTo = _dApTo = null;
+        _apType = _dApType = null;
+        _apOutcome = _dApOutcome = null;
+        _apPosition = _dApPosition = null;
+        _apFrom = _dApFrom = null;
+        _apTo = _dApTo = null;
         _apResetKey++;
         await ApprovalFilterChangedAsync();
     }
 
     // Approvals tab: a new sort order, page or page size reloads the list.
-    private async Task OnApprovalSortChangedAsync(string value) { _apSort = value; await ApprovalFilterChangedAsync(); }
-    private async Task ApprovalFilterChangedAsync() { _apPage = 1; _expandedDecisionId = null; await LoadApprovalsAsync(); }
-    private async Task GoToApprovalPageAsync(int page) { _apPage = page; _expandedDecisionId = null; await LoadApprovalsAsync(); }
-    private async Task OnApprovalPageSizeChangedAsync(int size) { _apPageSize = Math.Clamp(size, 1, 100); _apPage = 1; _expandedDecisionId = null; await LoadApprovalsAsync(); }
+    private async Task OnApprovalSortChangedAsync(string value)
+    {
+        _apSort = value;
+        await ApprovalFilterChangedAsync();
+    }
+    private async Task ApprovalFilterChangedAsync()
+    {
+        _apPage = 1;
+        _expandedDecisionId = null;
+        await LoadApprovalsAsync();
+    }
+    private async Task GoToApprovalPageAsync(int page)
+    {
+        _apPage = page;
+        _expandedDecisionId = null;
+        await LoadApprovalsAsync();
+    }
+    private async Task OnApprovalPageSizeChangedAsync(int size)
+    {
+        _apPageSize = Math.Clamp(size, 1, 100);
+        _apPage = 1;
+        _expandedDecisionId = null;
+        await LoadApprovalsAsync();
+    }
 
     // Load one page of decisions made by positions below the viewer, from the permanent decision log.
     private async Task LoadApprovalsAsync()
@@ -544,7 +602,10 @@
                 })
                 .ToList();
         }
-        finally { _apLoading = false; }
+        finally
+        {
+            _apLoading = false;
+        }
     }
 
     // ---------- Shared ----------
