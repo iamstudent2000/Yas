@@ -480,15 +480,15 @@
             await using var db = await DbFactory.CreateDbContextAsync();
             var employeeId = _selectedEmployee.Id;
             var isAdmin = _selectedEmployee.IsAdmin;
-            // What the database holds now (these are the rows that may be added or removed).
+            // What the database holds now: each row (that may be removed) together with the permission or group id it stands for.
             var oldDirect = isAdmin
-                ? await db.EmployeePermissions.Where(x => x.EmployeeId == employeeId).ToListAsync()
-                : await db.UserPositionPermissions.Where(x => x.EmployeeId == employeeId && x.PositionId == _positionId!.Value).ToListAsync();
+                ? (await db.EmployeePermissions.Where(x => x.EmployeeId == employeeId).ToListAsync()).Select(x => (Row: (object)x, Id: x.PermissionId)).ToList()
+                : (await db.UserPositionPermissions.Where(x => x.EmployeeId == employeeId && x.PositionId == _positionId!.Value).ToListAsync()).Select(x => (Row: (object)x, Id: x.PermissionId)).ToList();
             var oldGroups = isAdmin
-                ? await db.EmployeePermissionGroups.Where(x => x.EmployeeId == employeeId).ToListAsync()
-                : await db.UserPositionPermissionGroups.Where(x => x.EmployeeId == employeeId && x.PositionId == _positionId!.Value).ToListAsync();
-            var directBefore = oldDirect.Select(x => x.PermissionId).ToHashSet();
-            var groupsBefore = oldGroups.Select(x => x.GroupId).ToHashSet();
+                ? (await db.EmployeePermissionGroups.Where(x => x.EmployeeId == employeeId).ToListAsync()).Select(x => (Row: (object)x, Id: x.GroupId)).ToList()
+                : (await db.UserPositionPermissionGroups.Where(x => x.EmployeeId == employeeId && x.PositionId == _positionId!.Value).ToListAsync()).Select(x => (Row: (object)x, Id: x.GroupId)).ToList();
+            var directBefore = oldDirect.Select(x => x.Id).ToHashSet();
+            var groupsBefore = oldGroups.Select(x => x.Id).ToHashSet();
             var directAfter = directBefore.ToHashSet();
             var groupsAfter = groupsBefore.ToHashSet();
             var target = forGroups ? groupsAfter : directAfter;
@@ -515,7 +515,7 @@
             }
             if (forGroups)
             {
-                db.RemoveRange(oldGroups.Where(x => !groupsAfter.Contains(x.GroupId)));
+                db.RemoveRange(oldGroups.Where(x => !groupsAfter.Contains(x.Id)).Select(x => x.Row));
                 var addedGroups = groupsAfter.Where(id => !groupsBefore.Contains(id)).ToList();
                 foreach (var id in addedGroups)
                 {
@@ -531,7 +531,7 @@
             }
             else
             {
-                db.RemoveRange(oldDirect.Where(x => !directAfter.Contains(x.PermissionId)));
+                db.RemoveRange(oldDirect.Where(x => !directAfter.Contains(x.Id)).Select(x => x.Row));
                 var addedPermissions = directAfter.Where(id => !directBefore.Contains(id)).ToList();
                 foreach (var id in addedPermissions)
                 {
