@@ -165,7 +165,11 @@
         ("status", i => i.Window == StoreRequestWindow.Closed ? 0 : i.ClosesOn is null ? 2 : 1));
     private IReadOnlyList<LotteryApplicantRow> SortedApplicants => TableSort.Apply(_applicants, _aSort, _aDesc,
         ("name", a => a.EmployeeName), ("position", a => a.PositionName), ("qty", a => a.Quantity), ("date", a => a.AppliedAtUtc));
-    private void SortBy(string col) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col); _page = 1; }
+    private void SortBy(string col)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col);
+        _page = 1;
+    }
     private void ApplicantSortBy(string col) => (_aSort, _aDesc) = TableSort.Toggle(_aSort, _aDesc, col);
 
     private bool _exporting;
@@ -184,7 +188,10 @@
                 PersianText.ToPersianDigits(i.Stock.ToString("0.###")), Status(i)]).ToList();
             await Files.SaveAsync("قرعه‌کشی کالاها", "store-lottery", ["کد", "کالا", "واحد", "پایان ثبت‌نام", "متقاضیان", "متقاضیان معتبر", "مجموع درخواست", "درخواست معتبر", "موجودی", "وضعیت"], rows, pdf: pdf);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // On opening, load the items that have registrations waiting.
@@ -192,8 +199,14 @@
 
     private async Task LoadAsync()
     {
-        try { _items = await Lottery.WaitingItemsAsync(DateTime.Now); }
-        catch (Exception) { AppState.AddToast("خواندن فهرست قرعه‌کشی‌ها انجام نشد.", ToastLevel.Error); }
+        try
+        {
+            _items = await Lottery.WaitingItemsAsync(DateTime.Now);
+        }
+        catch (Exception)
+        {
+            AppState.AddToast("خواندن فهرست قرعه‌کشی‌ها انجام نشد.", ToastLevel.Error);
+        }
         _loading = false;
     }
 
@@ -213,7 +226,11 @@
     // Show or hide the list of applicants of an item.
     private async Task ToggleApplicantsAsync(Guid itemId)
     {
-        if (_openItemId == itemId) { _openItemId = null; return; }
+        if (_openItemId == itemId)
+        {
+            _openItemId = null;
+            return;
+        }
         _applicants = await Lottery.ApplicantsAsync(itemId);
         _openItemId = itemId;
     }
@@ -230,14 +247,24 @@
         {
             var result = await Lottery.DrawAsync(item.ItemId, me, DateTime.Now, finishWithoutWinners);
             _confirmId = null;
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "قرعه‌کشی انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "قرعه‌کشی انجام نشد.", ToastLevel.Error);
+                return;
+            }
             _result = result;
             _resultItemName = item.Name;
             AppState.AddToast("قرعه‌کشی انجام شد و همه مطلع شدند. نتیجه بالای صفحه است.", ToastLevel.Success);
             _openItemId = null;
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("قرعه‌کشی انجام نشد؛ چیزی ثبت نشد. دوباره تلاش کنید.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("قرعه‌کشی انجام نشد؛ چیزی ثبت نشد. دوباره تلاش کنید.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

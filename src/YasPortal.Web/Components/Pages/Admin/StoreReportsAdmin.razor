@@ -98,7 +98,12 @@
     private int _page = 1, _pageSize = 20;
 
     // Clicking a column heading sorts the rows of the table in the page.
-    private Task SortByAsync(string col) { (_sortCol, _sortDesc) = TableSort.Toggle(_sortCol, _sortDesc, col); _page = 1; return Task.CompletedTask; }
+    private Task SortByAsync(string col)
+    {
+        (_sortCol, _sortDesc) = TableSort.Toggle(_sortCol, _sortDesc, col);
+        _page = 1;
+        return Task.CompletedTask;
+    }
 
     // The result rows in the current sort order (unsorted until a heading is clicked).
     private IReadOnlyList<IReadOnlyList<string>> SortedRows
@@ -126,10 +131,21 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _sortCol = null; _sortDesc = false; _page = 1;
-        try { _table = await Reports.BuildAsync(_key, _from, _to, _days); }
-        catch (Exception) { AppState.AddToast("ساخت گزارش انجام نشد.", ToastLevel.Error); }
-        finally { _loading = false; }
+        _sortCol = null;
+        _sortDesc = false;
+        _page = 1;
+        try
+        {
+            _table = await Reports.BuildAsync(_key, _from, _to, _days);
+        }
+        catch (Exception)
+        {
+            AppState.AddToast("ساخت گزارش انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // Number of inputs currently applied; shown as a counter on the filter card.
@@ -152,12 +168,19 @@
     // Export: download the table as it is shown (including the current sort) as a file: a CSV, or a PDF when «خروجی PDF» was chosen.
     private async Task ExportAsync()
     {
-        if (_table is null || _table.Rows.Count == 0) { AppState.AddToast("داده‌ای برای خروجی نیست.", ToastLevel.Info); return; }
+        if (_table is null || _table.Rows.Count == 0)
+        {
+            AppState.AddToast("داده‌ای برای خروجی نیست.", ToastLevel.Info);
+            return;
+        }
         _exporting = true;
         try
         {
             await Files.SaveAsync(_table.Title, $"store-{_key}", _table.Headers, SortedRows.ToList(), _table.Description);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 }

@@ -187,7 +187,10 @@
         if (_exporting || _employeeId is not Guid me) return;
         _exporting = true;
         try { await Reports.ExportRequestsAsync(ReportPermissions.MyRequests, "my-requests", db => OwnRequests(db, me)); }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private async Task ExportStepsAsync()
@@ -195,7 +198,10 @@
         if (_exporting || _employeeId is not Guid me) return;
         _exporting = true;
         try { await Reports.ExportRequestStepsAsync(ReportPermissions.MyRequests, "my-requests-steps", db => OwnRequests(db, me)); }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private async Task OnSortChangedAsync(string value)
@@ -282,7 +288,10 @@
 
             _unseenCount = await Workflows.CountUnseenForRequesterAsync(employeeId);
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // Opening a card with an unseen update marks it as seen and clears the matching notification, so the badges go down.
@@ -428,7 +437,10 @@
             // ارسال..." forever — surface it and let the finally block below reset the UI.
             LogAndToastFailure(ex, "ثبت مجدد درخواست");
         }
-        finally { _resubmittingId = null; }
+        finally
+        {
+            _resubmittingId = null;
+        }
     }
 
     // Cancelling is re-checked against the stored request: if an approver acted in the meantime, the cancel is refused.
@@ -484,7 +496,10 @@
         {
             LogAndToastFailure(ex, "لغو درخواست");
         }
-        finally { _cancellingId = null; }
+        finally
+        {
+            _cancellingId = null;
+        }
     }
 
     private static Dictionary<string, string?> ParseFieldValues(string json)
@@ -493,7 +508,10 @@
         {
             return JsonSerializer.Deserialize<Dictionary<string, string?>>(json) ?? [];
         }
-        catch (JsonException) { return []; }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     /// <summary>

@@ -446,7 +446,10 @@
             _browseItems = items.ToList();
             _browseTotal = total;
         }
-        finally { _browsing = false; }
+        finally
+        {
+            _browsing = false;
+        }
     }
 
     private async Task SearchBrowseAsync()
@@ -558,7 +561,10 @@
             _groupName = string.Empty;
             await LoadGroupsAsync();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Delete a saved group (the people themselves are not affected).
@@ -574,7 +580,10 @@
             await LoadGroupsAsync();
             await AudienceChangedAsync();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // ---- sending and sent history ----
@@ -598,7 +607,10 @@
                 (_sent, _total) = await NotificationSvc.ListSentAsync(employeeId, _page, _pageSize);
             }
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // A message to several people asks for one more click before it goes out; a message to one person goes straight away.
@@ -640,7 +652,10 @@
             _page = 1;
             await LoadAsync();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Withdraw a sent message from its recipients' notification lists, and report how many lists it was removed from.
@@ -655,7 +670,10 @@
             AppState.AddToast(result.Ok ? $"پیام از فهرست {result.Count:N0} گیرنده پس‌گرفته شد." : result.Error ?? "انجام نشد.", result.Ok ? ToastLevel.Success : ToastLevel.Error);
             if (result.Ok) await LoadAsync();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task GoToPageAsync(int page)

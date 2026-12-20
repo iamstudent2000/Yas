@@ -183,8 +183,14 @@ else
     // Loads the page content once. At the root address a signed-in person is redirected to the dashboard if allowed.
     protected override async Task OnInitializedAsync()
     {
-        try { await LoadAsync(); }
-        finally { _ready = true; }
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _ready = true;
+        }
     }
 
     private async Task LoadAsync()
@@ -235,9 +241,12 @@ else
         {
             switch (tab.Href)
             {
-                case "/requests/new": tiles.Add(new(tab.Href, tab.Label, tab.Icon, 0)); break;
-                case "/requests/mine": tiles.Add(new(tab.Href, tab.Label, tab.Icon, mine)); break;
-                case "/requests/inbox": tiles.Add(new(tab.Href, tab.Label, tab.Icon, inbox)); break;
+                case "/requests/new": tiles.Add(new(tab.Href, tab.Label, tab.Icon, 0));
+                break;
+                case "/requests/mine": tiles.Add(new(tab.Href, tab.Label, tab.Icon, mine));
+                break;
+                case "/requests/inbox": tiles.Add(new(tab.Href, tab.Label, tab.Icon, inbox));
+                break;
             }
         }
         if (notificationTabs.FirstOrDefault() is { } notifications)

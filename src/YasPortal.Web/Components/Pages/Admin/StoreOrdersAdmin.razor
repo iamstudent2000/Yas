@@ -125,9 +125,23 @@
     }
 
     // Column-heading sort and page navigation handlers.
-    private async Task SortByAsync(string col) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col); _pageNo = 1; await LoadAsync(); }
-    private async Task PageChangedAsync(int p) { _pageNo = p; await LoadAsync(); }
-    private async Task PageSizeChangedAsync(int s) { _pageSize = s; _pageNo = 1; await LoadAsync(); }
+    private async Task SortByAsync(string col)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, col);
+        _pageNo = 1;
+        await LoadAsync();
+    }
+    private async Task PageChangedAsync(int p)
+    {
+        _pageNo = p;
+        await LoadAsync();
+    }
+    private async Task PageSizeChangedAsync(int s)
+    {
+        _pageSize = s;
+        _pageNo = 1;
+        await LoadAsync();
+    }
 
     // Export: build a file of every order the filter finds (up to 20,000 rows) and let the browser download it.
     // It is a CSV, or a PDF of the same rows when «خروجی PDF» was chosen in the ⋯ menu.
@@ -143,7 +157,10 @@
             await Files.SaveAsync("همه سفارش‌های فروشگاه", "store-orders", ["شماره", "درخواست‌کننده", "تاریخ ثبت", "اقلام", "مبلغ نهایی (تومان)", "وضعیت", "تاریخ تحویل", "تحویل‌دهنده"], rows);
             if (all.Total > all.Rows.Count) AppState.AddToast("فقط ۲۰٬۰۰۰ ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Colour of the status label: green once handed over, blue while approved but not yet handed over,

@@ -125,7 +125,12 @@ else
     [Parameter] public Guid RequestId { get; set; }
 
     // One editable line of the order: which item, and how much.
-    private sealed class EditLine { public Guid ItemId; public string Code = "", Name = "", Unit = ""; public decimal Quantity; }
+    private sealed class EditLine
+    {
+        public Guid ItemId;
+        public string Code = "", Name = "", Unit = "";
+        public decimal Quantity;
+    }
 
     // State of the page: the order, its editable lines, the result of the rule checks and the item being added.
     private bool _loading = true, _editable, _busy;
@@ -183,19 +188,30 @@ else
             _checks = _lines.Count == 0 ? new Dictionary<Guid, StoreCartCheck>() : await Orders.CheckAsync(_employeeId ?? Guid.Empty, _lines.Select(l => (l.ItemId, l.Quantity)).ToList(), DateTime.Now, RequestId);
             _problems = _checks.Values.Count(c => c.Problem is not null);
         }
-        catch (Exception) { AppState.AddToast("بررسی اقلام انجام نشد؛ صفحه را دوباره باز کنید.", ToastLevel.Error); }
+        catch (Exception)
+        {
+            AppState.AddToast("بررسی اقلام انجام نشد؛ صفحه را دوباره باز کنید.", ToastLevel.Error);
+        }
     }
 
     // A quantity was edited: accept it if it is a positive number, then re-check.
     private async Task ChangeQuantityAsync(EditLine line, string? text)
     {
-        if (!StoreNumber.TryParse(text, out var q) || q <= 0) { AppState.AddToast("مقدار باید عددی بزرگ‌تر از صفر باشد.", ToastLevel.Error); return; }
+        if (!StoreNumber.TryParse(text, out var q) || q <= 0)
+        {
+            AppState.AddToast("مقدار باید عددی بزرگ‌تر از صفر باشد.", ToastLevel.Error);
+            return;
+        }
         line.Quantity = q;
         await RefreshAsync();
     }
 
     // Remove a line from the order, then re-check.
-    private async Task RemoveAsync(EditLine line) { _lines.Remove(line); await RefreshAsync(); }
+    private async Task RemoveAsync(EditLine line)
+    {
+        _lines.Remove(line);
+        await RefreshAsync();
+    }
 
     private void PickChanged(string? key) => _pickId = Guid.TryParse(key, out var g) ? g : null;
 
@@ -205,12 +221,18 @@ else
         if (_pickId is not Guid id) return;
         var item = _catalogue.FirstOrDefault(i => i.Id == id);
         if (item is null) return;
-        if (!StoreNumber.TryParse(_pickQty, out var q) || q < 0) { AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error); return; }
+        if (!StoreNumber.TryParse(_pickQty, out var q) || q < 0)
+        {
+            AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error);
+            return;
+        }
         if (q == 0) q = 1;
         var existing = _lines.FirstOrDefault(l => l.ItemId == id);
         if (existing is not null) existing.Quantity += q;
         else _lines.Add(new EditLine { ItemId = item.Id, Code = item.Code, Name = item.Name, Unit = item.Unit, Quantity = q });
-        _pickId = null; _pickQty = ""; _pickerKey++;
+        _pickId = null;
+        _pickQty = "";
+        _pickerKey++;
         await RefreshAsync();
     }
 
@@ -222,12 +244,23 @@ else
         try
         {
             var result = await Orders.ResubmitAsync(RequestId, emp, _lines.Select(l => (l.ItemId, l.Quantity)).ToList(), _note, DateTime.Now, _accepted, Total);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "ارسال مجدد انجام نشد.", ToastLevel.Error); await RefreshAsync(); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "ارسال مجدد انجام نشد.", ToastLevel.Error);
+                await RefreshAsync();
+                return;
+            }
             AppState.AddToast("سفارش اصلاح‌شده دوباره ارسال شد.", ToastLevel.Success);
             AppState.NotifyRequestBadgesChanged();
             Navigation.NavigateTo("/store/orders");
         }
-        catch (Exception) { AppState.AddToast("ارسال مجدد انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ارسال مجدد انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

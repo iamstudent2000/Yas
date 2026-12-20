@@ -445,7 +445,8 @@
 
     // On opening: find out whether the person may manage workflows, then select the first type and load its steps.
     protected override async Task OnInitializedAsync()
-    { _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminWorkflowsManage); 
+    {
+        _canManage = await PermissionChecker.HasPermissionAsync(Perm.AdminWorkflowsManage);
         await using var db = await DbFactory.CreateDbContextAsync();
         foreach (var type in WorkflowFieldCatalog.AllTypes)
             _stepCounts[type] = await db.WorkflowStepDefinitions.CountAsync(x => x.WorkflowType == type && x.IsActive);
@@ -511,7 +512,10 @@
             _blockingCount = await WorkflowSvc.CountBlockingRequestsAsync(_selectedType);
             await AfterDraftChangeAsync();
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // After every change to the draft: refresh the position names shown on the step rows, and the "try the path" preview.
@@ -569,7 +573,8 @@
 
     // Edit button on a step: copy it into the form.
     private void EditStep(WorkflowStepDefinition step)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         _editingId = step.Id;
         _name = step.Name;
         _ruleKind = step.ApproverRuleKind;
@@ -607,7 +612,8 @@
 
     /// <summary>Points the add form at a stage ("add a parallel approver here", "add a stage after this").</summary>
     private void StartAdd(string placement)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         CancelEdit();
         _placement = placement;
         AppState.AddToast("فرم افزودن در بالای صفحه برای همین محل تنظیم شد.", ToastLevel.Info);
@@ -628,7 +634,8 @@
 
     /// <summary>One mode and one reject policy per stage: changing either updates every approver in it (in the draft).</summary>
     private async Task SetStagePolicyAsync(int order, ParallelApprovalMode? mode, ParallelRejectPolicy? policy)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
         {
             await RedrawAsync();
@@ -689,7 +696,8 @@
     // placement and form part), then creates the step or updates the selected one in the draft, and renumbers the order when needed.
     // Nothing is written to the database here; «ذخیره تغییرات» does that.
     private async Task SaveStep()
-    { if (!_canManage || _db is null) return;
+    {
+        if (!_canManage || _db is null) return;
         var name = _name.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -739,9 +747,12 @@
                 member.SetFillsPart(_fillsPart == 0 ? null : _fillsPart);
             switch (_ruleKind)
             {
-                case ApproverRuleKind.RequesterManagerLevel: existing.UseManagerLevel(_managerLevel); break;
-                case ApproverRuleKind.EscalateToTreeLevel: existing.UseTreeLevel(_treeLevel); break;
-                default: existing.UseSpecificPosition(_approverPositionId!.Value); break;
+                case ApproverRuleKind.RequesterManagerLevel: existing.UseManagerLevel(_managerLevel);
+                break;
+                case ApproverRuleKind.EscalateToTreeLevel: existing.UseTreeLevel(_treeLevel);
+                break;
+                default: existing.UseSpecificPosition(_approverPositionId!.Value);
+                break;
             }
             AppState.AddToast("تغییر در پیش‌نویس ثبت شد؛ برای اعمال، «ذخیره تغییرات» را بزنید.", ToastLevel.Info);
         }
@@ -829,7 +840,9 @@
     private Guid? _confirmDeleteStepId;
     // Delete a step from the draft. Refused when it was ever used by a request: it can only be switched off, so the history stays complete.
     private async Task DeleteStep(Guid id)
-    { if (!_canManage || _db is null) return; _confirmDeleteStepId = null;
+    {
+        if (!_canManage || _db is null) return;
+        _confirmDeleteStepId = null;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
@@ -877,7 +890,8 @@
     private async Task MoveDown(Guid id) => await MoveGroupAsync(id, +1);
 
     private async Task MoveGroupAsync(Guid id, int direction)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         var step = _steps.FirstOrDefault(x => x.Id == id);
         if (step is null)
             return;
@@ -889,7 +903,8 @@
     }
 
     private async Task SwapOrders(int firstOrder, int secondOrder)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
@@ -904,7 +919,8 @@
     /// splits it off into its own step right after that group (spec §12.2). Done in the draft.
     /// </summary>
     private async Task ToggleParallel(Guid id)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
@@ -973,7 +989,8 @@
 
     // Switch a step on or off in the draft (not allowed while active requests of the type exist).
     private async Task ToggleActive(Guid id)
-    { if (!_canManage) return;
+    {
+        if (!_canManage) return;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
@@ -992,7 +1009,8 @@
     // «ذخیره تغییرات»: checks again that no active request blocks the type, then writes the whole draft in one go
     // (one transaction: everything is saved or nothing is). A failure keeps the draft so the person can cancel or try again.
     private async Task SaveDraftAsync()
-    { if (!_canManage || _db is null || _savingDraft) return;
+    {
+        if (!_canManage || _db is null || _savingDraft) return;
         if (!await EnsureNoBlockingRequestsAsync())
             return;
 
@@ -1008,12 +1026,16 @@
             Logger.LogError(ex, "Saving the workflow steps failed");
             AppState.AddToast("ذخیره انجام نشد؛ ممکن است مرحله‌ای که حذف کرده‌اید هم‌زمان در یک درخواست استفاده شده باشد. «انصراف» را بزنید و دوباره امتحان کنید.", ToastLevel.Error);
         }
-        finally { _savingDraft = false; }
+        finally
+        {
+            _savingDraft = false;
+        }
     }
 
     // «انصراف»: throws the draft away and shows the saved steps again.
     private async Task CancelDraftAsync()
-    { if (_savingDraft) return;
+    {
+        if (_savingDraft) return;
         CancelEdit();
         _confirmDeleteStepId = null;
         await LoadStepsAsync();

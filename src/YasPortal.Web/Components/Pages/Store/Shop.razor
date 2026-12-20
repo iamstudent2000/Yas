@@ -218,7 +218,11 @@
         + (PreviewTotal(item) is decimal total && total > 0 ? $"، با این مقدار {StoreMoney.Format(total)}" : "")
         + ") از حقوق من کسر شود.";
 
-    private void SetLotteryAccepted(Guid itemId, bool accepted) { if (accepted) _lotteryAccepted.Add(itemId); else _lotteryAccepted.Remove(itemId); }
+    private void SetLotteryAccepted(Guid itemId, bool accepted)
+    {
+        if (accepted) _lotteryAccepted.Add(itemId);
+        else _lotteryAccepted.Remove(itemId);
+    }
 
     /// <summary>What the quantity typed on the card would cost (an empty box counts as 1, like when sending); empty when the item has no price or the text is not a number.</summary>
     private decimal? PreviewTotal(StoreItemRow item)
@@ -228,23 +232,45 @@
     }
     private IReadOnlyDictionary<Guid, decimal> _outstanding = new Dictionary<Guid, decimal>();
 
-    private void CancelConfirm() { _confirmItemId = null; _note = ""; _confirmAccepted = false; }
+    private void CancelConfirm()
+    {
+        _confirmItemId = null;
+        _note = "";
+        _confirmAccepted = false;
+    }
 
     /// <summary>Checks the quantity with the same rules as sending (stock, period, per-person maximum counting what is still undelivered) and asks for confirmation.</summary>
     private async Task StartRequestAsync(StoreItemRow item)
     {
         if (_busy || _employeeId is not Guid emp) return;
-        if (!StoreNumber.TryParse(QtyText(item.Id), out var q) || q < 0) { AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error); return; }
+        if (!StoreNumber.TryParse(QtyText(item.Id), out var q) || q < 0)
+        {
+            AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error);
+            return;
+        }
         if (q == 0) q = 1;
         _busy = true;
         try
         {
             var checks = await Orders.CheckAsync(emp, [(item.Id, q)], DateTime.Now);
-            if (checks.TryGetValue(item.Id, out var c) && c.Problem is not null) { AppState.AddToast(c.Problem, ToastLevel.Error); return; }
-            _confirmItemId = item.Id; _confirmQty = q; _note = ""; _confirmAccepted = false;
+            if (checks.TryGetValue(item.Id, out var c) && c.Problem is not null)
+            {
+                AppState.AddToast(c.Problem, ToastLevel.Error);
+                return;
+            }
+            _confirmItemId = item.Id;
+            _confirmQty = q;
+            _note = "";
+            _confirmAccepted = false;
         }
-        catch (Exception) { AppState.AddToast("بررسی درخواست انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("بررسی درخواست انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Confirmed: create the order for the person's active position. It then goes into the normal approval workflow
@@ -253,43 +279,74 @@
     {
         if (_busy) return;
         if (_employeeId is not Guid emp || _positionId is not Guid pos || !await Workflows.HoldsActivePositionAsync(emp, pos))
-        { AppState.AddToast("سمت فعالی برای شما یافت نشد؛ برای ثبت درخواست باید یک سمت فعال معتبر داشته باشید.", ToastLevel.Error); return; }
+        {
+            AppState.AddToast("سمت فعالی برای شما یافت نشد؛ برای ثبت درخواست باید یک سمت فعال معتبر داشته باشید.", ToastLevel.Error);
+            return;
+        }
         _busy = true;
         try
         {
             // the server checks the agreement again: a price that changed since the card was drawn needs a fresh tick
             var result = await Orders.PlaceAsync(emp, pos, [(item.Id, _confirmQty)], _note, DateTime.Now, null, _confirmAccepted, StorePricing.LineTotal(item.Price, _confirmQty) ?? 0m);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "ثبت درخواست انجام نشد.", ToastLevel.Error); CancelConfirm(); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "ثبت درخواست انجام نشد.", ToastLevel.Error);
+                CancelConfirm();
+                return;
+            }
             _qty.Remove(item.Id);
             CancelConfirm();
             AppState.AddToast("درخواست ثبت شد و برای تایید رفت. وضعیت را در «سفارش‌های من» ببینید.", ToastLevel.Success);
             _outstanding = await Orders.OutstandingOfAsync(emp);
             await LoadAsync();
         }
-        catch (Exception) { AppState.AddToast("ثبت درخواست انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ثبت درخواست انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Register the person in the lottery for an item (quantity defaults to 1). The result is announced later in notifications.
     private async Task ApplyAsync(StoreItemRow item)
     {
         if (_busy) return;
-        if (!StoreNumber.TryParse(QtyText(item.Id), out var q) || q < 0) { AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error); return; }
+        if (!StoreNumber.TryParse(QtyText(item.Id), out var q) || q < 0)
+        {
+            AppState.AddToast("مقدار را به صورت عدد وارد کنید.", ToastLevel.Error);
+            return;
+        }
         if (q == 0) q = 1;
         if (_employeeId is not Guid emp || _positionId is not Guid pos || !await Workflows.HoldsActivePositionAsync(emp, pos))
-        { AppState.AddToast("سمت فعال شما معتبر نیست؛ از حساب خارج شوید و دوباره وارد شوید.", ToastLevel.Error); return; }
+        {
+            AppState.AddToast("سمت فعال شما معتبر نیست؛ از حساب خارج شوید و دوباره وارد شوید.", ToastLevel.Error);
+            return;
+        }
         _busy = true;
         try
         {
             var result = await Lottery.ApplyAsync(item.Id, emp, pos, q, DateTime.Now, _lotteryAccepted.Contains(item.Id), StorePricing.LineTotal(item.Price, q) ?? 0m);
-            if (!result.Ok) { AppState.AddToast(result.Error ?? "ثبت‌نام انجام نشد.", ToastLevel.Error); return; }
+            if (!result.Ok)
+            {
+                AppState.AddToast(result.Error ?? "ثبت‌نام انجام نشد.", ToastLevel.Error);
+                return;
+            }
             _qty.Remove(item.Id);
             _lotteryAccepted.Remove(item.Id);
             _waiting = await Lottery.WaitingOfAsync(emp);
             AppState.AddToast("در قرعه‌کشی ثبت‌نام شدید. نتیجه را در اعلان‌ها خواهید دید.", ToastLevel.Success);
         }
-        catch (Exception) { AppState.AddToast("ثبت‌نام انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("ثبت‌نام انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Cancel the person's lottery registration.
@@ -303,8 +360,14 @@
             AppState.AddToast(result.Ok ? "ثبت‌نام شما لغو شد." : result.Error ?? "انصراف انجام نشد.", result.Ok ? ToastLevel.Success : ToastLevel.Error);
             _waiting = await Lottery.WaitingOfAsync(emp);
         }
-        catch (Exception) { AppState.AddToast("انصراف انجام نشد.", ToastLevel.Error); }
-        finally { _busy = false; }
+        catch (Exception)
+        {
+            AppState.AddToast("انصراف انجام نشد.", ToastLevel.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // On opening: work out whether this person may order (not an administrator and holds the order permission),
@@ -318,7 +381,11 @@
         {
             _employeeId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var eid) ? eid : null;
             _positionId = Guid.TryParse(user.FindFirstValue(AuthClaimNames.ActivePositionId), out var pid) ? pid : null;
-            if (_employeeId is Guid me) { _waiting = await Lottery.WaitingOfAsync(me); _outstanding = await Orders.OutstandingOfAsync(me); }
+            if (_employeeId is Guid me)
+            {
+                _waiting = await Lottery.WaitingOfAsync(me);
+                _outstanding = await Orders.OutstandingOfAsync(me);
+            }
         }
         _categories = await Store.ListCategoriesAsync(false);
         _categoryOptions = _categories.Select(c => (c.Id.ToString(), c.Name)).ToList();
@@ -379,10 +446,22 @@
             await Files.SaveAsync("فروشگاه", "store-shop", ["کد", "نام کالا", "گروه", "واحد", "قیمت هر واحد (تومان)", "موجودی", "حداکثر برای هر نفر", "روش توزیع", "شروع درخواست", "پایان درخواست"], rows);
             if (found.Total > found.Rows.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Page navigation handlers: go to another page, or change how many items are shown per page.
-    private async Task PageChangedAsync(int p) { _pageNo = p; await LoadAsync(); }
-    private async Task PageSizeChangedAsync(int s) { _pageSize = s; _pageNo = 1; await LoadAsync(); }
+    private async Task PageChangedAsync(int p)
+    {
+        _pageNo = p;
+        await LoadAsync();
+    }
+    private async Task PageSizeChangedAsync(int s)
+    {
+        _pageSize = s;
+        _pageNo = 1;
+        await LoadAsync();
+    }
 }

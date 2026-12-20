@@ -152,7 +152,12 @@
     private string Query
     {
         get => _query;
-        set { _query = value ?? ""; _open = null; Arrange(); }
+        set
+        {
+            _query = value ?? "";
+            _open = null;
+            Arrange();
+        }
     }
     // The group names present among the pictures, and whether some pictures have no group.
     private IReadOnlyList<string> _groupNames = [];
@@ -183,7 +188,12 @@
     }
 
     // Group button: show that group only (null = all) and close the large view, because its list has changed.
-    private void ChooseGroup(string? name) { _group = name; _open = null; Arrange(); }
+    private void ChooseGroup(string? name)
+    {
+        _group = name;
+        _open = null;
+        Arrange();
+    }
 
     // Work out the sections, the flat list and the places for the search text and the chosen group.
     private void Arrange()
@@ -194,22 +204,35 @@
     }
 
     // Open a picture large; the keyboard is moved into the large view after it is drawn.
-    private void Open(int index) { _open = index; _focusPending = true; }
+    private void Open(int index)
+    {
+        _open = index;
+        _focusPending = true;
+    }
 
     private void Close() => _open = null;
 
     // Next and previous go around: after the last picture comes the first.
-    private void Next() { if (_open is int i && _shown.Count > 0) _open = (i + 1) % _shown.Count; }
-    private void Previous() { if (_open is int i && _shown.Count > 0) _open = (i - 1 + _shown.Count) % _shown.Count; }
+    private void Next()
+    {
+        if (_open is int i && _shown.Count > 0) _open = (i + 1) % _shown.Count;
+    }
+    private void Previous()
+    {
+        if (_open is int i && _shown.Count > 0) _open = (i - 1 + _shown.Count) % _shown.Count;
+    }
 
     // Keys in the large view: Escape closes; in right-to-left reading the left arrow goes forward and the right arrow goes back.
     private void OnKeyDown(KeyboardEventArgs e)
     {
         switch (e.Key)
         {
-            case "Escape": Close(); break;
-            case "ArrowLeft": Next(); break;
-            case "ArrowRight": Previous(); break;
+            case "Escape": Close();
+            break;
+            case "ArrowLeft": Next();
+            break;
+            case "ArrowRight": Previous();
+            break;
         }
     }
 

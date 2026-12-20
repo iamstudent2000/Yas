@@ -248,7 +248,10 @@
             AppState.AddToast(result.Ok ? (removed ? "اعلان از فهرست گیرنده حذف شد." : "اعلان بازگردانده شد.") : result.Error ?? "انجام نشد.", result.Ok ? ToastLevel.Success : ToastLevel.Error);
             if (result.Ok) await LoadAsync();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Remove or restore every notification matched by the applied filter, then reload the table.
@@ -263,7 +266,10 @@
             AppState.AddToast(result.Ok ? $"{result.Count.ToString("N0")} اعلان {(removed ? "حذف" : "بازگردانده")} شد." : result.Error ?? "انجام نشد.", result.Ok ? ToastLevel.Success : ToastLevel.Error);
             if (result.Ok) await LoadAsync();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // Collect the current filter boxes into one filter object.
@@ -286,7 +292,10 @@
             if (_page > totalPages) _page = totalPages;
             _rows = await NotificationService.Report(db, _applied, _sortBy, _sortDesc).Skip((_page - 1) * _pageSize).Take(_pageSize).ToListAsync();
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // The search button: apply the draft filters, go back to page 1 and load.
@@ -320,7 +329,11 @@
     private async Task SortByAsync(string column)
     {
         if (_sortBy == column) _sortDesc = !_sortDesc;
-        else { _sortBy = column; _sortDesc = column == "created"; }
+        else
+        {
+            _sortBy = column;
+            _sortDesc = column == "created";
+        }
         _page = 1;
         if (_hasSearched) await LoadAsync();
     }
@@ -362,6 +375,9 @@
                     [ReportExportService.Time(x.CreatedAtUtc), NotificationDisplay.KindLabel(x.Kind), x.RecipientName, x.RecipientUsername, x.SenderName ?? "سامانه",
                      x.Message, x.Kind == NotificationKind.Manual ? "" : x.RequestType, x.IsRead ? "خوانده شد" : "خوانده‌نشده", ReportExportService.Time(x.ReadAtUtc), ReportExportService.Time(x.RemovedAtUtc), x.RemovedByName ?? ""]).ToList()));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 }

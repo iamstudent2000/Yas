@@ -157,39 +157,67 @@
     // A date picked in the filter means a whole local day; this converts it to the start of that day in UTC, as stored in the database.
     private static DateTime LocalDayStartUtc(DateTime day) => DateTime.SpecifyKind(day.Date, DateTimeKind.Local).ToUniversalTime();
     // Search button: apply the typed filters and go back to page 1.
-    private async Task SearchFiltersAsync() { _applied = Draft(); _page = 1; await LoadAsync(); }
+    private async Task SearchFiltersAsync()
+    {
+        _applied = Draft();
+        _page = 1;
+        await LoadAsync();
+    }
     private static readonly IReadOnlyList<(string Key, string Text)> _statusOptions = [("active", "فقط تخصیص‌های فعال"), ("ended", "فقط سوابق پایان‌یافته")];
     private int _page = 1, _pageSize = 20, _total;
     private bool _loading;
-    private string _sortBy = "started"; private bool _sortDesc = true;
+    private string _sortBy = "started";
+    private bool _sortDesc = true;
     protected override async Task OnInitializedAsync() => await LoadAsync();
     // Load one page of the history for the applied filters and the current sort order.
     private async Task LoadAsync()
     {
-        _loading = true; try
+        _loading = true;
+        try
         {
             await using var db = await DbFactory.CreateDbContextAsync();
             var query = BuildQuery(db);
-            _total = await query.CountAsync(); var
-                totalPages = Math.Max(1, (int)Math.Ceiling(_total / (double)_pageSize)); if (_page > totalPages) _page = totalPages;
+            _total = await query.CountAsync();
+            var totalPages = Math.Max(1, (int)Math.Ceiling(_total / (double)_pageSize));
+            if (_page > totalPages) _page = totalPages;
             _rows = await
                             OrderHistory(query).Skip((_page - 1) * _pageSize).Take(_pageSize).Select(x => new
                             HistoryRow(x.Id, x.Employee.FullName, x.Employee.Username, x.Position.Name, x.StartedAt, x.EndedAt)).ToListAsync();
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
     // Build the database query from the applied filters: employee, position, organisations, start and end date ranges, active or ended.
     /// <summary>The rows matching the applied filters; shared by the list and the CSV export.</summary>
     private IQueryable<PositionAssignmentHistory> BuildQuery(ApplicationDbContext db)
     {
-        var query = db.PositionAssignmentHistories.AsNoTracking().AsQueryable(); if (_applied.EmployeeId is Guid
-employeeId) query = query.Where(x => x.EmployeeId == employeeId); if (_applied.PositionId is Guid
-positionId) query = query.Where(x => x.PositionId == positionId); if (_applied.EmployeeOrgId is Guid employeeOrgId) query = query.Where(x => x.Employee.OrganizationId == employeeOrgId);
+        var query = db.PositionAssignmentHistories.AsNoTracking().AsQueryable();
+        if (_applied.EmployeeId is Guid employeeId) query = query.Where(x => x.EmployeeId == employeeId);
+        if (_applied.PositionId is Guid positionId) query = query.Where(x => x.PositionId == positionId);
+        if (_applied.EmployeeOrgId is Guid employeeOrgId) query = query.Where(x => x.Employee.OrganizationId == employeeOrgId);
             if (_applied.PositionOrgId is Guid positionOrgId) query = query.Where(x => x.Position.OrganizationId == positionOrgId);
-            if (_applied.StartFrom is DateTime startFrom) { var from = LocalDayStartUtc(startFrom); query = query.Where(x => x.StartedAt >= from); }
-            if (_applied.StartTo is DateTime startTo) { var to = LocalDayStartUtc(startTo.AddDays(1)); query = query.Where(x => x.StartedAt < to); }
-            if (_applied.EndFrom is DateTime endFrom) { var from = LocalDayStartUtc(endFrom); query = query.Where(x => x.EndedAt >= from); }
-            if (_applied.EndTo is DateTime endTo) { var to = LocalDayStartUtc(endTo.AddDays(1)); query = query.Where(x => x.EndedAt < to); }
+            if (_applied.StartFrom is DateTime startFrom)
+            {
+                var from = LocalDayStartUtc(startFrom);
+                query = query.Where(x => x.StartedAt >= from);
+            }
+            if (_applied.StartTo is DateTime startTo)
+            {
+                var to = LocalDayStartUtc(startTo.AddDays(1));
+                query = query.Where(x => x.StartedAt < to);
+            }
+            if (_applied.EndFrom is DateTime endFrom)
+            {
+                var from = LocalDayStartUtc(endFrom);
+                query = query.Where(x => x.EndedAt >= from);
+            }
+            if (_applied.EndTo is DateTime endTo)
+            {
+                var to = LocalDayStartUtc(endTo.AddDays(1));
+                query = query.Where(x => x.EndedAt < to);
+            }
             if (_applied.Status == "active") query = query.Where(x =>
 x.EndedAt == null);
             else
@@ -211,7 +239,10 @@ x.EndedAt == null);
                 (_, chunk, _) => Task.FromResult<IReadOnlyList<IReadOnlyList<string>>>(chunk.Select(x => (IReadOnlyList<string>)
                     [x.EmployeeName, x.Username, x.PositionName, ReportExportService.Time(x.StartedAt), ReportExportService.Time(x.EndedAt), x.EndedAt is null ? "فعال" : "پایان‌یافته"]).ToList()));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
     // Sort order for each column heading; the default is the most recently started assignment first.
     private IOrderedQueryable<PositionAssignmentHistory> OrderHistory(IQueryable<PositionAssignmentHistory> query) => (_sortBy, _sortDesc) switch
@@ -232,20 +263,52 @@ x.EndedAt == null);
 ct) => AdminQueries.SearchEmployeesAsync(search, ct);
     private Task<IReadOnlyList<LookupItem>> SearchPositionsAsync(string search, CancellationToken
 ct) => AdminQueries.SearchPositionsAsync(search, null, null, ct);
-    private Task EmployeeChanged(Guid? id) { _employeeId = id; _page = 1; return Task.CompletedTask; }
-    private Task PositionChanged(Guid? id) { _positionId = id; _page = 1; return Task.CompletedTask; }
-    private async Task
-ResetFilters()
+    private Task EmployeeChanged(Guid? id)
     {
-        _employeeId = null; _positionId = null; _employeeName = ""; _positionName = ""; _status = "all"; _employeeOrgId = null; _positionOrgId = null; _startFrom = _startTo = _endFrom = _endTo = null; _applied = NoFilter; _resetKey++; _page = 1; await
-LoadAsync();
+        _employeeId = id;
+        _page = 1;
+        return Task.CompletedTask;
     }
-    private async Task PageChanged(int page) { _page = page; await LoadAsync(); }
-    private async Task PageSizeChanged(int size) { _pageSize = size; _page = 1; await LoadAsync(); }
+    private Task PositionChanged(Guid? id)
+    {
+        _positionId = id;
+        _page = 1;
+        return Task.CompletedTask;
+    }
+    private async Task ResetFilters() {
+        _employeeId = null;
+        _positionId = null;
+        _employeeName = "";
+        _positionName = "";
+        _status = "all";
+        _employeeOrgId = null;
+        _positionOrgId = null;
+        _startFrom = _startTo = _endFrom = _endTo = null;
+        _applied = NoFilter;
+        _resetKey++;
+        _page = 1;
+        await LoadAsync();
+    }
+    private async Task PageChanged(int page)
+    {
+        _page = page;
+        await LoadAsync();
+    }
+    private async Task PageSizeChanged(int size)
+    {
+        _pageSize = size;
+        _page = 1;
+        await LoadAsync();
+    }
     // Clicking a column heading sorts by it; clicking again reverses the order.
     private async Task SortByAsync(string column)
     {
-        if (_sortBy == column) _sortDesc = !_sortDesc; else { _sortBy = column; _sortDesc = false; }
+        if (_sortBy == column) _sortDesc = !_sortDesc;
+        else
+        {
+            _sortBy = column;
+            _sortDesc = false;
+        }
         _page = 1;
         await LoadAsync();
     }

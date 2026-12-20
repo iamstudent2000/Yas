@@ -240,16 +240,32 @@
     }
 
     // Search button: apply what was typed and picked, and go back to the first page.
-    private void ApplyFilters() { (_search, _status) = (_dSearch.Trim(), _dStatus); _page = 1; }
+    private void ApplyFilters()
+    {
+        (_search, _status) = (_dSearch.Trim(), _dStatus);
+        _page = 1;
+    }
 
     // Clear button: forget every filter.
-    private void ClearFilters() { (_dSearch, _dStatus) = ("", null); ApplyFilters(); }
+    private void ClearFilters()
+    {
+        (_dSearch, _dStatus) = ("", null);
+        ApplyFilters();
+    }
 
     // Heading click: sort by that column (again = reverse) and go back to the first page.
-    private void SortBy(string column) { (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column); _page = 1; }
+    private void SortBy(string column)
+    {
+        (_sortBy, _sortDesc) = TableSort.Toggle(_sortBy, _sortDesc, column);
+        _page = 1;
+    }
 
     // Page size changed: show the first page of the new size.
-    private void PageSizeChanged(int size) { _pageSize = size; _page = 1; }
+    private void PageSizeChanged(int size)
+    {
+        _pageSize = size;
+        _page = 1;
+    }
     private Guid? _editingId, _confirmDeleteId;
     private string _title = "", _text = "", _icon = HomeSlide.IconChoices[0].Key, _linkText = "", _linkUrl = "";
     private int _sortOrder;
@@ -314,10 +330,16 @@
     private void BeginEdit(HomeSlide slide)
     {
         _editingId = slide.Id;
-        _title = slide.Title; _text = slide.Text; _icon = slide.Icon;
-        _linkText = slide.LinkText ?? ""; _linkUrl = slide.LinkUrl ?? "";
-        _sortOrder = slide.SortOrder; _startsOn = slide.StartsOn; _expiresOn = slide.ExpiresOn;
-        _file = null; _removeFile = false;
+        _title = slide.Title;
+        _text = slide.Text;
+        _icon = slide.Icon;
+        _linkText = slide.LinkText ?? "";
+        _linkUrl = slide.LinkUrl ?? "";
+        _sortOrder = slide.SortOrder;
+        _startsOn = slide.StartsOn;
+        _expiresOn = slide.ExpiresOn;
+        _file = null;
+        _removeFile = false;
         _formKey++;
     }
 
@@ -336,7 +358,8 @@
         _title = _text = _linkText = _linkUrl = "";
         _icon = HomeSlide.IconChoices[0].Key;
         _startsOn = _expiresOn = null;
-        _file = null; _removeFile = false;
+        _file = null;
+        _removeFile = false;
         _formKey++;
     }
 
@@ -367,11 +390,21 @@
             {
                 var all = await db.HomeSlides.ToListAsync();
                 var slide = all.SingleOrDefault(x => x.Id == id);
-                if (slide is null) { AppState.AddToast("این اسلاید دیگر وجود ندارد.", ToastLevel.Error); ResetForm(); await LoadAsync(); return; }
+                if (slide is null)
+                {
+                    AppState.AddToast("این اسلاید دیگر وجود ندارد.", ToastLevel.Error);
+                    ResetForm();
+                    await LoadAsync();
+                    return;
+                }
                 var hadValid = HomeSlide.HasValid(all, DateTime.Now);
                 slide.Update(_title, _text, _icon, _linkText, _linkUrl, _sortOrder, _startsOn, _expiresOn);
                 // Nothing is saved when this edit would leave no valid slide (unless there was none to begin with).
-                if (hadValid && !HomeSlide.HasValid(all, DateTime.Now)) { AppState.AddToast(KeepOneMessage, ToastLevel.Error); return; }
+                if (hadValid && !HomeSlide.HasValid(all, DateTime.Now))
+                {
+                    AppState.AddToast(KeepOneMessage, ToastLevel.Error);
+                    return;
+                }
             }
             else
             {
@@ -395,7 +428,10 @@
         {
             AppState.AddToast("ذخیره اسلاید انجام نشد.", ToastLevel.Error);
         }
-        finally { _saving = false; }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     // The picked file replaces the slide's file; "remove" (when no new file was picked) deletes it. Saved together with the slide.
@@ -438,10 +474,20 @@
             await using var db = await DbFactory.CreateDbContextAsync();
             var all = await db.HomeSlides.ToListAsync();
             var slide = all.SingleOrDefault(x => x.Id == id);
-            if (slide is null) { await LoadAsync(); return; }
+            if (slide is null)
+            {
+                await LoadAsync();
+                return;
+            }
             var hadValid = HomeSlide.HasValid(all, DateTime.Now);
-            if (slide.IsActive) slide.Deactivate(); else slide.Activate();
-            if (hadValid && !HomeSlide.HasValid(all, DateTime.Now)) { AppState.AddToast(KeepOneMessage, ToastLevel.Error); await LoadAsync(); return; }
+            if (slide.IsActive) slide.Deactivate();
+            else slide.Activate();
+            if (hadValid && !HomeSlide.HasValid(all, DateTime.Now))
+            {
+                AppState.AddToast(KeepOneMessage, ToastLevel.Error);
+                await LoadAsync();
+                return;
+            }
             await db.SaveChangesAsync();
             await LoadAsync();
         }

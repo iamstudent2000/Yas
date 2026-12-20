@@ -336,7 +336,8 @@
     private string _code = "", _username = "", _fullName = "", _password = "", _organizationName = "";
     private bool _isAdmin, _loading;
     private int _page = 1, _pageSize = 20, _totalCount, _activeCount, _adminCount;
-    private string? _sortBy; private bool _sortDesc;
+    private string? _sortBy;
+    private bool _sortDesc;
     // The boxes edit the draft; "جستجو" copies it to the applied filters, which is what every load (paging, sorting) uses.
     // The filter values (search text, status, organisation, position) and how many of them are set.
     private sealed class UserFilter
@@ -507,7 +508,10 @@
             _activeCount = await db.Employees.CountAsync(x => x.IsActive);
             _adminCount = await db.Employees.CountAsync(x => x.IsAdmin);
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private bool _exporting;
@@ -525,7 +529,10 @@
                 (page, size) => AdminQueries.GetEmployeesAsync(page, size, _applied.Search, _sortBy, _sortDesc, default, _applied.Status == "" ? null : _applied.Status == "active", _applied.OrganizationId, _applied.PositionId),
                 x => [x.Code, x.Username, x.FullName, x.OrganizationName ?? "", x.IsActive ? "فعال" : "غیرفعال", x.IsAdmin ? "مدیر سامانه" : "کاربر", string.Join(" / ", (x.ActivePositions ?? []).Select(pos => pos.Name))]);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private async Task PageChanged(int page)

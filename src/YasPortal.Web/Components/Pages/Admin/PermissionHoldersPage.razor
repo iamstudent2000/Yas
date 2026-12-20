@@ -123,7 +123,10 @@
                 _permissionTitle = await db.Permissions.Where(x => x.Id == id).Select(x => x.Name).SingleOrDefaultAsync() ?? "";
             }
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // Export: the holders shown (a CSV, or a PDF when chosen in the ⋯ menu).
@@ -135,6 +138,9 @@
             var rows = _holders.Select(x => (IReadOnlyList<string>)[x.FullName, x.Username, PositionText(x), x.Via]).ToList();
             await Files.SaveAsync("دارندگان مجوز", "permission-holders", ["نام", "نام کاربری", "سمت", "روش دریافت"], rows, _permissionTitle);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 }

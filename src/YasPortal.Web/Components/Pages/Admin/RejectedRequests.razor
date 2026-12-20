@@ -187,7 +187,12 @@
     private bool _sortDesc = true;
     private async Task SortByAsync(string column)
     {
-        if (_sortBy == column) _sortDesc = !_sortDesc; else { _sortBy = column; _sortDesc = false; }
+        if (_sortBy == column) _sortDesc = !_sortDesc;
+        else
+        {
+            _sortBy = column;
+            _sortDesc = false;
+        }
         _page = 1;
         await LoadAsync();
     }
@@ -202,7 +207,10 @@
         {
             await Reports.ExportRequestStepsAsync(ReportPermissions.RejectedRequests, "rejected-requests-steps", db => WorkflowRequestSort.Apply(_filter.Apply(db.WorkflowRequests.AsNoTracking().Where(x => x.Status == WorkflowRequestStatus.Rejected), db), _sortBy, _sortDesc, db));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private bool _exporting;
@@ -216,7 +224,10 @@
         {
             await Reports.ExportRequestsAsync(ReportPermissions.RejectedRequests, "rejected-requests", db => WorkflowRequestSort.Apply(_filter.Apply(db.WorkflowRequests.AsNoTracking().Where(x => x.Status == WorkflowRequestStatus.Rejected), db), _sortBy, _sortDesc, db));
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Load one page of requests whose status is 'rejected', with their steps and history, and the names of the people involved.
@@ -254,7 +265,10 @@
             var positionIds = _requests.SelectMany(x => x.Steps).Select(x => x.ApproverPositionId).Distinct().ToList();
             _holderNames = await Workflows.GetCurrentHolderNamesAsync(positionIds);
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     // Show or hide the details of a request, and keep the reason being typed for each request separately.

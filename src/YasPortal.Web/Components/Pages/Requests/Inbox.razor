@@ -441,7 +441,10 @@
             _reopenOpenFor = null;
             await LoadHistoryAsync();
         }
-        finally { _reopenBusyId = null; }
+        finally
+        {
+            _reopenBusyId = null;
+        }
     }
     private Guid? _approverPositionId;
     private List<InboxItem> _items = [];
@@ -596,7 +599,8 @@
     private void ToggleBulk(Guid id, bool on)
     {
         _bulkConfirm = null;
-        if (on) _bulkSelected.Add(id); else _bulkSelected.Remove(id);
+        if (on) _bulkSelected.Add(id);
+        else _bulkSelected.Remove(id);
     }
 
     private void SelectPageForBulk(bool on)
@@ -604,7 +608,8 @@
         _bulkConfirm = null;
         foreach (var item in _items)
         {
-            if (on) _bulkSelected.Add(item.Request.Id); else _bulkSelected.Remove(item.Request.Id);
+            if (on) _bulkSelected.Add(item.Request.Id);
+            else _bulkSelected.Remove(item.Request.Id);
         }
     }
 
@@ -805,7 +810,10 @@
                 return new InboxItem(r, current, name, hasPrevious, current.ApproverPositionId != positionId);
             }).ToList();
         }
-        finally { _pendingLoading = false; }
+        finally
+        {
+            _pendingLoading = false;
+        }
     }
 
     // Load one page of this person's past decisions, including decisions they made on behalf of another position.
@@ -892,7 +900,10 @@
                 })
                 .ToList();
         }
-        finally { _historyLoading = false; }
+        finally
+        {
+            _historyLoading = false;
+        }
     }
 
     // One matching past decision: just enough to filter, count, sort and page in the database.
@@ -958,7 +969,10 @@
             await Files.SaveAsync("کارتابل تاییدات", "inbox-waiting", ["شماره درخواست", "نوع", "درخواست‌کننده", "تاریخ ثبت", "مرحله منتظر تصمیم"], rows);
             if (total > requests.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     // Export of the history view: every decision this person made that fits the applied filters (not only this page, up to the export limit),
@@ -998,7 +1012,10 @@
             await Files.SaveAsync("تاریخچه تصمیمات من", "inbox-history", ["شماره درخواست", "نوع", "درخواست‌کننده", "مرحله", "نتیجه", "زمان تصمیم"], rows);
             if (total > matches.Count) AppState.AddToast($"فقط {ExportFilesService.CsvMaxRows:N0} ردیف اول در فایل آمد؛ فیلتر را محدودتر کنید.", ToastLevel.Info);
         }
-        finally { _exporting = false; }
+        finally
+        {
+            _exporting = false;
+        }
     }
 
     private static readonly IReadOnlyList<(string Key, string Text)> _typeOptions =
@@ -1067,7 +1084,10 @@
         if (part is not null)
         {
             Dictionary<string, string?>? stored = null;
-            try { stored = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(item.Request.FieldValuesJson); }
+            try
+            {
+                stored = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(item.Request.FieldValuesJson);
+            }
             catch (System.Text.Json.JsonException) { }
             foreach (var field in WorkflowFieldCatalog.GetFields(item.Request.WorkflowType, part.Part))
                 if (stored is not null && stored.TryGetValue(field.Key, out var value))
