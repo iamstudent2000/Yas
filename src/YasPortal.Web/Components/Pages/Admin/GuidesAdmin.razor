@@ -59,7 +59,8 @@
     <div class="admin-stack">
         @* The write/edit form is shown only to people who may create or edit guides. *@
         @* A NEW guide is written on the "add" tab; the form is hidden (not removed) on the list tab, so the text typed in the *@
-        @* editor and the picked files are not lost when switching tabs. *@
+        @* editor and the picked files are not lost when switching tabs. Editing another guide would replace that text, so the edit *@
+        @* button asks for a second click first when the new-guide form is not empty. *@
         @* An EXISTING guide is edited in a window over the list. That window does not close by a click outside it, because *@
         @* a long text could be lost by accident; the form's own cancel button closes it. *@
         @if (_canCreate)
@@ -265,7 +266,16 @@
                                     @* Edit, hide/show and delete are offered only to someone allowed to change this particular guide. *@
                                     @if (guide.CanBeEditedBy(_canEditAll, _canEditOwn, _employeeId))
                                     {
-                                        <button class="btn btn-secondary btn-sm" @onclick="() => BeginEdit(guide)"><i class="ti @Icons.Edit"></i> ویرایش</button>
+                                        @* If a new guide has been started on the "add" tab, editing another guide would replace it, so a second click is asked first. *@
+                                        @if (_confirmEditId == guide.Id)
+                                        {
+                                            <button class="btn btn-danger btn-sm" @onclick="() => ConfirmEditAsync(guide)"><i class="ti @Icons.Edit"></i> رها کردن پیش‌نویس و ویرایش</button>
+                                            <button class="btn btn-secondary btn-sm" @onclick="() => _confirmEditId = null">انصراف</button>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-secondary btn-sm" @onclick="() => RequestEditAsync(guide)"><i class="ti @Icons.Edit"></i> ویرایش</button>
+                                        }
                                         <button class="btn btn-secondary btn-sm" @onclick="() => ToggleAsync(guide.Id)"><i class="ti @(guide.IsActive ? Icons.Deactivate : Icons.Activate)"></i> @(guide.IsActive ? "غیرفعال" : "فعال")</button>
                                         @* Deleting asks for a second click so a guide is not removed by accident. *@
                                         @if (_confirmDeleteId == guide.Id)
@@ -369,7 +379,7 @@
     // and edits only the ones the person wrote. Someone holding only Guides.Own.Manage sees only their own guides here.
     private bool _canCreate => _canEditAll || _canEditOwn;
     private string SubtitleLead => _canCreate ? (_canViewAll ? "" : "فقط راهنماهایی که خودتان نوشته‌اید در این صفحه دیده و ویرایش می‌شوند. ") : "فقط خواندنی. ";
-    private Guid? _editingId, _confirmDeleteId;
+    private Guid? _editingId, _confirmDeleteId, _confirmEditId;
     private string _title = "", _summary = "", _initialHtml = "";
     private GuideVisibility _visibility = GuideVisibility.SignedIn;
     private int _sortOrder, _formKey;
@@ -595,6 +605,40 @@
         var authorIds = _guides.Where(x => x.CreatedByEmployeeId != null).Select(x => x.CreatedByEmployeeId!.Value).Distinct().ToList();
         _authors = authorIds.Count == 0 ? [] : await db.Employees.AsNoTracking().Where(e => authorIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.FullName);
         if (_editingId is null) _sortOrder = _guides.Count == 0 ? 1 : _guides.Max(x => x.SortOrder) + 1;
+    }
+
+    // True when the new-guide form already holds something the person typed or picked.
+    private async Task<bool> NewGuideHasContentAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_title) || !string.IsNullOrWhiteSpace(_summary) || _groupId is not null || _newFiles.Count > 0)
+        {
+            return true;
+        }
+        // The editor text lives in the browser, so it is read from there (no editor yet means nothing typed).
+        if (_module is null)
+        {
+            return false;
+        }
+        var html = await _module.InvokeAsync<string>("getHtml", _host);
+        return UserGuide.HasText(html);
+    }
+
+    // Edit button: open the guide at once, unless a new guide would be lost; then ask for a second click first.
+    private async Task RequestEditAsync(UserGuide guide)
+    {
+        if (_editingId is null && await NewGuideHasContentAsync())
+        {
+            _confirmEditId = guide.Id;
+            return;
+        }
+        await BeginEdit(guide);
+    }
+
+    // Second click: the unsaved new guide is dropped and the chosen guide opens.
+    private async Task ConfirmEditAsync(UserGuide guide)
+    {
+        _confirmEditId = null;
+        await BeginEdit(guide);
     }
 
     // Fill the form with an existing guide so it can be changed. The page stays on the list; the form opens in a window over it.
